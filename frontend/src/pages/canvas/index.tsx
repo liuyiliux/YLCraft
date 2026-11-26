@@ -5281,9 +5281,11 @@ function CanvasNodeCard({
               </div>
             </div>
           )}
-          {/* 生成中动画：翻译参考项目 LoadingContent（有图/无图都覆盖），status 恢复后消失 */}
+          {/* 生成中动画：翻译参考项目 LoadingContent（有图/无图都覆盖），status 恢复后消失。
+              🔴 不要加 data-canvas-no-drag：铺满整卡会被 Surface 白名单判定为交互元素，
+              吞掉整张卡的拖拽（2026-11-26 用户实测「生成中卡片拖不动」，同 11-25 占位层坑） */}
           {String(meta.status || '') === 'running' ? (
-            <div className="yl-node-loading" data-canvas-no-drag>
+            <div className="yl-node-loading">
               <span className="yl-node-loading-ring" />
               <span>{isTransformNode ? '处理中…' : '生成中…'}</span>
             </div>
