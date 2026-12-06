@@ -5,17 +5,19 @@ from __future__ import annotations
 from datetime import datetime
 import base64
 import binascii
+import logging
 from pathlib import Path
 from typing import Annotated, Any, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import select
 
 from app.db.database import SessionLocal
+from app.services.asset_file_resolver import to_storage_path
 from app.db.models.canvas import CanvasDocument as CanvasDocumentModel
 from app.db.models.asset_hub import (
     AssetNode,
@@ -27,6 +29,7 @@ from app.db.models.asset_hub import (
 )
 
 router = APIRouter()
+logger = logging.getLogger("ylcraft.canvas")
 
 
 class CanvasDocumentRequest(BaseModel):
@@ -86,6 +89,9 @@ def _persist_canvas_image_asset(req: CanvasImageAssetSaveRequest) -> dict[str, A
     mime_type, extension, binary = _decode_canvas_image_data_url(req.image_data_url)
     stored_path = _canvas_image_storage_root() / f"{uuid4()}.{extension}"
     stored_path.write_bytes(binary)
+    # 存相对存储路径（backend/app/storage/...），不要存容器内的绝对路径：
+    # 绝对路径换机器/换容器就解析不到，素材库缩略图会全部 404。
+    stored_relative = to_storage_path(stored_path)
 
     try:
         with SessionLocal() as session:
@@ -93,7 +99,7 @@ def _persist_canvas_image_asset(req: CanvasImageAssetSaveRequest) -> dict[str, A
                 id=str(uuid4()),
                 name=(req.title or "Canvas processed image")[:120],
                 asset_type=AssetType.IMAGE,
-                thumbnail_url=str(stored_path),
+                thumbnail_url=stored_relative,
                 metadata_json={
                     "source": "canvas_image_transform",
                     "canvas_document_id": req.canvas_document_id,
@@ -131,7 +137,7 @@ def _persist_canvas_image_asset(req: CanvasImageAssetSaveRequest) -> dict[str, A
             representation = AssetRepresentation(
                 id=str(uuid4()),
                 asset_version_id=str(asset_version.id),
-                file_path=str(stored_path),
+                file_path=stored_relative,
                 mime_type=mime_type,
                 file_size=len(binary),
                 width=req.width,
@@ -168,7 +174,7 @@ def _persist_canvas_image_asset(req: CanvasImageAssetSaveRequest) -> dict[str, A
                     "asset_id": str(asset_node.id),
                     "asset_version_id": str(asset_version.id),
                     "representation_id": str(representation.id),
-                    "file_path": str(stored_path),
+                    "file_path": stored_relative,
                     "asset_url": f"/api/v1/assets/{asset_node.id}/download",
                     "relation_created": relation_created,
                 },
@@ -307,20 +313,34 @@ def save_canvas_document(document_id: str, req: CanvasDocumentRequest):
     }
     with SessionLocal() as session:
         try:
-            updated = session.exec(
-                update(CanvasDocumentModel)
-                .where(CanvasDocumentModel.id == document_id)
-                .values(**values)
-            ).rowcount
-            if not updated:
-                session.add(CanvasDocumentModel(
-                    id=document_id,
-                    created_at=now,
-                    **values,
-                ))
+            # 原子 upsert：前端会并发推送多个本地文档，先 update 再 insert 的写法
+            # 在两条请求同时判断"不存在"时会撞主键，导致保存随机 503。
+            statement = pg_insert(CanvasDocumentModel).values(
+                id=document_id,
+                created_at=now,
+                **values,
+            )
+            statement = statement.on_conflict_do_update(
+                index_elements=[CanvasDocumentModel.id],
+                set_={
+                    "title": statement.excluded.title,
+                    "description": statement.excluded.description,
+                    "project_id": statement.excluded.project_id,
+                    "document_json": statement.excluded.document_json,
+                    "updated_at": statement.excluded.updated_at,
+                },
+            )
+            session.execute(statement)
             session.commit()
         except SQLAlchemyError as exc:
             session.rollback()
+            # 只回通用 503 时前端看不到原因，这里把底层异常留在后端日志里。
+            logger.exception(
+                "[canvas] save failed id=%s title=%r nodes=%d",
+                document_id,
+                document.get("title"),
+                len(document.get("nodes") or []),
+            )
             raise HTTPException(status_code=503, detail="Canvas document sync failed; local draft is preserved") from exc
 
         row = session.get(CanvasDocumentModel, document_id)
