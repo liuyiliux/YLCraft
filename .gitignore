@@ -42,6 +42,9 @@ backend/.codex-temp/
 .local/
 .idea/
 
+# ---- 数据库备份快照（不入库）----
+backups/
+
 # ---- 下载与运行时数据 ----
 backend/downloads/
 backend/storage/
@@ -149,3 +152,9 @@ backend/_sb.*
 _m*.txt
 _mob_cred.txt
 _mobile_shots/
+
+# ---- 本地验收产物与工作记忆（2026-12-06）----
+# _ui_compare: 无头 Chrome 截图与验收脚本，61MB，只服务本机
+# .workbuddy-ai: 记忆产物，由另一实例生成，不进库
+_ui_compare/
+.workbuddy-ai/
