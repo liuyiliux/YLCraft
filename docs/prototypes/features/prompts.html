@@ -166,8 +166,9 @@ dialog.pdetail{width:min(940px,calc(100% - 40px));max-height:calc(100% - 40px)}
   <div class="empty" id="emptyBox" hidden>没有匹配的提示词，换个关键词或清空筛选试试。</div>
 
   <div class="protofoot">
-    数据：<code>features/data/prompts.json</code>（由 <code>canvas-oss/scripts/make_prompt_sample.py</code> 从
-    <code>canvas-oss/web/public/prompt-data/</code> 抽样生成，每源前 <span id="perSource">150</span> 条）·
+    数据：<code>features/data/prompts.json</code>（由参考项目里的
+    <code>scripts/make_prompt_sample.py</code> 从 <code>web/public/prompt-data/</code> 抽样生成 ——
+    该参考项目现位于 <code>F:\PycharmProjects\YLCraft-refs\infinite-canvas\</code>，每源前 <span id="perSource">150</span> 条）·
     真实库 <b id="realTotal">13,309</b> 条 / 11 个来源，图片全部走远程 URL，不落本地。<br>
     结构参照 YLCraft <code>frontend/src/pages/prompt-library</code>；视觉沿用
     <code>shared/theme.css</code> + <code>features/app.css</code>，字号下限 13px。<br>
