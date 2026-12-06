@@ -4,6 +4,11 @@
 > 下面是细节索引：73 份文档按主题分类，新加必须登记到这。
 >
 > ⚠️ **原型不是实现事实**。要落地前先看真代码，别把原型当规格。
+>
+> 📦 **参考项目已不在本目录**（2026-12-06）：上游 `basketikun/infinite-canvas` 的本地副本
+> 从 `docs/prototypes/canvas-oss/` 迁到 `F:\PycharmProjects\YLCraft-refs\infinite-canvas\`，
+> 并从 git 历史清除；依据 `docs/DESIGN.md` 第二节约定，外部参考项目不入库。
+> 下文提到「参考项目」的地方都指那份外部副本，不是本仓库的子目录。
 
 ---
 

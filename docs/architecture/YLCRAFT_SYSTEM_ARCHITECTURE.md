@@ -39,13 +39,15 @@
 > 通过后再落到生产代码。原型不等同于实现事实，落地前必须看真代码。
 > **原型索引：`docs/prototypes/README.md`**（哪个是当前版、哪个已废弃、端口怎么起）。
 
-> **画布形态的唯一口径是参考项目 `docs/prototypes/canvas-oss/`（`basketikun/infinite-canvas` 本地副本，
-> 只读、已冻结、不参与交付）**，不是我们自己的 8901 原型 `docs/prototypes/canvas/`。
+> **画布形态的唯一口径是参考项目 `basketikun/infinite-canvas`（本地副本
+> `F:\PycharmProjects\YLCraft-refs\infinite-canvas\`，2026-12-06 从 `docs/prototypes/canvas-oss/`
+> 迁出并清掉 git 历史；只读、已冻结、不参与交付）**，不是我们自己的 8901 原型 `docs/prototypes/canvas/`。
 > 2026-12-05 曾按 8901 原型给本体画布换皮（12px 深灰卡 / 卡内标题 / 卡内角标 / 深色工具条 /
 > 400px composer），**同日整批回退**：节点卡恢复 24px 圆角 + 2px 边 + `#292524`、卡外悬浮标题、
 > 浅色工具条、600px composer。8901 原型只用来证明别的形态，不要拿它改本体画布皮。
-> 三个代码库定位：本体 `frontend/`+`backend/`（3000，唯一交付物）、参考项目 `canvas-oss`（3100，
-> 只读参考）、我们的原型 `docs/prototypes/canvas/`（8901，只证明形态）。
+> 三个代码库定位：本体 `frontend/`+`backend/`（3000，唯一交付物）、参考项目 infinite-canvas
+> 本地副本（3100，在 `F:\PycharmProjects\YLCraft-refs\`，只读参考、不入库）、
+> 我们的原型 `docs/prototypes/canvas/`（8901，只证明形态）。
 
 用户定的三条界面原则（对所有页面生效）：
 

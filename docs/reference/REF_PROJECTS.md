@@ -189,6 +189,8 @@ frontend/src/
 
 **GitHub**: <https://github.com/basketikun/infinite-canvas>
 **许可证**: MIT（已核验 LICENSE 原文；`Copyright (c) 2026 basketikun`）
+**本地副本**: `F:\PycharmProjects\YLCraft-refs\infinite-canvas\`（2026-12-06 从本仓库
+`docs/prototypes/canvas-oss/` 迁出，同时清掉了 commit 历史；不再随仓库分发）
 
 > ⚠️ **同名的坑**：另有 `tigerowo/infinite-canvas`（1,210★）是**同源代码的另一分支，许可为 AGPL-3.0**。
 > 本文档此前把 `basketikun` 的 URL 与 AGPL-3.0 错误配对，导致 `frontend/src/components/canvas/NOTICE.md`
