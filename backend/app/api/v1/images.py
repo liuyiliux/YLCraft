@@ -28,6 +28,7 @@ from app.db.database import get_session
 from app.db.models.creative_project import CreativeProject, ProjectAssetLink, ProjectContent
 from app.db.models.external_api_key import ExternalApiKey
 from app.services.ai import get_ai_service, AIService
+from app.services.ai_connector.health import recent_connector_health
 from app.services.creative_project.visual_baseline import resolve_visual_baseline_asset_ids
 from app.services.ai.service import ai_call_context
 from app.services.ai.types import ImageCapability, ImageGenerationRequest, MediaType
@@ -546,6 +547,11 @@ class BackendInfo(BaseModel):
     #: 但这个端点从不返回该字段，于是**永远回落到 1024x1024**——漫画页因此被画成正方形，
     #: 一页 5 格的竖排版面被挤压变形。连接器明明有 preferred size，却没有一条路把它传出去。
     default_size: Optional[str] = None
+    #: 近期健康（按 platform_event_logs 现算）：失败晚于成功才算坏，成功一次就恢复。
+    #: 画布挑「同比例后端」时用它跳过 Key 失效/上游拒绝的后端，并说明跳过原因。
+    last_error: Optional[str] = None
+    last_error_kind: str = ""  # auth / quota / content_policy / blocked / network
+    last_error_at: Optional[str] = None
 
 
 class ImageBackendsResponse(BaseModel):
@@ -642,6 +648,18 @@ async def list_backends():
                 logger.warning(f"Failed to get backend info for {conn.name}: {e}")
                 continue
         
+        # 近期健康：只读日志不发请求；查不到就当健康（不阻断列表）
+        health = await recent_connector_health({item.name for item in info_list})
+        for item in info_list:
+            info = health.get(item.name)
+            if not info:
+                continue
+            item.last_error = (info["error"] or "")[:400] or None
+            item.last_error_kind = info["kind"]
+            item.last_error_at = (
+                datetime.fromtimestamp(info["at"], tz=timezone.utc).isoformat() if info["at"] else None
+            )
+
         default_backend = info_list[0].name if info_list else None
         
         return ImageBackendsResponse(

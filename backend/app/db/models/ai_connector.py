@@ -366,6 +366,11 @@ class AIConnectorResponse(SQLModel):
     test_timeout: int = 20
     support_vision_input: bool = False
     has_api_key: bool = False  # 是否配置了 API Key（不返回实际 key）
+    # 近期健康（list 接口按 platform_event_logs 现算，不落库）：
+    # 「最近一次失败晚于最近一次成功」才算坏，成功一次就自动恢复。
+    last_error: Optional[str] = None
+    last_error_kind: str = ""  # auth / quota / content_policy / blocked / network
+    last_error_at: Optional[datetime] = None
     # 嵌入模型专用配置
     embedding_type: Optional[str] = None
     embedding_dimension: Optional[int] = None

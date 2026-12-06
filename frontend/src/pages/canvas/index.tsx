@@ -118,6 +118,7 @@ import {
   upscaleImageDataUrl,
 } from '../../components/canvas/canvasImageEdit'
 import { canvasImageReferenceIdentities, canvasImageReferenceKey, canvasNodeImageUrl, imageReferenceInputs, isImageLikeCanvasNode, readCanvasImageReferences } from '../../components/canvas/imageReferences'
+import { connectorQuarantineReason, describeGenerationError } from '../../components/canvas/generationError'
 import PromptReferencePicker, { type PromptReferenceAction } from '../../components/prompt-library/PromptReferencePicker'
 import { resolveModelCandidates } from '../../utils/modelSelection'
 import { buildImageSizeOptions } from '../../utils/size'
@@ -237,6 +238,10 @@ type ConnectorOption = {
   supported_sizes?: string[]
   supported_aspect_ratios?: string[]
   default_size?: string
+  /** 后端按最近调用记录算出的健康信息（失败晚于成功才算坏），挑后端时用来避开明显坏掉的 */
+  last_error?: string | null
+  last_error_kind?: string
+  last_error_at?: string | null
   /** 视频后端专属约束（supported_resolutions / supported_durations / image_requires_public_url 等） */
   constraints?: Record<string, any>
 }
@@ -2346,7 +2351,10 @@ export default function CanvasPage() {
                   status: 'error',
                   asyncTaskStatus: status || 'error',
                   asyncTaskProgress: Number(result.progress || 0),
-                  error: result.error || '\u5f02\u6b65\u751f\u56fe\u5931\u8d25',
+                  error: describeGenerationError(
+                    String((result as { provider?: string }).provider || node.metadata?.provider || ''),
+                    result.error || '\u5f02\u6b65\u751f\u56fe\u5931\u8d25',
+                  ),
                   lastRunAt: nowIso(),
                 },
               }),
@@ -3692,12 +3700,24 @@ export default function CanvasPage() {
       }
       /* 蒙版改图必须让模型出「和原图同比例」的尺寸，否则它是在另一套构图里重画，
          贴回原图会错位。当前选中的模型若只有 1K/2K 这类档位（Agnes 就是这样，1K = 1024×1024 方图），
-         就换成声明了具体尺寸且比例对得上的后端；一个都找不到才退回，让用户自己选。 */
-      const maskSizePick = sourceWidth && sourceHeight
+         就换成声明了具体尺寸且比例对得上的后端；一个都找不到才退回，让用户自己选。
+         声明了尺寸但「最近一次失败晚于成功」的后端要跳过——Key 失效/上游挂掉时它必然报错，
+         挑中它只是把一次注定失败的请求排在前面。 */
+      const maskSizeCandidates = sourceWidth && sourceHeight
         ? imageConnectors
           .map((item) => ({ item, size: pickImageSizeForAspect(item.supported_sizes, sourceWidth, sourceHeight) }))
-          .find((entry) => entry.size)
-        : undefined
+          .filter((entry) => Boolean(entry.size)) as { item: ConnectorOption; size: string }[]
+        : []
+      const skippedMaskBackends = maskSizeCandidates
+        .map((entry) => connectorQuarantineReason(entry.item))
+        .filter(Boolean)
+      const maskSizePick = maskSizeCandidates.find((entry) => !connectorQuarantineReason(entry.item))
+      if (skippedMaskBackends.length) {
+        message.warning({
+          content: `已跳过：${skippedMaskBackends.join('；')}。${maskSizePick ? `本次改用「${maskSizePick.item.name}」` : '没有可用的同比例后端，退回当前模型（比例不一致时不会贴回原图）'}`,
+          duration: 6,
+        })
+      }
       const maskBackendMeta = maskSizePick
         ? {
           provider: maskSizePick.item.name,
@@ -4593,7 +4613,9 @@ export default function CanvasPage() {
             source_title: runtimeNode.title,
           }) as CanvasImageTaskResult
           const genUrls = (res?.urls || (res?.url ? [res.url] : [])).filter(Boolean)
-          if (!res?.success || !genUrls.length) throw new Error(res?.error || '生图失败')
+          if (!res?.success || !genUrls.length) {
+            throw new Error(describeGenerationError(res?.provider || imageBackendName, res?.error || '生图失败'))
+          }
           /* 稳定地址优先（本地/素材），供应商原链接只留作追溯：
              URL 类供应商的链接几小时后就失效，画布不能拿它当图片地址。 */
           const stableUrls = (res.preview_urls || (res.preview_url ? [res.preview_url] : [])).filter(Boolean)
@@ -5013,7 +5035,9 @@ export default function CanvasPage() {
           source_type: 'creative_canvas',
           source_title: runtimeNode.title,
         })
-        if (!res?.success) throw new Error(res?.error || '生图失败')
+        if (!res?.success) {
+          throw new Error(describeGenerationError(res?.provider || imageBackendName, res?.error || '生图失败'))
+        }
         const promptReferenceMetadata = pickPromptReferenceMetadata(meta)
         const generationMode = String(meta.mode || 'text_to_image')
         const result = res as CanvasImageTaskResult

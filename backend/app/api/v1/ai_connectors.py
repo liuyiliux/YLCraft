@@ -18,13 +18,16 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Depends, Query
+from sqlalchemy import select
 from sqlmodel import Session, SQLModel
 
 from app.db.database import get_session
+from app.services.ai_connector.health import recent_connector_health
 from app.db.models.ai_connector import (
     AIConnectorCreate,
     AIConnectorUpdate,
@@ -168,9 +171,21 @@ async def list_connectors(
     else:
         conns = await service.list_all()
 
+    responses = [AIConnectorResponse.from_db(c) for c in conns]
+    health = await recent_connector_health({c.name for c in conns if c.name})
+    for response in responses:
+        info = health.get(response.name)
+        if not info:
+            continue
+        response.last_error = (info["error"] or "")[:400] or None
+        response.last_error_kind = info["kind"]
+        response.last_error_at = (
+            datetime.fromtimestamp(info["at"], tz=timezone.utc) if info["at"] else None
+        )
+
     return {
         "success": True,
-        "connectors": [AIConnectorResponse.from_db(c) for c in conns],
+        "connectors": responses,
         "total": len(conns),
     }
 
