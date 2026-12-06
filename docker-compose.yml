@@ -16,6 +16,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
@@ -24,6 +25,54 @@ services:
       - "6379:6379"
     volumes:
       - redisdata:/data
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ylcraft-backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://ylcraft:ylcraft_dev@postgres:5432/ylcraft
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/data:/app/backend/data
+      # 资产文件不在镜像里（.dockerignore 排除），必须由宿主挂载，
+      # 否则素材库/画布的历史图片全部 404。
+      - ./backend/app/storage:/app/backend/app/storage
+      - ./backend/storage:/app/backend/storage
+      - ./backend/downloads:/app/backend/downloads
+      - ./backend/uploads:/app/backend/uploads
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ylcraft-frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8000
+      # Windows bind mount 没有 inotify，开轮询否则改了源码页面不更新
+      VITE_WATCH_POLLING: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+      - ./frontend/vite.config.ts:/app/vite.config.ts
+      - ./frontend/tsconfig.json:/app/tsconfig.json
+      - ./frontend/tsconfig.node.json:/app/tsconfig.node.json
+    depends_on:
+      - backend
+    restart: unless-stopped
 
 volumes:
   pgdata:

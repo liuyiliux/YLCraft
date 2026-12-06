@@ -3,7 +3,11 @@ import react from '@vitejs/plugin-react'
 import AutoImport from 'unplugin-auto-import/vite'
 
 export default defineConfig(({ mode }) => {
-  const apiProxyTarget = loadEnv(mode, '.', '').VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000'
+  const env = loadEnv(mode, '.', '')
+  const apiProxyTarget = env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8000'
+  /* Docker Desktop 的 Windows bind mount 不产生 inotify 事件，Vite 会一直吐旧模块、
+     改代码看不到效果。容器里用轮询监听（compose 注入 VITE_WATCH_POLLING=true），本地直跑不受影响。 */
+  const watchPolling = env.VITE_WATCH_POLLING === 'true'
 
   return {
   plugins: [
@@ -17,6 +21,7 @@ export default defineConfig(({ mode }) => {
     host: '0.0.0.0',
     port: 3000,
     allowedHosts: true,
+    watch: watchPolling ? { usePolling: true, interval: 300 } : undefined,
     proxy: {
       '/api': {
         target: apiProxyTarget,
