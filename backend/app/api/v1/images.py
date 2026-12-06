@@ -169,6 +169,26 @@ def _image_log_actual_response(result, result_urls: list[str] | None = None) -> 
     return summary
 
 
+def _preview_urls(local_paths: list[str] | None) -> list[str]:
+    """本地生成文件 → 平台内部稳定预览地址。
+
+    画布这类要长期保存的调用方不能存供应商的临时链接（URL 类供应商几小时后就失效），
+    统一给 `/api/v1/assets/download?path=...`，跨机器可解析。
+    """
+    from app.services.asset_file_resolver import to_asset_download_url
+
+    urls: list[str] = []
+    for path in local_paths or []:
+        value = str(path or "").strip()
+        if not value:
+            continue
+        try:
+            urls.append(to_asset_download_url(value))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[ImageAPI] 生成预览地址失败 %s: %s", value[:120], exc)
+    return urls
+
+
 def _response_excerpt(data: dict, limit: int = 1000) -> str:
     try:
         text = json.dumps(data, ensure_ascii=False)
@@ -489,6 +509,10 @@ class ImageResponse(BaseModel):
     urls: Optional[list[str]] = None
     local_path: Optional[str] = None
     all_local_paths: Optional[list[str]] = None
+    #: 稳定预览地址（平台内部 `/api/v1/assets/download?...`）。
+    #: `url` 是供应商原地址，URL 类供应商会过期；要长期保存的调用方（画布）用这两个。
+    preview_url: Optional[str] = None
+    preview_urls: list[str] = []
     asset_id: str = ""
     all_asset_ids: list[str] = []
     asset_hub_node_id: str = ""
@@ -705,6 +729,28 @@ class ImagePromptOptimizeResponse(BaseModel):
     error: Optional[str] = None
 
 
+class ImageReversePromptRequest(BaseModel):
+    """图片反推提示词：规则正文在 skills/creative/image-reverse-prompt（移植 LunarXuan/image-prompt-reverse）。"""
+
+    image: str  # data URL / /api/v1/... / http(s) / 素材 ID
+    mode: str = "whole"  # whole=复现整图 | style=借画风 | layout=借构图
+    user_note: str = ""  # 用户补充说明（画布文本节点正文），与默认意图冲突时优先
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    language: str = "zh"
+    max_edge: int = 1600
+
+
+class ImageReversePromptResponse(BaseModel):
+    success: bool = True
+    prompt: dict[str, Any] = Field(default_factory=dict)
+    markdown: str = ""
+    provider: str = ""
+    model: str = ""
+    transport: str = ""
+    error: Optional[str] = None
+
+
 @router.post(
     "/optimize-prompt",
     response_model=ImagePromptOptimizeResponse,
@@ -744,6 +790,40 @@ async def optimize_prompt(
     except Exception as exc:
         logger.exception("optimize image prompt failed")
         return ImagePromptOptimizeResponse(success=False, error=f"提示词优化失败: {exc}")
+
+
+@router.post(
+    "/reverse-prompt",
+    response_model=ImageReversePromptResponse,
+    summary="反推参考图的生图提示词（复现整图 / 借画风 / 借构图，vision LLM）",
+)
+async def reverse_prompt(
+    req: ImageReversePromptRequest,
+    principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
+):
+    """看图 → 直接可用的生图提示词（复现整图 / 借画风 / 借构图）。
+
+    规则的单一来源是 `app/skills/creative/image-reverse-prompt/`（移植 LunarXuan/image-prompt-reverse）；
+    图片按目标视觉模型的能力决定发 data URL 还是公网 URL（见 services/media_inputs）。
+    """
+    try:
+        from app.services.image.reverse_prompt import ReversePromptError, reverse_image_prompt
+
+        result = await reverse_image_prompt(
+            req.image,
+            mode=req.mode,
+            user_note=req.user_note or "",
+            provider=req.provider or "",
+            model=req.model or "",
+            language=req.language,
+            max_edge=max(256, min(4096, int(req.max_edge or 1600))),
+        )
+        return ImageReversePromptResponse(success=True, **result)
+    except ReversePromptError as exc:
+        return ImageReversePromptResponse(success=False, error=str(exc))
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("reverse prompt failed")
+        return ImageReversePromptResponse(success=False, error=f"反推失败：{exc}")
 
 
 @router.post("/generate", response_model=ImageResponse, summary="生成图片")
@@ -1062,12 +1142,15 @@ async def generate_image(
                     status="error",
                 )
 
+            preview_urls = _preview_urls(local_paths)
             return ImageResponse(
                 success=True,
                 url=result.url,
                 urls=result.urls,
                 local_path=str(result.local_path) if result.local_path else None,
                 all_local_paths=result.all_local_paths,
+                preview_url=preview_urls[0] if preview_urls else None,
+                preview_urls=preview_urls,
                 asset_id=asset_ids[0] if asset_ids else "",
                 all_asset_ids=asset_ids,
                 asset_hub_node_id=asset_hub_node_ids[0] if asset_hub_node_ids else "",
@@ -1273,11 +1356,14 @@ async def poll_image_task(
                             data={"error": str(e)},
                         )
 
+            stable_previews = _preview_urls(local_paths)
             response_data = {
                 "url": result.url,
                 "urls": result.urls,
                 "local_path": result.local_path,
                 "all_local_paths": result.all_local_paths,
+                "preview_url": stable_previews[0] if stable_previews else None,
+                "preview_urls": stable_previews,
                 "asset_id": asset_ids[0] if asset_ids else "",
                 "all_asset_ids": asset_ids,
                 "asset_hub_node_id": asset_hub_node_ids[0] if asset_hub_node_ids else "",
@@ -1334,6 +1420,8 @@ async def poll_image_task(
                 urls=result.urls,
                 local_path=result.local_path,
                 all_local_paths=result.all_local_paths,
+                preview_url=stable_previews[0] if stable_previews else None,
+                preview_urls=stable_previews,
                 asset_id=asset_ids[0] if asset_ids else "",
                 all_asset_ids=asset_ids,
                 asset_hub_node_id=asset_hub_node_ids[0] if asset_hub_node_ids else "",

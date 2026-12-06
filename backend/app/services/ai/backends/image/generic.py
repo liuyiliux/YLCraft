@@ -158,20 +158,24 @@ class GenericImageBackend(ImageBackend):
         return set(infer_image_connector_capabilities(self.connector))
 
     async def generate(self, req: ImageGenerationRequest) -> ImageGenerationResult:
+        # 诊断信息要在 try 之前初始化：参考图归一（_resolve_reference_inputs）可能在发请求前就失败，
+        # 如果这时候还没绑定 diagnostics，except 里引用它会抛 UnboundLocalError，
+        # 把真正的原因（比如「素材文件不存在」）盖成一句看不懂的变量错误。
+        diagnostics: dict = {
+            "provider_name": self.name,
+            "model_alias": self.model,
+            "request_body": None,        # 实际发到供应商的请求体（已脱敏截断）
+            "request_endpoint": "",       # 完整 URL
+            "response_status": None,      # HTTP 状态码
+            "response_excerpt": "",       # 响应摘要（截断）
+            "attempts": 0,                # 重试次数
+        }
         try:
+            # 参考图先归一（data URL / 素材路径 / 公网 URL → 供应商能收的形态）。
+            # 失败语义由 MediaInputError 带出，避免落到供应商的 400。
+            await self._resolve_reference_inputs(req)
             params = self._prepare_params(req)
             request_body = self._render_request(params)
-
-            # 诊断信息：实际发送给大模型供应商的请求/响应，供事件日志查询
-            diagnostics: dict = {
-                "provider_name": self.name,
-                "model_alias": self.model,
-                "request_body": None,        # 实际发到供应商的请求体（已脱敏截断）
-                "request_endpoint": "",       # 完整 URL
-                "response_status": None,      # HTTP 状态码
-                "response_excerpt": "",       # 响应摘要（截断）
-                "attempts": 0,                # 重试次数
-            }
 
             def truncate_base64(obj, max_len=200):
                 if isinstance(obj, dict):
@@ -640,6 +644,24 @@ class GenericImageBackend(ImageBackend):
             return response.status_code == 200
         except Exception:
             return False
+
+    async def _resolve_reference_inputs(self, req: ImageGenerationRequest) -> None:
+        """把参考图统一成目标供应商能收的形态（2026-11-27）。
+
+        以前这里只做「http 透传 / 其余 base64」：localhost 会被当公网发出去，
+        只收公网 URL 的供应商又没有任何兜底。传输方式由连接器的
+        `default_params.reference_image_transport` 决定，见 services/media_inputs。
+        """
+        from app.services.media_inputs import reference_transport_for, resolve_reference_images
+
+        transport = reference_transport_for(self.default_params)
+        if req.source_image:
+            resolved = await resolve_reference_images([req.source_image], transport=transport)
+            req.source_image = resolved[0] if resolved else ""
+        if req.reference_images:
+            req.reference_images = await resolve_reference_images(
+                req.reference_images, transport=transport
+            )
 
     def _prepare_params(self, req: ImageGenerationRequest) -> Dict[str, Any]:
         model = getattr(req, 'model', None) or self.model or ""

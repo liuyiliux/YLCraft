@@ -33,6 +33,40 @@ class ChatRequest(BaseModel):
     log_request: dict | None = None
 
 
+def _messages_without_inline_images(messages: list[dict]) -> list[dict]:
+    """日志 / 重发负载里不留 data URL 本体。
+
+    反推提示词、看图这类调用会把整张图 base64 塞进消息（一张 1MB 图约 150 万字符），
+    而本接口对同一份 `messages` 会写三处：事件 retry_payload、生成日志 prompt 与
+    request_json —— 一次调用就是 4MB+，几十次就能把日志表撑爆，排查时也读不出来。
+
+    只替换 `image_url.url` 里的 data URL，文本一字不动；代价是这类调用的「重发」
+    会退化成纯文本请求（图片无法从日志还原，原图在画布里仍有）。
+    """
+
+    def shrink_content(content: object) -> object:
+        if not isinstance(content, list):
+            return content
+        parts: list[object] = []
+        for part in content:
+            if isinstance(part, dict) and isinstance(part.get("image_url"), dict):
+                image = dict(part["image_url"])  # type: ignore[arg-type]
+                url = image.get("url")
+                if isinstance(url, str) and url.startswith("data:"):
+                    image["url"] = f"[data-url trimmed, {len(url)} chars]"
+                parts.append({**part, "image_url": image})
+            else:
+                parts.append(part)
+        return parts
+
+    return [
+        {**message, "content": shrink_content(message.get("content"))}
+        if isinstance(message, dict)
+        else message
+        for message in messages
+    ]
+
+
 class ChatResponse(BaseModel):
     success: bool
     content: str = ""
@@ -134,8 +168,10 @@ async def chat(req: ChatRequest, external_key: Optional[ExternalApiKey] = Depend
         raise HTTPException(status_code=503, detail="AIService 未初始化")
 
     # 事件日志由 AIService 收口统一记录（含成功/失败/异常），这里只补重发负载。
+    # 图片走 data URL 时不能原样落库，否则一次调用就是几 MB，见函数注释。
+    log_messages = _messages_without_inline_images(req.messages)
     retry_payload = {
-        "messages": req.messages,
+        "messages": log_messages,
         "model": req.model or "",
         "temperature": req.temperature,
         "max_tokens": req.max_tokens,
@@ -176,9 +212,9 @@ async def chat(req: ChatRequest, external_key: Optional[ExternalApiKey] = Depend
                             provider=result.provider or req.provider or "",
                             model=result.model or req.model or "",
                             status="success" if result.success else "failed",
-                            prompt=dumps_json(req.messages),
+                            prompt=dumps_json(log_messages),
                             request_json=dumps_json({
-                                "messages": req.messages,
+                                "messages": log_messages,
                                 "provider": req.provider,
                                 "model": req.model,
                                 "temperature": req.temperature,
