@@ -33,11 +33,19 @@
 
 本文是 YLCraft 的深度架构入口，目标是让人和 AI 都能快速理解当前系统，而不是依赖聊天历史。接口变化、模块边界变化、数据库主模型变化后，都要同步更新本文和 `docs/architecture/API_SURFACE.md`。`tools/generate_api_surface.py` 只负责路由事实，架构影响、模块边界和工作流语义必须由开发 AI 人工判断并写进本文或领域文档。
 
-## 0. 当前阶段与界面设计原则（2026-11-01）
+## 0. 当前阶段与界面设计原则（2026-11-01，2026-12-05 补画布口径）
 
 > **当前处在「原型先行」阶段**：页面结构与交互先在 `docs/prototypes/` 定下来，
 > 通过后再落到生产代码。原型不等同于实现事实，落地前必须看真代码。
 > **原型索引：`docs/prototypes/README.md`**（哪个是当前版、哪个已废弃、端口怎么起）。
+
+> **画布形态的唯一口径是参考项目 `docs/prototypes/canvas-oss/`（`basketikun/infinite-canvas` 本地副本，
+> 只读、已冻结、不参与交付）**，不是我们自己的 8901 原型 `docs/prototypes/canvas/`。
+> 2026-12-05 曾按 8901 原型给本体画布换皮（12px 深灰卡 / 卡内标题 / 卡内角标 / 深色工具条 /
+> 400px composer），**同日整批回退**：节点卡恢复 24px 圆角 + 2px 边 + `#292524`、卡外悬浮标题、
+> 浅色工具条、600px composer。8901 原型只用来证明别的形态，不要拿它改本体画布皮。
+> 三个代码库定位：本体 `frontend/`+`backend/`（3000，唯一交付物）、参考项目 `canvas-oss`（3100，
+> 只读参考）、我们的原型 `docs/prototypes/canvas/`（8901，只证明形态）。
 
 用户定的三条界面原则（对所有页面生效）：
 
@@ -363,12 +371,27 @@ Agent Center 的人工委派入口支持 `resume_parent`：成功汇合后把子
 - 画布端口是变量级契约：每个声明的输入/输出变量各自拥有一个可拖拽端口与变量行，变量行直接显示端口 label 和紧凑的 type/linked/dragging/acceptance 状态，且不得为了视觉压缩截断后续端口；`image_model` 明确拆分 `Prompt(text)` 和 `参考图[](image)`，连接线以实际端口圆点为锚点。多端口图片卡按变量顺序沿左右边缘分布锚点，不能重叠在中心。拖动文本时只将文本输入行作为兼容目标，拖动图片时只将图片输入行作为兼容目标，命中的行与端口高亮且预览线吸附到该端口。拖线提示只读显示源变量类型和当前目标状态（可连接、类型不匹配或继续拖到兼容输入端），不写回画布文档状态。`NodeVariableStrip` 是唯一的端口操作面；`NodeContractSummary` 仅显示声明/已连接/已就绪计数，不能伪装成第二组可交互端口。媒体选择不依赖额外侧栏：`media_picker` 接收上游图片、视频或图文候选，在节点内保存一个具体 selection，并将其按 `image`、`asset`、`text` 三条端口重新发出，供生图参考、素材上下文和 LLM 文案链路分别使用。平台搜索节点也采用该契约：采集 API 返回的异构结果在画布内归一为 `CanvasSearchResultEnvelope`，并通过 `results(json)`、`images(image[])`、`videos(asset[])`、`articles(asset[])` 分端口输出；连接先按 `fromPortId` 取类型值，再可选映射字段路径，避免搜索结果只能作为一团 JSON 传递。画布工作流逐步参考 Coze Studio、Dify、n8n 等开源工作流工具的“节点 + 变量 + 依赖执行”模型：选中节点 HUD 会展示从上游到目标节点的执行计划，运行链路时按依赖顺序先跑上游可运行节点，再跑目标节点；检测到循环、缺失节点或某步失败时停止，避免把画布连线只当静态关系图。节点的上游输入映射以节点 metadata 和连接字段共同表达：`disabledInputNodeIds` / `disabledInputConnectionIds` 控制哪些输入参与本次 prompt、LLM、搜索或生图参考收集，连接 metadata 的 `sourcePath` 选择上游输出的字段（例如 `results[0].title`），连接 `toPortId` 绑定目标节点声明的输入端口；运行时按目标端口分别消费 Prompt、搜索关键词和生图参考图；无端口连线会在前端加载时清理，后端保存接口和 Agent 写入工具都会拒绝它们。画布会把声明端口直接展示为可拖拽的输入/输出连接点：从输出端拖到兼容输入端时预览并高亮目标，落线后以 `fromPortId -> toPortId` 持久化，边线也锚定到实际端口而非节点中心。它们都不删除连接线，也不改变项目/素材事实来源。每次运行会写入 `inputSnapshot`，用于后续调试、回放和工作流 trace。 链路运行会额外把最近一次 `workflowTrace` 写入目标节点 metadata，按步骤保留排队、运行、成功或失败状态、输入摘要、输出摘要、错误和耗时，并在选中节点 HUD 直接展示。
 - 画布媒体选择是搜索结果的落地边界：选中的 `CanvasMediaItem` 需保存原始 crawler result、平台、作者、原始结果 ID、详情 URL 和预览 URL。用户可选择“放入画布”，图片生成 `image` 节点、视频/图文生成 `asset` 节点，并从 `media_picker.image` 或 `media_picker.asset` 建立端口化来源连线；重复落地时由画布在 picker 输出侧分配无碰撞的垂直 lane，保证结果卡片及来源连线可读。也可通过既有 `/api/v1/crawler/import` 显式入素材库。采集服务按 `CrawlerResult.type`、图片列表和视频地址映射为 Asset Hub 的 `image`、`video`、`text` 或 `audio`，不再把图文和图片统一标成视频。
 - 画布的可编辑节点保留类型级最小尺寸约束：生图、图片处理、图片和媒体选择节点不能被历史布局或拖拽压缩到控件溢出；图片节点的输入/输出端口以真实 DOM 锚点贴合左右边缘，保证连线和可见端口一致。
+- 图片节点的工作台控件以真实操作为准：单选时工具条、图片卡与 Composer 整体居中，工具条采用浅色浮条且只展示已接通动作；Composer 的「参考内容 +」从素材库或当前画布引用图片，引用保存到节点 `imageReferences`，不触发本地上传替换。参考选择器不显示额外说明条；素材库只列 Asset Hub 已入库图片，尚未入库的画布图片从「当前画布」页签选择，两类来源不互相冒充。生成时按本节点原图、已选参考、连线输入顺序合并去重，并同时提交 `reference_images`、`reference_asset_ids` 与 `reference_image_collection`，保留素材和来源节点血缘。模型胶囊显示并保存真实 provider/model，按是否有参考图过滤文生图或图生图能力；未指定模型时使用当前能力下首个可用模型，显示值与请求值保持一致。
 - 项目关系图谱发送到独立画布使用浏览器导入队列作为跨页面桥接，但队列只能在远程 `canvas_documents` 加载完成后消费；导入节点保留 `projectId`、源关系图谱节点 ID 和导入时间，避免远程响应覆盖刚导入但尚未持久化的画布节点，并使用与媒体落地相同的无碰撞位置分配器避开现有工作流节点。
 - 画布节点卡片需区分“端口能力”和“运行事实”：`NodeVariableStrip` 负责显示可拖拽端口和当前兼容高亮，`NodeContractSummary` 负责把声明 `INPUT/OUTPUT`、当前 linked 输入数量、ready 输出数量分开展示，尤其用于生图、媒体选择、图片处理、素材和普通内容节点。
 - 可编辑工作流节点采用统一扫读顺序：节点身份与端口在前，随后是来源/预览/选择内容、配置、执行和结果；生图、媒体选择、图片处理使用轻量分隔段落而非层层嵌套的小卡，以保证缩放后的画布仍然可读。
 - `image_model.reference(image[])` 的语义是“多张图共同作为一次生成的参考集合”。需要逐张调用时必须使用独立的 `image_batch.items(image[])` 节点：它按输入顺序逐项调用并记录每项的来源、状态与结果，最终输出新的 `images(image[])`。当前批处理 runner 只完成同步模型响应；异步批量任务需要多任务持久化与恢复后才可启用，不能误报为已生成。
 - `image_batch` 的逐项 Prompt 不依赖单一平台的私有字段：可选固定 Prompt、从规范化图片项的标题/描述/作者/URL/内置 Prompt/序号渲染的模板 Prompt，或与图片顺序对应的 `text[]`。每项最终使用的 Prompt 记录在批处理结果中，方便复核和重跑。
 - 新建画布菜单提供角色定妆、场景海报、道具特写三种逐图生图样例；样例使用“关键词 -> 平台搜索 -> 多选媒体 -> image_batch”的可运行链路，并预填模板 Prompt，作为实际图片集与逐项 Prompt 映射的入口。
+### 4.2.0 画布当前形态（2026-12-05 现状，覆盖上文 2026-11 早期描述）
+
+上文关于 `image_model` / `image_batch` / `prompt` / `llm` 的段落是**已退役类型的历史描述**，当前事实如下：
+
+- **节点库只剩 7 个入口**：`输入`（文本 / 图片 / 视频 / 音频）、`生成与处理`（图片处理）、`检索与筛选`（平台搜索 / 媒体选择）。`CanvasNodeType` 里 `prompt` / `llm` / `image_model` / `image_batch` 仍保留在类型联合中，只为旧文档 `normalize` 时取历史尺寸与端口口径，**不再提供新建入口**。
+- **只留一个图片节点**（2026-11-25 定版）：生图内联进 `image` 节点的 `runNode`；有 prompt 即就地生成并写回本节点。旧 `image_model` / `image_batch` 存量节点仍可渲染与运行。
+- **只留一个文本节点 `text`**（2026-11-27 第二轮）：`prompt` / `llm` 由 `migrateLegacyTextNodes` 在 localStorage 与后端响应两条加载路径统一迁移（prompt→content、端口按 text 模板重建 context/text、连线端口同步改名）。**正文只有 `content`**；`nodeOutputValue` 的文本判断必须在 `meta.output` 之前（一律走 `canvasNodeBasePrompt`），否则运行后的旧 `output` 快照会盖掉新正文——同类坑已踩三次，加字段前先 grep 输出读取函数。
+- **视频 / 音频节点**（2026-11-28 起）：视频已接真实生成（`/videos/generate` + 任务表 + 自动入库 + 5s 轮询 `/videos/tasks/{id}`），参考图走图片节点同款 `CanvasImageReferenceBar`（素材库 / 当前画布 / 上传），按有无首帧图切 `image_to_video` / `text_to_video` capability；**音频仅播放/引用，未接生成**（`/tts/speak` 仍是写空 mp3 的占位，无 TTS backend 注册）。
+- **keyframe 不传 `aspect_ratio`**（2026-11-29）：有首帧图时前端不传比例、面板比例下拉置灰；后端 `videos.py` 有首帧时跳过比例校验；`GenericVideoBackend` 渲染完 `request_template` 后只要出现 `"mode": "keyframe"` 就移除 `aspect_ratio`（模板是用户可配的，不能假设自带条件）。三层都不认渠道名，对所有通用视频连接器生效。
+- **轮询瞬态错误不当永久失败**（2026-11-29）：429 / 5xx / 超时保持 running 等下一轮；轮询写节点状态前先比对 `asyncTaskStatus` / `asyncTaskProgress`，没变化就不写——否则 `documents` 引用变化会触发 650ms 防抖的整份画布 PUT（网络面板刷屏）。视频面板在 `status=error` 且有 `asyncTaskId` 时给「继续跟踪」，只重置状态、不重新付费生成。
+- **卡片显示宽度按素材自然比例**（图片读 `naturalWidth/naturalHeight`、视频读 `videoWidth/videoHeight`），只改显示不改持久化 `node.width/height`；视频卡有 12px 内边距 + 2px 边框，宽度需额外补回 28px。端口锚点由 Surface 的 DOM 实测跟随，不硬算。
+- **面板视口 clamp 的两个单位坑**（2026-12-05 真机修）：`--yl-panel-shift-*` 落在画布内坐标系，读基准要 ×缩放 k、写入要 ÷k；底部安全区用 `[data-canvas-dock]` 实测，空间不足时先收面板 `max-height`（内部滚动）而不是上推压卡片。面板 counter-scale 后布局像素 = 屏幕像素，`max-height` 不要除 scale。
+- **画布 API 无用户隔离**（遗留，见 openspec 遗留清单）：`CanvasDocument` 无 `user_id`，list/get/save/delete 不注入当前用户，自用本地可暂缓。另外 `document_json.viewport` 是持久化的——做画面验收别在共享画布上点「适应」或拖动视口。
+
 - 分镜和角色生图必须持久化结果，关联素材、任务和血缘。
 - 角色、背景、道具都应作为可引用参考卡参与提示词和参考图选择。
 
@@ -1073,7 +1096,7 @@ bbox 把主体**平移**到画布中心（只平移不缩放，缩放会引入�
 | Agent Center | `/api/v1/agent` | `services/agent` | `/agent`、settings skill 面板 | 主体完成，持续优化体验。 |
 | Agent Skill Runtime | `/api/v1/agent/skills*` | `services/agent/skill_*` | `SkillManagementPanel` | OpenSpec 主计划完成。 |
 | 创作项目 / Writer Room | `/api/v1/creative-projects` | `services/creative_project` | `/story` | 核心闭环、叙事运行时和 Story Cockpit 已可用；角色提取/同步/项目回流和角色设定上下文注入已完成；候选读取采用“项目最新 + 当前章历史”并有独立错误恢复，仍待外部视觉验收。 |
-| 创作画布 | `/api/v1/canvas` | `frontend/src/components/canvas` | `/canvas` | 独立自由画布，已接一级菜单；支持后端持久化、沉浸式工具 Dock、节点卡片内联编辑、节点输出内联可见、选中节点检查器 HUD、输入/输出变量可视化、生图节点内联 composer、图片节点 Prompt reference 入口与 provenance 传递、素材/项目插入、节点运行、Agent 操作、文本/图片到生成配置节点的派生链路、媒体类型感知的素材节点，以及生成结果回写图片节点。 |
+| 创作画布 | `/api/v1/canvas` | `frontend/src/components/canvas` | `/canvas` | 独立自由画布，已接一级菜单；后端持久化（650ms 防抖 PUT）+ localStorage 兜底、沉浸式 Dock、节点卡内联编辑、选中 HUD、端口变量可视化。**节点库已收口为 7 个入口**（文本/图片/视频/音频/图片处理/平台搜索/媒体选择）：只留一个图片节点（生图内联）、只留一个文本节点 `text`（正文只有 `content`）、视频已接真实生成与图生首帧、音频仅播放引用。形态口径以参考项目 `canvas-oss` 为准（24px 圆角 + 2px 边 + 卡外悬浮标题 + 浅色工具条 + 600px composer），8901 原型不是画布皮来源。详见 §4.2.0。 |
 | 旧 Story Maker | `/api/v1/story` | `services/story` | `/story` 兼容入口 | 历史兼容入口，新增能力优先走 creative-projects。 |
 | 角色 | `/api/v1/characters` | `services/character` | `/characters` | 已支持字段来源标记（original / ai_inferred / user_edited）、提取来源细分（上传/导入/原创大纲）、角色关系 CRUD/关系图谱、确定性 Prompt 资产包；新角色工作区提供主视图/参考图、立绘版本、编辑/新建弹窗、全屏切换、世界视角切换与生产线回流；小说提取采用两趟扫描/设定卡流程，支持预览确认、原文证据、别名归并候选、增量合并和 Agent 工具；角色库筛选总数与筛选条件一致；`/characters/manage` 已删除。 |
 | 素材库 | `/api/v1/assets` | `services/asset` | `/assets` | Asset Hub 统一入口；支持按项目、资产角色和来源阶段追溯项目产物，详情展示归一化项目血缘；数据库中的本地文件字段统一使用项目根相对路径，读取和下载统一经路径解析器。列表无类型且无后置过滤时跨全部资产类型一次分页，有平台/来源/状态/标签/项目等过滤时保留候选语义；版本与主表示各只读一行；前端按参数复用 in-flight 请求。 |
@@ -1134,7 +1157,23 @@ Agent Tool / Skill 变更按内部 API 处理：工具名称、输入输出 sche
 
 ## 7. OpenSpec 当前状态
 
-状态更新时间：2026-09-14。本会话集中推进 Agent 运行时收口与内容包链路：`agent-supervisor-subagent-runtime`、`agent-center-*` 系列、`agent-team-composition`、`content-package-workspaces` 已归档（累计归档 35 个、主 specs 24 个）；当前活跃 4 个。表中仅列与本轮架构变更相关的行，完整列表见 `openspec/changes/`。
+状态更新时间：2026-12-05。当前活跃 6 个 change、已归档 42 个、主 specs 34 个；下表活跃行按实测勾选数统计（`- [x]` / `- [ ]`），归档行保留历史说明。完整列表见 `openspec/changes/`。
+
+### 活跃 change（2026-12-05 实测勾选数）
+
+| Change | Done | Pending | 说明 |
+| --- | ---: | ---: | --- |
+| `canvas-to-ylcraft` | 8 | 24 | 本体画布形态迁移主战场。Phase 0 / Phase 1 完成（10 批 16 commit，全本地未推）；Phase 2 Agent 双运行时、Phase 3 分镜流、Phase 4 收口未开工。待办：编辑弹窗族（蒙版/切分/多角度/裁剪/放大）、角标、对比查看、版本记录、连线可选中删除、starter 模板迁移、音频生成（需先补 TTS backend）。2026-12-05 的「按 8901 原型换皮」已整批回退，只保留三处真 bug 修复。 |
+| `canvas-media-input` | 8 | 21 | 参考图/首帧图统一走 `services/media_inputs.py`（transport=auto/base64/url）。已完成：解析器 1.1 / 1.3、反推 skill 全链（Phase 7，whole/style/layout + 12 维框架，容器内三模式回归通过）。未做：生图链路接入（Phase 2）、视频链路接入（Phase 3）、结果落地 preview_url（Phase 4）、画布引用收口（Phase 5）、设置页三选一（Phase 6）、两供应商×两来源×四入口验收（Phase 8）。 |
+| `3d-rigging-digital-human` | 14 | 3 | 绑骨蒙皮方向，主体已落地，剩收尾验收。 |
+| `unirig-local-rigging-service` | 3 | 10 | 本地绑骨服务，刚起步。 |
+| `triposr-connector-migration` | 10 | 1 | 连接器迁移，接近完成。 |
+| `fanqie-publisher` | 38 | 2 | Cookie、书籍、热榜、统计、项目绑定、本地发布预检、草稿发布和 Agent 工具完成；仅剩真实测试章、作家资料/章节/收益抓包与集成联调。 |
+
+### 已归档（保留历史说明）
+
+> 下列 change **均已归档**（归档目录名带完成日期前缀，如 `archive/2026-09-12-image-prompt-reference-library/`）。
+> `Done` / `Pending` 是**归档当时的勾选数**，不代表当前待办；未勾项的处置理由写在该行说明里。
 
 | Change | Done | Pending | 说明 |
 | --- | ---: | ---: | --- |

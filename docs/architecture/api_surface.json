@@ -6710,7 +6710,23 @@
       "summary": "列出未完成的下载（可续传）",
       "function": "list_resumable",
       "file": "backend/app/api/v1/download.py",
-      "line": 1078,
+      "line": 1087,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/download/resumable/{task_id}",
+      "router": "download",
+      "prefix": "/api/v1/download",
+      "local_path": "/resumable/{task_id}",
+      "tags": [
+        "Download"
+      ],
+      "summary": "删除未完成的下载记录（默认保留半成品）",
+      "function": "delete_resumable_download",
+      "file": "backend/app/api/v1/download.py",
+      "line": 1147,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6726,7 +6742,7 @@
       "summary": "续传未完成的下载",
       "function": "resume_download",
       "file": "backend/app/api/v1/download.py",
-      "line": 1138,
+      "line": 1181,
       "response_model": "",
       "include_in_schema": true
     },

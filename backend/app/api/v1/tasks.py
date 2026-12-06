@@ -295,6 +295,37 @@ def _download_task_info(task_id: str, data: dict[str, Any], include_detail: bool
     )
 
 
+def _resume_task_info(task_id: str, rec: dict, include_detail: bool = False) -> TaskInfo:
+    """把磁盘续传记录映射成任务中心的 download 任务。
+
+    这份记录和内存 `_download_tasks` 是两套账：后端重启后内存清空，
+    但续传记录仍在，任务中心必须单独读它，否则用户看不到也取消不了。
+    """
+    try:
+        from app.api.v1 import download
+        bytes_done = download._partial_size_for(rec.get("outtmpl") or "")
+    except Exception:
+        bytes_done = 0
+    payload = {
+        "url": rec.get("url") or "",
+        "title": rec.get("title") or "",
+        "quality": rec.get("quality") or "",
+        "is_audio": bool(rec.get("is_audio")),
+        "resumable": True,
+        "bytes_done": bytes_done,
+    }
+    return TaskInfo(
+        task_id=task_id,
+        task_type="download",
+        status="pending",
+        progress=0,
+        progress_message=f"未完成，可续传（已下载 {bytes_done / 1024 / 1024:.1f} MB）",
+        created_at=_format_timestamp(rec.get("created_at")),
+        started_at=_format_timestamp(rec.get("updated_at")),
+        payload=payload if include_detail else None,
+    )
+
+
 def _duration_between(started: Any, finished: Any, status: str = "") -> float | None:
     """两个时间戳之间的秒数。
 
@@ -363,9 +394,22 @@ def _external_task_infos(include_detail: bool = False) -> list[TaskInfo]:
     try:
         from app.api.v1 import download
 
+        memory_task_ids: set[str] = set()
         for task_id, data in getattr(download, "_download_tasks", {}).items():
             if isinstance(data, dict):
                 infos.append(_download_task_info(task_id, data, include_detail=include_detail))
+                memory_task_ids.add(task_id)
+
+        # 后端重启后内存任务会丢，但续传记录落在磁盘上。
+        # 不读这份，任务中心就看不到"继续下载"里的那些任务，也就没法取消/删除。
+        for task_id, rec in download._load_resume_state().items():
+            if task_id in memory_task_ids:
+                continue
+            # 口径与 /download/resumable 一致：没有半成品就不谎报为可续传任务
+            outtmpl = rec.get("outtmpl") or ""
+            if outtmpl and not download._partial_size_for(outtmpl):
+                continue
+            infos.append(_resume_task_info(task_id, rec, include_detail=include_detail))
     except Exception as exc:
         logger.debug("Failed to collect download tasks: %s", exc)
     return infos
@@ -617,6 +661,22 @@ def _cancel_external_task(task_id: str) -> TaskInfo | None:
             return _download_task_info(task_id, data, include_detail=True)
     except Exception as exc:
         logger.debug("Failed to cancel external task %s: %s", task_id, exc)
+
+    # 续传记录：取消 = 从"未完成下载"里移除，半成品 .part 保留（用户可手动续）
+    try:
+        from app.api.v1 import download
+
+        state = download._load_resume_state()
+        rec = state.pop(task_id, None)
+        if rec is not None:
+            download._save_resume_state(state)
+            info = _resume_task_info(task_id, rec, include_detail=True)
+            info.status = "cancelled"
+            info.progress_message = "已取消（半成品文件保留）"
+            info.completed_at = _format_timestamp(datetime.now().timestamp())
+            return info
+    except Exception as exc:
+        logger.debug("Failed to cancel resumable task %s: %s", task_id, exc)
     return None
 
 
@@ -630,6 +690,22 @@ def _delete_external_task(task_id: str) -> TaskInfo | None:
             return _download_task_info(task_id, data, include_detail=True)
     except Exception as exc:
         logger.debug("Failed to delete external task %s: %s", task_id, exc)
+
+    # 续传记录同样可以从任务中心删除（这里只删记录，删文件走下载页的显式选项）
+    try:
+        from app.api.v1 import download
+
+        state = download._load_resume_state()
+        rec = state.pop(task_id, None)
+        if rec is not None:
+            download._save_resume_state(state)
+            info = _resume_task_info(task_id, rec, include_detail=True)
+            info.status = "cancelled"
+            info.progress_message = "已删除（半成品文件保留）"
+            info.completed_at = _format_timestamp(datetime.now().timestamp())
+            return info
+    except Exception as exc:
+        logger.debug("Failed to delete resumable task %s: %s", task_id, exc)
     return None
 
 

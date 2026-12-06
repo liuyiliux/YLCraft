@@ -248,6 +248,9 @@ async def test_task_list_can_filter_project_and_opt_into_payload_details():
 
 def test_task_center_merges_durable_media_workspaces_without_queue_duplicates(monkeypatch):
     init_task_queue()
+    # 本测试只验证 queue + 持久化媒体工作区的合并。本机 resume_state.json 里
+    # 真实存在的续传记录属于外部状态，不隔离会因机器数据不同产生假失败。
+    monkeypatch.setattr(tasks_api, "_external_task_infos", lambda include_detail=False: [])
     video = tasks_api.TaskInfo(
         task_id="video-1", task_type="video_generation", status="running", progress=30,
         progress_message="generating", created_at="2026-08-14T10:00:00",
@@ -261,6 +264,60 @@ def test_task_center_merges_durable_media_workspaces_without_queue_duplicates(mo
 
     assert [task.task_id for task in merged[:2]] == ["model3d-1", "video-1"]
     assert {task.task_type for task in merged} >= {"video_generation", "model3d_generation"}
+
+
+def test_task_center_exposes_disk_resume_downloads(monkeypatch):
+    """后端重启后内存任务丢失，磁盘续传记录仍应出现在任务中心。"""
+    from app.api.v1 import download
+
+    rec = {
+        "task_id": "resume-1",
+        "url": "https://x.com/user/status/123",
+        "title": "demo",
+        "quality": "best",
+        "is_audio": False,
+        "outtmpl": "/tmp/demo.%(title)s.%(id)s.%(ext)s",
+        "created_at": 1_760_000_000.0,
+        "updated_at": 1_760_000_100.0,
+    }
+    monkeypatch.setattr(download, "_load_resume_state", lambda: {"resume-1": rec})
+    monkeypatch.setattr(download, "_partial_size_for", lambda outtmpl: 1024)
+    monkeypatch.setattr(download, "_download_tasks", {})
+
+    infos = tasks_api._external_task_infos(include_detail=True)
+    match = [i for i in infos if i.task_id == "resume-1"]
+
+    assert len(match) == 1
+    assert match[0].task_type == "download"
+    assert match[0].status == "pending"
+    assert match[0].payload["resumable"] is True
+    assert match[0].payload["bytes_done"] == 1024
+
+
+def test_task_center_cancel_and_delete_resume_download(monkeypatch):
+    """任务中心的取消/删除要能移除续传记录，否则用户取消不了。"""
+    from app.api.v1 import download
+
+    for action in (tasks_api._cancel_external_task, tasks_api._delete_external_task):
+        state = {
+            "resume-2": {
+                "task_id": "resume-2",
+                "url": "https://x.com/user/status/456",
+                "outtmpl": "/tmp/demo.%(title)s.%(id)s.%(ext)s",
+                "created_at": 1_760_000_000.0,
+            }
+        }
+        saved: dict = {}
+        monkeypatch.setattr(download, "_load_resume_state", lambda s=state: s)
+        monkeypatch.setattr(download, "_save_resume_state", lambda s, saved=saved: saved.update(s))
+        monkeypatch.setattr(download, "_partial_size_for", lambda outtmpl: 2048)
+        monkeypatch.setattr(download, "_download_tasks", {})
+
+        info = action("resume-2")
+        assert info is not None
+        assert info.task_id == "resume-2"
+        assert "resume-2" not in state
+        assert "resume-2" not in saved
 
 
 @pytest.mark.asyncio

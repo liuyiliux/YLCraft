@@ -619,8 +619,9 @@
 | `POST` | `/api/v1/download/download-images` | 下载图集图片到本地 | `download_images` | `backend/app/api/v1/download.py:2112` |
 | `POST` | `/api/v1/download/open-folder` | 打开文件夹并选中文件（Windows） | `open_folder` | `backend/app/api/v1/download.py:2070` |
 | `POST` | `/api/v1/download/parse` | 解析视频链接 | `parse_download_url` | `backend/app/api/v1/download.py:519` |
-| `GET` | `/api/v1/download/resumable` | 列出未完成的下载（可续传） | `list_resumable` | `backend/app/api/v1/download.py:1078` |
-| `POST` | `/api/v1/download/resume/{task_id}` | 续传未完成的下载 | `resume_download` | `backend/app/api/v1/download.py:1138` |
+| `GET` | `/api/v1/download/resumable` | 列出未完成的下载（可续传） | `list_resumable` | `backend/app/api/v1/download.py:1087` |
+| `DELETE` | `/api/v1/download/resumable/{task_id}` | 删除未完成的下载记录（`delete_files=true` 才连半成品一起删） | `delete_resumable_download` | `backend/app/api/v1/download.py:1147` |
+| `POST` | `/api/v1/download/resume/{task_id}` | 续传未完成的下载 | `resume_download` | `backend/app/api/v1/download.py:1181` |
 | `POST` | `/api/v1/download/tasks` | 创建下载任务（后台，后台轮询） | `create_download_task` | `backend/app/api/v1/download.py:2014` |
 | `GET` | `/api/v1/download/tasks/{task_id}` | 查询下载任务状态 | `get_download_task` | `backend/app/api/v1/download.py:2046` |
 

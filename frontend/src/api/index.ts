@@ -589,6 +589,17 @@ export const resumeDownload = (taskId: string) =>
     message: string
   }>
 
+/** 删除一条未完成的下载记录；默认保留 .part 半成品，deleteFiles=true 才连文件删 */
+export const deleteResumableDownload = (taskId: string, deleteFiles = false) =>
+  request(`/download/resumable/${taskId}?delete_files=${deleteFiles}`, {
+    method: 'DELETE',
+  }) as Promise<{
+    success: boolean
+    task_id: string
+    deleted_files: string[]
+    message: string
+  }>
+
 export const openFolder = (filePath: string) =>
   request('/download/open-folder', { method: 'POST', body: JSON.stringify({ file_path: filePath }) })
 
@@ -860,6 +871,35 @@ export const getImageTask = (taskId: string, provider?: string) => {
 
 export const getImageBackends = () => request('/images/backends')
 
+// ===== 视频生成（画布 Video 节点复用工作台同款契约） =====
+// 本体后端契约：/videos/backends → /videos/generate → /videos/tasks/{id}（轮询）。
+// 参考项目的 /videos + /videos/{id} 是另一套契约，不要混用。
+export interface VideoBackendInfo {
+  name: string
+  model: string
+  available_models?: string[]
+  capabilities?: string[]
+  constraints?: Record<string, any>
+}
+
+export interface VideoBackendsResult {
+  success?: boolean
+  backends: VideoBackendInfo[]
+  default?: string | null
+}
+
+export const getVideoBackends = () => request('/videos/backends') as Promise<VideoBackendsResult>
+
+export const generateVideo = (data: any) =>
+  request('/videos/generate', { method: 'POST', body: JSON.stringify(data) })
+
+export const getVideoTask = (taskId: string, provider?: string) => {
+  const sp = new URLSearchParams()
+  if (provider) sp.set('provider', provider)
+  const qs = sp.toString()
+  return request(`/videos/tasks/${taskId}${qs ? `?${qs}` : ''}`)
+}
+
 // ===== 动图（motion GIF） =====
 // 说明：多格图→GIF/WebP/MP4 的合成。②切帧与③合成都**不调图像模型**，
 // 所以反复调整切法不花钱——这是把切帧从生成里拆出来的原因。
@@ -1036,6 +1076,40 @@ export const optimizeImagePrompt = (data: {
   reference_images?: string[]
 }) =>
   request('/images/optimize-prompt', { method: 'POST', body: JSON.stringify(data) })
+
+/**
+ * 反推模式（对应 skill「确定要复现什么」的三种意图）：
+ * whole=复现整图（默认）、style=借画风、layout=借构图。
+ */
+export type ImageReversePromptMode = 'whole' | 'style' | 'layout'
+
+export interface ImageReversePromptResult {
+  success: boolean
+  prompt?: { positive_zh?: string; positive_en?: string; negative?: string; anchors?: string[] }
+  markdown?: string
+  provider?: string
+  model?: string
+  transport?: string
+  error?: string | null
+}
+
+/**
+ * 图片反推提示词（后端 skill `creative/image-reverse-prompt`，移植 LunarXuan/image-prompt-reverse）。
+ *
+ * `image` 可以是 data URL、`/api/v1/...`、公网 http(s) 或素材 ID；
+ * 图片怎么发给模型由目标连接器的 `reference_image_transport` 决定，前端不自己转码。
+ * `user_note` 是用户对用途的补充（画布文本节点正文），与模式默认规则冲突时优先。
+ */
+export const reverseImagePrompt = (data: {
+  image: string
+  mode?: ImageReversePromptMode
+  user_note?: string
+  provider?: string
+  model?: string
+  language?: 'zh' | 'en'
+  max_edge?: number
+}) =>
+  request('/images/reverse-prompt', { method: 'POST', body: JSON.stringify(data) })
 
 /** 预览生图提示词的一个分块（用于在 UI 上标出哪段是系统自动加的） */
 export interface PromptPreviewBlock {

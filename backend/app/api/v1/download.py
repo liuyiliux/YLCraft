@@ -1054,23 +1054,33 @@ def _unregister_resumable(task_id: str) -> None:
         _save_resume_state(state)
 
 
-def _partial_size_for(outtmpl: str) -> int:
-    """这个下载任务已落盘的**半成品字节数**（用于显示"下到哪了"）。
+def _partial_files_for(outtmpl: str) -> list[Path]:
+    """这个下载任务已落盘的半成品文件。
 
-    ⚠️ yt-dlp 的分片下载会有多个 `.part`（视频/音频分开），
-    所以这里**累加**同前缀的所有 `.part` / `.ytdl` 文件。
+    ⚠️ yt-dlp 分片下载会有多个 `.part`（视频/音频分开），
+    所以按同一前缀收集全部。计算进度和删除文件共用这套规则，避免漂移。
     """
+    if not outtmpl:
+        return []
     base = Path(outtmpl).parent
     prefix = Path(outtmpl).name.split("%(title)s")[0]
-    total = 0
     try:
-        for f in base.glob(f"{prefix}*"):
-            if f.is_file() and (
-                f.suffix in (".part", ".ytdl") or ".part" in f.name
-            ):
-                total += f.stat().st_size
+        return [
+            f for f in base.glob(f"{prefix}*")
+            if f.is_file() and (f.suffix in (".part", ".ytdl") or ".part" in f.name)
+        ]
     except Exception:
-        pass
+        return []
+
+
+def _partial_size_for(outtmpl: str) -> int:
+    """半成品字节数（用于显示"下到哪了"）。"""
+    total = 0
+    for f in _partial_files_for(outtmpl):
+        try:
+            total += f.stat().st_size
+        except OSError:
+            pass
     return total
 
 
@@ -1130,6 +1140,40 @@ async def list_resumable():
         "message": (
             f"有 {len(out)} 个未完成的下载"
             if out else "没有未完成的下载"
+        ),
+    }
+
+
+@router.delete("/resumable/{task_id}", summary="删除未完成的下载记录")
+async def delete_resumable_download(task_id: str, delete_files: bool = False):
+    """删掉一条续传记录。默认保留 `.part` 半成品；`delete_files=true` 才连文件一起删。
+
+    与批量下载 `DELETE /download/batches/{id}` 的行为一致：
+    删记录是默认动作，删文件是显式选择，避免误删已下了一半的数据。
+    """
+    state = _load_resume_state()
+    rec = state.pop(task_id, None)
+    if rec is None:
+        raise HTTPException(status_code=404, detail="续传任务不存在")
+    _save_resume_state(state)
+    _download_tasks.pop(task_id, None)  # 内存视图里若还在，一并清掉
+
+    removed_files: list[str] = []
+    if delete_files:
+        for f in _partial_files_for(rec.get("outtmpl") or ""):
+            try:
+                f.unlink()
+                removed_files.append(str(f))
+            except OSError as exc:
+                logger.warning("[resume] 删除半成品失败 %s: %s", f, exc)
+
+    return {
+        "success": True,
+        "task_id": task_id,
+        "deleted_files": removed_files,
+        "message": (
+            f"已删除续传记录和 {len(removed_files)} 个半成品文件"
+            if removed_files else "已删除续传记录（半成品文件保留）"
         ),
     }
 

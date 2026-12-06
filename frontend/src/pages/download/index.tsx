@@ -38,7 +38,7 @@ import {
   // ⚠️ 断点续传（2026-10-02 审计补）——
   // 这两个 API 封装早就有了，但**全仓没有任何调用点**，
   // 导致"单个下载"无法续传（批量可以，因为采集页另做了 UI）
-  listResumableDownloads, resumeDownload,
+  listResumableDownloads, resumeDownload, deleteResumableDownload,
 } from '../../api'
 import type { DownloadParseResponse, VideoQuality } from '../../types/api'
 import { useTheme } from '../../constants/theme'
@@ -1128,6 +1128,58 @@ export default function DownloadPage() {
     }
   }
 
+  // 续传记录之前只有"继续下载"，删不掉：后端补了 DELETE 后在这里接上。
+  // 删记录是默认动作；删 .part 是显式二选一，避免误毁已下了一半的数据。
+  const [deletingId, setDeletingId] = useState('')
+
+  const handleDeleteOne = async (taskId: string, deleteFiles: boolean) => {
+    setDeletingId(taskId)
+    try {
+      const res: any = await deleteResumableDownload(taskId, deleteFiles)
+      message.success(res?.message || '已删除')
+      setResumableList(prev => prev.filter(x => x.task_id !== taskId))
+    } catch (e: any) {
+      message.error(
+        String(e?.response?.data?.detail || e?.message || '删除失败').slice(0, 120),
+      )
+    } finally {
+      setDeletingId('')
+    }
+  }
+
+  const confirmDeleteOne = (item: any) => {
+    Modal.confirm({
+      title: '删除未完成的下载',
+      content: (
+        <div>
+          <div style={{ marginBottom: 8 }}>{item.title || item.url}</div>
+          <div style={{ color: THEME.textSecondary, fontSize: 12 }}>
+            默认只删记录，已下载的 {formatFileSize(item.bytes_done)} 半成品会保留；
+            也可以连半成品一起删（不可恢复）。
+          </div>
+        </div>
+      ),
+      footer: (
+        <Space>
+          <Button onClick={() => Modal.destroyAll()}>取消</Button>
+          <Button
+            loading={deletingId === item.task_id}
+            onClick={() => { Modal.destroyAll(); void handleDeleteOne(item.task_id, false) }}
+          >
+            只删记录
+          </Button>
+          <Button
+            danger
+            loading={deletingId === item.task_id}
+            onClick={() => { Modal.destroyAll(); void handleDeleteOne(item.task_id, true) }}
+          >
+            删记录+文件
+          </Button>
+        </Space>
+      ),
+    })
+  }
+
   return (
     // 左右两栏：左边「链接解析（输入 + 解析结果）」，右边「种子 / 磁力下载」。
     // 原来磁力面板夹在解析输入框和解析结果之间——解析一出结果，结果就压在磁力面板下面，
@@ -1182,6 +1234,15 @@ export default function DownloadPage() {
                     onClick={() => handleResumeOne(it.task_id)}
                   >
                     继续下载
+                  </Button>,
+                  <Button
+                    key="delete"
+                    type="link"
+                    size="small"
+                    danger
+                    onClick={() => confirmDeleteOne(it)}
+                  >
+                    删除
                   </Button>,
                 ]}
               >

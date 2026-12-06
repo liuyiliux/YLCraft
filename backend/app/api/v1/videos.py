@@ -205,7 +205,12 @@ def _validate_video_capabilities(
         raise HTTPException(status_code=422, detail="当前连接器不支持生成音频")
     if limits.supported_resolutions and (request.resolution or "720p") not in limits.supported_resolutions:
         raise HTTPException(status_code=422, detail=f"当前连接器不支持分辨率 {(request.resolution or '720p')}")
-    if limits.supported_aspect_ratios and (request.aspect_ratio or "9:16") not in limits.supported_aspect_ratios:
+    # keyframe/图生视频的输出宽高比跟随首帧图，比例参数不适用，跳过校验也避免默认值误伤
+    if (
+        not has_start_image
+        and limits.supported_aspect_ratios
+        and (request.aspect_ratio or "9:16") not in limits.supported_aspect_ratios
+    ):
         raise HTTPException(status_code=422, detail=f"当前连接器不支持画幅比例 {(request.aspect_ratio or '9:16')}")
     if limits.supported_durations and (request.duration or 5) not in limits.supported_durations:
         raise HTTPException(status_code=422, detail=f"当前连接器不支持时长 {(request.duration or 5)} 秒")
@@ -284,12 +289,18 @@ async def _materialize_url(value: str) -> Path:
     return path
 
 
-def _request_context(req: VideoGenerateRequest, reference_asset_ids: list[str]) -> dict[str, Any]:
+def _request_context(
+    req: VideoGenerateRequest,
+    reference_asset_ids: list[str],
+    *,
+    has_start_image: bool = False,
+) -> dict[str, Any]:
     return {
         "prompt": req.prompt,
         "duration": req.duration or 5,
         "resolution": req.resolution or "720p",
-        "aspect_ratio": req.aspect_ratio or "9:16",
+        # keyframe/图生视频的输出比例跟随首帧图，记空串避免日志与产物元数据误报比例
+        "aspect_ratio": "" if has_start_image else (req.aspect_ratio or "9:16"),
         "seed": req.seed,
         "generate_audio": req.generate_audio if req.generate_audio is not None else True,
         "music_hint": req.music_hint or "",
@@ -509,9 +520,11 @@ async def generate_video(req: VideoGenerateRequest, principal: AuthenticatedPrin
                 if candidate.is_file():
                     start_image = candidate
                 elif req.start_image.startswith(("http://", "https://")):
-                    requires_public_url = bool(getattr(backend, "default_params", {}).get("image_requires_public_url"))
-                    if requires_public_url:
-                        # 公网 URL 直接透传给供应商（如 Agnes 图生视频需要公网链接，无需下载/再传 COS）
+                    # 只有真公网地址才透传（2026-11-27）：localhost / 内网发给供应商只会超时，
+                    # 先下载成本地文件，再由媒体输入解析器按连接器 transport 决定 base64 还是 COS。
+                    from app.services.media_inputs import is_public_http_url
+
+                    if is_public_http_url(req.start_image):
                         start_image = req.start_image
                     else:
                         transient_start_image = await _materialize_url(req.start_image)
@@ -579,7 +592,7 @@ async def generate_video(req: VideoGenerateRequest, principal: AuthenticatedPrin
         result.provider = result.provider or req.provider or ""
         result.model = result.model or req.model or ""
 
-        context = _request_context(req, list(reference_paths))
+        context = _request_context(req, list(reference_paths), has_start_image=start_image is not None)
         asset_id: str | None = None
         if result.success and result.video_path:
             try:

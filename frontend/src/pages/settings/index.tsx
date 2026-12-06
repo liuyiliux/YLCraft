@@ -1907,6 +1907,15 @@ export default function SettingsPage() {
           return dp?.image_requires_public_url === true
         } catch { return false }
       })(),
+      /* 参考图传输：显式值优先，旧视频字段 image_requires_public_url 映射成 url */
+      reference_image_transport: (() => {
+        try {
+          const dp = typeof provider.default_params === 'object' ? provider.default_params : JSON.parse(provider.default_params || '{}')
+          const value = String(dp?.reference_image_transport || '').toLowerCase()
+          if (value === 'auto' || value === 'base64' || value === 'url') return value
+          return dp?.image_requires_public_url === true ? 'url' : 'auto'
+        } catch { return 'auto' }
+      })(),
       image_capabilities: imageCapabilityChoiceFromCapabilities(provider),
       price_per_call: provider.price_per_call ?? undefined,
       ...referenceImageFormValues,
@@ -1992,15 +2001,22 @@ export default function SettingsPage() {
         processedValues.response_config = buildResponseConfigWithAsync(processedValues)
       }
 
-      // 视频图生视频：把「需公网 URL」开关合并进 default_params
-      if (processedValues.provider_type === 'video') {
+      // 参考图传输方式（image / video / llm 通用）：合并进 default_params
+      if (['image', 'video', 'llm'].includes(String(processedValues.provider_type || ''))) {
         let dp: any = {}
         try { dp = processedValues.default_params ? JSON.parse(processedValues.default_params) : {} } catch { dp = {} }
-        if (processedValues.image_requires_public_url) dp.image_requires_public_url = true
-        else delete dp.image_requires_public_url
+        const transport = String(processedValues.reference_image_transport || 'auto')
+        if (transport === 'auto') delete dp.reference_image_transport
+        else dp.reference_image_transport = transport
+        // 视频旧字段保留同步：旧代码/旧配置仍读 image_requires_public_url
+        if (processedValues.provider_type === 'video') {
+          if (transport === 'url') dp.image_requires_public_url = true
+          else delete dp.image_requires_public_url
+        }
         processedValues.default_params = JSON.stringify(dp)
       }
       delete processedValues.image_requires_public_url
+      delete processedValues.reference_image_transport
 
       ASYNC_FORM_FIELDS.forEach(field => delete processedValues[field])
 
@@ -2089,6 +2105,15 @@ export default function SettingsPage() {
           const dp = typeof provider.default_params === 'object' ? provider.default_params : JSON.parse(provider.default_params || '{}')
           return dp?.image_requires_public_url === true
         } catch { return false }
+      })(),
+      /* 参考图传输：显式值优先，旧视频字段 image_requires_public_url 映射成 url */
+      reference_image_transport: (() => {
+        try {
+          const dp = typeof provider.default_params === 'object' ? provider.default_params : JSON.parse(provider.default_params || '{}')
+          const value = String(dp?.reference_image_transport || '').toLowerCase()
+          if (value === 'auto' || value === 'base64' || value === 'url') return value
+          return dp?.image_requires_public_url === true ? 'url' : 'auto'
+        } catch { return 'auto' }
       })(),
       image_capabilities: imageCapabilityChoiceFromCapabilities(provider),
       price_per_call: provider.price_per_call ?? undefined,
@@ -3162,15 +3187,20 @@ export default function SettingsPage() {
                         />
                       )}
 
-                      {selectedType === 'video' && (
+                      {['image', 'video', 'llm'].includes(String(selectedType || '')) && (
                         <Form.Item
-                          name="image_requires_public_url"
-                          label={<span style={{ color: THEME.textPrimary }}>图生视频首帧需公网 URL</span>}
-                          valuePropName="checked"
-                          extra={<span style={{ color: THEME.textSecondary, fontSize: 12 }}>开启后，图生视频会把首帧图自动上传到腾讯云 COS 并生成公网链接（Agnes 等供应商不支持本地 base64 图片）。</span>}
+                          name="reference_image_transport"
+                          label={<span style={{ color: THEME.textPrimary }}>参考图传输方式</span>}
+                          extra={<span style={{ color: THEME.textSecondary, fontSize: 12 }}>自动：本机图内联 base64、真公网 URL 透传；只收公网链接的供应商选「公网 URL」（需要先配置腾讯云 COS）。</span>}
                           style={{ marginBottom: 12 }}
                         >
-                          <Switch checkedChildren="是" unCheckedChildren="否" />
+                          <Select
+                            options={[
+                              { value: 'auto', label: '自动（推荐）' },
+                              { value: 'base64', label: '一律 base64 内联' },
+                              { value: 'url', label: '一律公网 URL（上传 COS）' },
+                            ]}
+                          />
                         </Form.Item>
                       )}
 

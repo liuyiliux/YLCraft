@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Optional, Tuple
@@ -62,7 +63,11 @@ class TwitterDownloader(BaseDownloader):
         """
         try:
             from app.services.video.parsers.twitter import parse_twitter_syndication
-            result = parse_twitter_syndication(url)
+            tweet_id_match = re.search(r"status/(\d+)", url.lower())
+            if not tweet_id_match:
+                logger.warning(f"[TwitterDownloader] URL 中未找到 tweet_id: {url}")
+                return None
+            result = await parse_twitter_syndication(tweet_id_match.group(1))
             if result and result.get("video_url"):
                 qualities = []
                 for v in result.get("videos", []):
@@ -72,9 +77,16 @@ class TwitterDownloader(BaseDownloader):
                         filesize="",
                         url=v.get("url", ""),
                     ))
+                if not qualities:
+                    qualities.append(VideoQuality(
+                        quality="best",
+                        resolution="",
+                        filesize="",
+                        url=result["video_url"],
+                    ))
                 info = VideoInfo(
                     title=result.get("title", ""),
-                    author=result.get("author", ""),
+                    author=result.get("author_name", ""),
                     platform="twitter",
                     cover_url=result.get("cover_url", ""),
                     duration=result.get("duration", 0),

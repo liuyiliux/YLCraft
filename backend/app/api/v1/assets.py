@@ -16,18 +16,23 @@ POST   /api/v1/assets/tags         — 创建标签
 
 from __future__ import annotations
 
+import asyncio
 import io
+import ipaddress
 import json
 import logging
 import mimetypes
 import os
+import socket
 import tempfile
 import zipfile
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
-from urllib.parse import quote
+from typing import Any, Optional
+from urllib.parse import quote, unquote, urlparse
 from uuid import uuid4
+
+import httpx
 
 from fastapi import APIRouter, HTTPException, Depends, Query, Request, UploadFile, File, Form
 from fastapi.responses import StreamingResponse, FileResponse, Response
@@ -92,6 +97,11 @@ class AssetListResponse(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class AssetImportUrlRequest(BaseModel):
+    url: str = Field(..., max_length=4096, description="公网 http(s) 视频/音频地址")
+    title: Optional[str] = Field(None, max_length=120, description="素材标题，缺省用文件名")
 
 
 class AssetProvenanceRequest(BaseModel):
@@ -1424,6 +1434,129 @@ async def upload_asset(
         owner_user_id=principal_owner_user_id(principal),
     )
     return {"success": True, "asset_id": created.node_id}
+
+
+# ---------------------------------------------------------------------------
+# 按 URL 导入视频/音频（画布视频/音频节点用）
+# ---------------------------------------------------------------------------
+
+_MAX_IMPORT_URL_BYTES = 200 * 1024 * 1024
+
+
+async def _assert_public_download_url(url: str) -> Any:
+    """只允许公网 http(s)，挡掉 localhost / 内网 / 元数据地址（SSRF）。"""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise HTTPException(status_code=400, detail="只支持 http(s) 公网地址")
+    try:
+        infos = await asyncio.to_thread(socket.getaddrinfo, parsed.hostname, None)
+    except socket.gaierror as exc:
+        raise HTTPException(status_code=400, detail=f"URL 主机名无法解析：{exc}") from exc
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_reserved
+            or ip.is_multicast
+            or ip.is_unspecified
+        ):
+            raise HTTPException(status_code=400, detail="不允许下载内网或本地地址")
+    return parsed
+
+
+def _import_url_filename(parsed: Any, content_type: str) -> str:
+    raw_name = Path(unquote(parsed.path or "")).name
+    suffix = Path(raw_name).suffix.lower()
+    if suffix not in _UPLOAD_EXT_TO_TYPE:
+        mime = content_type.split(";", 1)[0].strip().lower()
+        guessed = mimetypes.guess_extension(mime) or ""
+        raw_name = f"{raw_name or 'media'}{guessed}"
+        suffix = Path(raw_name).suffix.lower()
+    if suffix not in _UPLOAD_EXT_TO_TYPE:
+        raise HTTPException(status_code=400, detail=f"不支持的媒体类型：{content_type or suffix or '未知'}")
+    stem = "".join(
+        char for char in Path(raw_name).stem if char.isalnum() or char in ("-", "_", ".")
+    )[:80] or "media"
+    return f"{stem}{suffix}"
+
+
+@router.post("/import-url", summary="按公网 URL 导入视频/音频素材")
+async def import_asset_from_url(
+    payload: AssetImportUrlRequest,
+    session = Depends(get_asset_session),
+    principal: AuthenticatedPrincipal = Depends(get_authenticated_principal),
+):
+    """下载公网视频/音频到素材库，返回 asset_id / file_path / file_url。
+
+    画布节点不应长期依赖带签名或防盗链的远程 URL；入库后播放器走本地文件。
+    """
+    parsed = await _assert_public_download_url(payload.url)
+    target_dir = _upload_assets_dir() / uuid4().hex
+    target_dir.mkdir(parents=True, exist_ok=True)
+    headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; YLCraftAssetImporter/1.0)",
+        "Accept": "video/*,audio/*;q=0.9,*/*;q=0.1",
+    }
+    try:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(30.0, connect=10.0, read=120.0),
+            follow_redirects=True,
+            headers=headers,
+        ) as client:
+            async with client.stream("GET", payload.url) as response:
+                if response.status_code >= 400:
+                    raise HTTPException(status_code=502, detail=f"媒体下载失败：HTTP {response.status_code}")
+                filename = _import_url_filename(parsed, response.headers.get("content-type", ""))
+                asset_type = _UPLOAD_EXT_TO_TYPE[Path(filename).suffix.lower()]
+                if asset_type not in (AssetType.VIDEO, AssetType.AUDIO):
+                    raise HTTPException(status_code=400, detail="URL 导入目前只支持视频和音频")
+                target = target_dir / filename
+                size = 0
+                with target.open("wb") as handle:
+                    async for chunk in response.aiter_bytes(64 * 1024):
+                        size += len(chunk)
+                        if size > _MAX_IMPORT_URL_BYTES:
+                            raise HTTPException(status_code=413, detail="媒体文件超过 200MB 上限")
+                        handle.write(chunk)
+                if size == 0:
+                    raise HTTPException(status_code=502, detail="媒体下载结果为空")
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[assets] import-url failed: %s", exc)
+        raise HTTPException(status_code=502, detail=f"媒体下载失败：{exc}") from exc
+
+    thumbnail = await _video_thumbnail_file(target) if asset_type == AssetType.VIDEO else ""
+    created = await AssetHubFacade(session).create_imported_file(
+        file_path=str(target),
+        title=(payload.title or Path(filename).stem or "导入媒体")[:120],
+        asset_type=asset_type,
+        source="import_url",
+        source_url=payload.url,
+        thumbnail_url=thumbnail or "",
+        metadata={
+            "original_filename": filename,
+            "import_url": True,
+            "bytes": size,
+        },
+        tags=["import_url", str(asset_type.value)],
+        owner_user_id=principal_owner_user_id(principal),
+    )
+    file_path = str(target)
+    return {
+        "success": True,
+        "asset_id": created.node_id,
+        "file_path": file_path,
+        "file_url": _hub_file_url(file_path),
+        "asset_type": asset_type.value,
+        "filename": filename,
+        "bytes": size,
+    }
 
 
 @router.get("/{asset_id}/stream", summary="播放资产视频文件")

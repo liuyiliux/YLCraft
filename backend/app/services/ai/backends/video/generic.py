@@ -7,7 +7,6 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from uuid import uuid4
 
 import httpx
 from jinja2 import Template
@@ -21,7 +20,6 @@ from app.services.ai.types import (
     VideoGenerationRequest,
     VideoGenerationResult,
     download_file,
-    image_to_base64_data_uri,
 )
 
 logger = logging.getLogger("ylcraft.video.generic")
@@ -319,25 +317,6 @@ class GenericVideoBackend(BaseVideoBackend):
             )
         return VideoGenerationResult(True, task_id=task_id, status="processing", progress=progress)
 
-    async def _upload_start_image_to_cos(self, start_image: Path) -> str:
-        """Upload the first-frame image to COS and return a public URL.
-
-        Only used when the connector declares ``image_requires_public_url``
-        (e.g. Agnes image-to-video needs a reachable URL, not a data URI).
-        """
-        try:
-            from app.services.cos_storage import load_cos_service
-
-            service = await load_cos_service()
-            if not service:
-                return ""
-            ext = start_image.suffix.lower() or ".png"
-            key = f"video/start/{uuid4().hex}{ext}"
-            return await service.upload_file(key, start_image)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("[%s] COS upload for start image failed: %s", self.name, exc)
-            return ""
-
     def _template_values(self, req: VideoGenerationRequest, start_image_value: str) -> dict:
         width, height = self._dimensions(req.resolution, req.aspect_ratio)
         return {
@@ -378,6 +357,18 @@ class GenericVideoBackend(BaseVideoBackend):
         return json.dumps(value or "", ensure_ascii=False)[1:-1]
 
     def _render_request_body(self, req: VideoGenerationRequest, start_image_value: str) -> dict:
+        """Render the template, then enforce keyframe-mode parameter constraints.
+
+        部分供应商（如 agnes-video 2.5 flash）的 keyframe/图生视频模式不接受
+        ``aspect_ratio``，输出比例跟随首帧图。连接器模板是用户可配置的，不能假设
+        它一定带 Jinja 条件；这里在渲染后的 body 上兜底移除该字段。
+        """
+        body = self._render_request_body_raw(req, start_image_value)
+        if str(body.get("mode") or "").lower() == "keyframe":
+            body.pop("aspect_ratio", None)
+        return body
+
+    def _render_request_body_raw(self, req: VideoGenerationRequest, start_image_value: str) -> dict:
         """Render ``request_template`` into the JSON body sent to the provider.
 
         Connector templates are JSON documents with Jinja placeholders such as
@@ -484,16 +475,16 @@ class GenericVideoBackend(BaseVideoBackend):
     async def _generate(self, req: VideoGenerationRequest) -> VideoGenerationResult:
         start_image_value = ""
         if req.start_image:
-            if isinstance(req.start_image, str) and str(req.start_image).startswith(("http://", "https://")):
-                # 公网 URL 直接透传（前端素材库「来源 URL」选择，供应商要求公网链接时无需再传 COS）
-                start_image_value = req.start_image
-            else:
-                start_path = Path(req.start_image) if isinstance(req.start_image, str) else req.start_image
-                start_image_value = image_to_base64_data_uri(start_path)
-                if self.default_params.get("image_requires_public_url"):
-                    cos_url = await self._upload_start_image_to_cos(start_path)
-                    if cos_url:
-                        start_image_value = cos_url
+            # 首帧统一走媒体输入解析器（2026-11-27）：本地 → base64 / COS 公网 URL，
+            # 公网 URL 透传，localhost 与内网地址一律视为本地（以前会原样发给供应商）。
+            from app.services.media_inputs import reference_transport_for, resolve_reference_images
+
+            raw_start = req.start_image if isinstance(req.start_image, str) else str(req.start_image)
+            resolved = await resolve_reference_images(
+                [raw_start],
+                transport=reference_transport_for(self.default_params),
+            )
+            start_image_value = resolved[0] if resolved else ""
 
         body = self._render_request_body(req, start_image_value)
         headers = self._headers(self.config.get("request_headers") or {})
