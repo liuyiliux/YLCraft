@@ -38,6 +38,25 @@ export function canvasImageReferenceKey(reference: Pick<CanvasImageReference, 'a
   return `url:${reference.url}`
 }
 
+/**
+ * 同一张图有三种身份：素材 ID / 来源节点 / 地址。**只要任一身份相同就是同一张图。**
+ *
+ * 为什么不能只用 `canvasImageReferenceKey` 单值比较：显式参考（imageReferences）能拿到
+ * `sourceNodeId`（key = canvas:xxx），而从连线推导出来的上游输入只有 assetId 或 url
+ * （key = asset:xxx / url:xxx）。蒙版结果节点同时有「原图连线」和「原图显式参考」时，
+ * 两侧 key 永远对不上 → 参考内容栏多出一个重复的「图片节点 N」。
+ */
+export function canvasImageReferenceIdentities(
+  reference: Pick<CanvasImageReference, 'assetId' | 'sourceNodeId' | 'url'> & { nodeId?: string },
+) {
+  const identities: string[] = []
+  if (reference.assetId) identities.push(`asset:${reference.assetId}`)
+  const nodeId = reference.sourceNodeId || reference.nodeId
+  if (nodeId) identities.push(`canvas:${nodeId}`)
+  if (reference.url) identities.push(`url:${reference.url}`)
+  return identities
+}
+
 export function canvasImageReferenceOptions(nodes: CanvasNode[], currentNodeId: string): CanvasImageReference[] {
   return nodes.flatMap((node) => {
     if (node.id === currentNodeId) return []
@@ -70,7 +89,13 @@ export function imageReferenceInputs(node: CanvasNode, inputs: CanvasResourceInp
   /* 2026-11-26 用户对齐参考项目：**不再把节点自身的图默认当参考**——
      参考只来自「参考内容」栏（显式 imageReferences）与上游连线。
      自身图要当参考需用户显式添加（+ 素材库/当前画布）。 */
+  /* 连线已经覆盖的节点，其显式参考跳过：否则同一张图会被算两份（显式那份的 URL 写法常和
+     连线侧不同，单靠 assetId/url 去重对不上，模型就收到两张几乎一样的参考图）。 */
+  const connectedNodeIds = new Set(
+    inputs.filter((input) => input.type === 'image' && input.url).map((input) => input.nodeId),
+  )
   readCanvasImageReferences(node.metadata).forEach((reference) => {
+    if (reference.sourceNodeId && connectedNodeIds.has(reference.sourceNodeId)) return
     append({
       nodeId: reference.sourceNodeId || `asset:${reference.id}`,
       type: 'image',

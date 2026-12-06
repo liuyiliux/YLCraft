@@ -35,6 +35,10 @@ type InfiniteCanvasSurfaceProps = {
   nodes: CanvasNode[]
   connections: CanvasConnection[]
   selectedNodeIds?: string[]
+  /** 选中的连线（参考项目 gedge 可点选；与节点选中互斥） */
+  selectedConnectionId?: string | null
+  onSelectConnection?: (connectionId: string | null) => void
+  onDeleteConnection?: (connectionId: string) => void
   onViewportChange: (viewport: CanvasViewport) => void
   onNodesChange: (nodes: CanvasNode[]) => void
   onNodesCommit?: (previousNodes: CanvasNode[], nextNodes: CanvasNode[]) => void
@@ -80,6 +84,11 @@ const CANVAS_INTERACTIVE_SELECTOR = [
   '.ant-tooltip',
 ].join(',')
 
+/* 媒体播放器（<video>/<audio>/<img>）只要「滚轮不缩放画布」，
+   但点选/拖动/双击仍要走节点本体链路——不能进 CANVAS_INTERACTIVE_SELECTOR，
+   否则点播放器既选不中节点，也拖不动、删不掉（2026-11-29 用户实测）。 */
+const CANVAS_WHEEL_INTERACTIVE_SELECTOR = `${CANVAS_INTERACTIVE_SELECTOR},[data-canvas-media-surface]`
+
 function normalizedPortType(port?: CanvasPort) {
   return String(port?.dataType || 'any').replace(/\[\]$/, '')
 }
@@ -114,11 +123,27 @@ function isCanvasInteractiveTarget(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest(CANVAS_INTERACTIVE_SELECTOR))
 }
 
+/* 点空白/卡片本体时主动收焦点。
+   卡片 pointerdown 为了拖拽不触发文本选择而 preventDefault，副作用是焦点留在
+   之前的 textarea / Select 搜索框里；Delete 的 keydown target 仍是输入框，
+   被上面的守卫吞掉 → 用户看到「键盘删除失灵、点卡片删除按钮却正常」。
+   这里显式 blur，让后续按键落回 body。 */
+function blurEditableFocus() {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement)) return
+  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active.isContentEditable) {
+    active.blur()
+  }
+}
+
 export default function InfiniteCanvasSurface({
   viewport,
   nodes,
   connections,
   selectedNodeIds = [],
+  selectedConnectionId = null,
+  onSelectConnection,
+  onDeleteConnection,
   onViewportChange,
   onNodesChange,
   onNodesCommit,
@@ -226,9 +251,20 @@ export default function InfiniteCanvasSurface({
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      /* 正在输入文字时 Delete/Backspace 归输入框；但 Select 的搜索框不算——
+         选完模型焦点常留在这个 input 上，之前会把 Delete 一起吞掉。 */
+      const target = event.target
+      const editingText = target instanceof HTMLTextAreaElement
+        || (target instanceof HTMLInputElement && !target.closest('.ant-select'))
+        || (target instanceof HTMLElement && target.isContentEditable)
+      if (editingText) return
       if (event.code === 'Space') {
         setSpacePressed(true)
+        return
+      }
+      if ((event.key === 'Delete' || event.key === 'Backspace') && selectedConnectionId) {
+        event.preventDefault()
+        onDeleteConnection?.(selectedConnectionId)
         return
       }
       if ((event.key === 'Delete' || event.key === 'Backspace') && selectedNodeIds.length) {
@@ -246,7 +282,7 @@ export default function InfiniteCanvasSurface({
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  }, [onDeleteSelected, selectedNodeIds.length])
+  }, [onDeleteConnection, onDeleteSelected, selectedConnectionId, selectedNodeIds.length])
 
   useEffect(() => {
     const container = containerRef.current
@@ -301,7 +337,7 @@ export default function InfiniteCanvasSurface({
   }
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (isCanvasInteractiveTarget(event.target)) return
+    if (event.target instanceof Element && event.target.closest(CANVAS_WHEEL_INTERACTIVE_SELECTOR)) return
 
     const current = viewportRef.current
     const rect = containerRef.current?.getBoundingClientRect()
@@ -331,6 +367,7 @@ export default function InfiniteCanvasSurface({
       const port = node?.outputs?.find((item) => item.id === outputPortElement.dataset.canvasPortId)
       if (node && port) {
         event.preventDefault()
+        blurEditableFocus()
         event.currentTarget.setPointerCapture(event.pointerId)
         connectionDragRef.current = {
           pointerId: event.pointerId,
@@ -358,6 +395,7 @@ export default function InfiniteCanvasSurface({
 
     if (event.button === 1 || event.button === 0 || (event.button === 0 && spacePressed)) {
       event.preventDefault()
+      blurEditableFocus()
       event.currentTarget.setPointerCapture(event.pointerId)
       const current = viewportRef.current
       panRef.current = {
@@ -378,6 +416,7 @@ export default function InfiniteCanvasSurface({
     if (isCanvasInteractiveTarget(event.target)) return
     event.stopPropagation()
     event.preventDefault()
+    blurEditableFocus()
     event.currentTarget.setPointerCapture(event.pointerId)
     onSelectNodes?.(event.shiftKey ? Array.from(new Set([...selectedNodeIds, node.id])) : [node.id])
     nodeDragRef.current = {
@@ -414,6 +453,7 @@ export default function InfiniteCanvasSurface({
     if (event.button !== 0) return
     event.stopPropagation()
     event.preventDefault()
+    blurEditableFocus()
     event.currentTarget.setPointerCapture(event.pointerId)
     onSelectNodes?.([node.id])
     resizeRef.current = {
@@ -551,7 +591,11 @@ export default function InfiniteCanvasSurface({
         resizeRef.current = null
       }
       if (panRef.current) {
-        if (!panRef.current.moved) onSelectNodes?.([])
+        if (!panRef.current.moved) {
+          onSelectNodes?.([])
+          /* 点空白同时取消连线选中（连线命中层自己 stopPropagation，不会走到这里） */
+          onSelectConnection?.(null)
+        }
         panRef.current = null
         document.body.style.cursor = 'default'
       }
@@ -563,7 +607,7 @@ export default function InfiniteCanvasSurface({
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
     }
-  }, [onConnect, onNodesChange, onNodesCommit, onSelectNodes, onViewportChange])
+  }, [onConnect, onNodesChange, onNodesCommit, onSelectConnection, onSelectNodes, onViewportChange])
 
   const connectionPath = (connection: CanvasConnection) => {
     const from = nodeMap.get(connection.fromNodeId)
@@ -608,16 +652,36 @@ export default function InfiniteCanvasSurface({
     })
   }
 
+  /* 选中连线的删除按钮：以前画在连线 SVG 里，会被后渲染的节点卡片盖住（节点是 DOM、
+     SVG 在下层），39% 缩放下根本看不见。改成 HTML 浮层、固定 22px 屏幕尺寸，
+     位置仍跟着连线中点标签走。 */
+  const selectedEdgeBadge = (() => {
+    if (!selectedConnectionId) return null
+    const connection = connections.find((item) => item.id === selectedConnectionId)
+    if (!connection) return null
+    const labelPosition = connectionLabelPosition(connection)
+    if (!labelPosition) return null
+    const label = connectionLabel(connection)
+    const labelWidth = Math.max(48, Math.min(180, label.length * 5.8 + 14))
+    return {
+      id: connection.id,
+      x: viewport.x + (labelPosition.x + labelWidth / 2) * viewport.k + 18,
+      y: viewport.y + labelPosition.y * viewport.k,
+    }
+  })()
+
   return (
     <div
       ref={containerRef}
       data-canvas-surface
+      className={`yl-canvas-surface${connectionDrag ? ' yl-canvas-connecting' : ''}`}
       onWheel={handleWheel}
       onPointerDown={handleCanvasPointerDown}
       onDoubleClick={(event) => {
-        /* 翻译参考项目：双击空白处弹节点创建菜单（节点/缩放条/面板上双击不触发） */
-        const target = event.target instanceof Element ? event.target : null
-        if (target?.closest('[data-canvas-node-id],[data-canvas-no-zoom],[data-canvas-no-drag]')) return
+        /* 翻译参考项目：双击空白处弹节点创建菜单。
+           🔴 必须用统一白名单：Modal/Dropdown 是 React portal，事件会沿 React 树冒泡回画布，
+           在非画布元素上双击（例如大图工具条连点旋转）会误触发新建节点菜单。 */
+        if (isCanvasInteractiveTarget(event.target)) return
         const world = toWorld(event.clientX, event.clientY)
         onCanvasDoubleClick?.({ x: world.x, y: world.y })
       }}
@@ -697,20 +761,50 @@ export default function InfiniteCanvasSurface({
           const labelPosition = connectionLabelPosition(connection)
           if (!path || !labelPosition) return null
           const label = connectionLabel(connection)
-          const relatedToSelection = selectedSet.has(connection.fromNodeId) || selectedSet.has(connection.toNodeId)
+          const isSelected = selectedConnectionId === connection.id
+          const relatedToSelection = isSelected
+            || selectedSet.has(connection.fromNodeId)
+            || selectedSet.has(connection.toNodeId)
           const showLabel = relatedToSelection || Boolean(connection.metadata?.sourcePath)
           const labelWidth = Math.max(48, Math.min(180, label.length * 5.8 + 14))
+          /* 命中层/按钮的屏幕尺寸不随缩放变：世界坐标里除以 k 换算 */
+          const invK = 1 / Math.max(0.08, viewport.k)
           return (
             <g key={connection.id}>
+              {/* 命中层：14 屏幕像素宽的透明描边，点选/右键删除（参考项目透明命中层口径） */}
+              <path
+                d={path}
+                stroke="transparent"
+                strokeWidth={14 * invK}
+                fill="none"
+                data-canvas-edge-id={connection.id}
+                style={{ pointerEvents: 'stroke', cursor: 'pointer' }}
+                onPointerDown={(event) => {
+                  event.stopPropagation()
+                  event.preventDefault()
+                  onSelectNodes?.([])
+                  onSelectConnection?.(connection.id)
+                }}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  onDeleteConnection?.(connection.id)
+                }}
+              />
+              {/* 选中光晕（只有选中才画，避免每条线都多一层） */}
+              {isSelected ? (
+                <path d={path} stroke="rgba(34,211,238,.18)" strokeWidth={9 * invK} fill="none" style={{ pointerEvents: 'none' }} />
+              ) : null}
               {/* 连线降噪：翻译参考项目 gedge——基线低不透明度，选中相关才增强（青色） */}
               <path
                 d={path}
-                stroke={relatedToSelection ? 'rgba(34,211,238,.9)' : 'rgba(245,245,244,.10)'}
-                strokeWidth={relatedToSelection ? 1.6 : 1.2}
+                stroke={isSelected ? 'rgba(34,211,238,1)' : relatedToSelection ? 'rgba(34,211,238,.9)' : 'rgba(245,245,244,.10)'}
+                strokeWidth={isSelected ? 2.2 : relatedToSelection ? 1.6 : 1.2}
                 fill="none"
+                style={{ pointerEvents: 'none' }}
               />
               {showLabel ? (
-                <g transform={`translate(${labelPosition.x} ${labelPosition.y})`} opacity={relatedToSelection ? 1 : 0.46}>
+                <g transform={`translate(${labelPosition.x} ${labelPosition.y})`} opacity={relatedToSelection ? 1 : 0.46} style={{ pointerEvents: 'none' }}>
                   <rect
                     x={-labelWidth / 2}
                     y={-8}
@@ -732,6 +826,7 @@ export default function InfiniteCanvasSurface({
                   </text>
                 </g>
               ) : null}
+              {/* 选中态的删除按钮不画在 SVG 里（会被节点卡片盖住），改用下面的 HTML 浮层 */}
             </g>
           )
         })}
@@ -960,6 +1055,43 @@ export default function InfiniteCanvasSurface({
           </div>
         ))}
       </div>
+      {/* 选中连线的删除按钮：HTML 浮层，压在节点卡片之上（画在 SVG 里会被卡片盖住） */}
+      {selectedEdgeBadge ? (
+        <button
+          type="button"
+          data-canvas-edge-delete={selectedEdgeBadge.id}
+          title="删除这条连线（Delete 或右键也可以）"
+          onPointerDown={(event) => {
+            event.stopPropagation()
+            event.preventDefault()
+          }}
+          onClick={(event) => {
+            event.stopPropagation()
+            onDeleteConnection?.(selectedEdgeBadge.id)
+          }}
+          style={{
+            position: 'absolute',
+            left: selectedEdgeBadge.x - 11,
+            top: selectedEdgeBadge.y - 11,
+            width: 22,
+            height: 22,
+            display: 'grid',
+            placeItems: 'center',
+            padding: 0,
+            borderRadius: '50%',
+            border: '1px solid rgba(34,211,238,.9)',
+            background: 'rgba(18,17,15,.96)',
+            color: 'rgba(240,253,255,.95)',
+            fontSize: 14,
+            lineHeight: '18px',
+            cursor: 'pointer',
+            zIndex: 20,
+            boxShadow: '0 2px 10px rgba(0,0,0,.45)',
+          }}
+        >
+          ×
+        </button>
+      ) : null}
     </div>
   )
 }
@@ -1175,6 +1307,28 @@ const LINKED_CREATE_OPTIONS: Array<{ type: string; title: string; description?: 
       <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
         <path d="M4.5 1.8v9.7h9.7" />
         <path d="M1.8 4.5h9.7v9.7" />
+      </svg>
+    ),
+  },
+  {
+    type: 'video',
+    title: '视频',
+    description: '播放视频，作为下游媒体引用',
+    icon: (
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="3" width="12" height="10" rx="2" />
+        <path d="M6.6 6.2l3.4 1.8-3.4 1.8z" />
+      </svg>
+    ),
+  },
+  {
+    type: 'audio',
+    title: '音频',
+    description: '播放音频，作为下游媒体引用',
+    icon: (
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 6.5h2.2L9 3.5v9L5.2 9.5H3z" />
+        <path d="M11.5 6.2c.7.9.7 2.7 0 3.6" />
       </svg>
     ),
   },

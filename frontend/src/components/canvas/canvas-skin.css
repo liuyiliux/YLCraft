@@ -46,7 +46,8 @@
 }
 
 /* ---------- 端口圆点：翻译参考项目 ConnectionHandleDot ----------
-   12px 圆点压在卡边框线上，默认弱化、卡 hover/选中时显现；
+   12px 圆点压在卡边框线上；默认完全隐藏且不接管点击，
+   卡 hover / 选中 / 正在连线时才显现（与参考项目 visible 口径一致）。
    连线端点由 Surface 实测 data-canvas-port-*（无需 JS 计算）。 */
 .yl-port {
   position: absolute;
@@ -56,14 +57,17 @@
   border: 2px solid var(--yl-node-muted, #d6d3d1);
   background: var(--yl-node-panel, #1f1d1a);
   box-shadow: 0 0 0 2px rgba(0, 0, 0, .4);
-  opacity: .5;
+  opacity: 0;
+  pointer-events: none;
   z-index: 30;
   transition: opacity 150ms ease, transform 150ms ease, background 150ms ease;
   cursor: crosshair;
 }
 .yl-cnode:hover .yl-port,
-.yl-cnode.yl-cnode-sel .yl-port {
+.yl-cnode.yl-cnode-sel .yl-port,
+.yl-canvas-connecting .yl-port {
   opacity: 1;
+  pointer-events: auto;
 }
 .yl-port:hover {
   transform: scale(1.25);
@@ -170,6 +174,63 @@
 .yl-img-empty .anticon {
   font-size: 26px;
   opacity: .38;
+}
+
+/* ---------- 非图片节点统一内层：平台搜索 / 媒体选择 / 视频 / 音频 ----------
+   外壳统一走 .yl-cnode（24px 圆角 + 2px 边 + 主题选中环）；内层不再硬编码
+   rgba 边框，全部读主题变量，避免换主题后框线断色/有缝。 */
+.yl-cnode-body {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--yl-node-text, #f2eee6);
+  font-size: 12px;
+}
+.yl-cnode-panel {
+  min-width: 0;
+  border-radius: 14px;
+  border: 1px solid var(--yl-node-stroke, #44403c);
+  background: var(--yl-node-panel, rgba(12, 12, 11, .34));
+  padding: 10px;
+}
+.yl-cnode-panel-tight {
+  padding: 6px;
+}
+.yl-cnode-toolrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.yl-cnode-subtle {
+  color: var(--yl-node-muted, rgba(242, 238, 230, .55));
+  font-size: 11px;
+  overflow: hidden;
+  textOverflow: ellipsis;
+  whiteSpace: nowrap;
+}
+.yl-cnode-media {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--yl-node-panel, #1f1d1a);
+}
+.yl-cnode-media > img,
+.yl-cnode-media > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.yl-cnode-media > video {
+  background: #000;
 }
 
 /* ---------- 参考内容「+」大方块：翻译参考项目引用添加钮 ---------- */
@@ -301,7 +362,7 @@
 
 /* ---------- Composer 模型胶囊：真实模型名 + 透明底圆角 ---------- */
 .yl-image-model-picker {
-  width: 188px;
+  width: 168px;
   max-width: 100%;
   height: 32px;
   display: inline-flex;
@@ -529,8 +590,13 @@
   position: absolute;
   top: calc(100% + 16px);
   left: 50%;
-  /* counter-scale：画布缩放 k 时反向 1/k，面板屏幕尺寸恒定（参考项目同构） */
-  transform: translateX(-50%) scale(var(--yl-panel-scale, 1));
+  /* counter-scale：画布缩放 k 时反向 1/k，面板屏幕尺寸恒定（参考项目同构）。
+     再叠加视口 clamp 平移（--yl-panel-shift-*），避免靠边节点选中后面板被屏幕切掉；
+     平移放在 scale 之前，单位是屏幕像素，不受画布缩放影响。 */
+  transform:
+    translateX(calc(-50% + var(--yl-panel-shift-x, 0px)))
+    translateY(var(--yl-panel-shift-y, 0px))
+    scale(var(--yl-panel-scale, 1));
   transform-origin: top center;
   width: 600px;
   max-width: calc(100vw - 64px);

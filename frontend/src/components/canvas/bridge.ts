@@ -11,6 +11,14 @@ export type CanvasImageEditorLaunch = {
   sourceAssetId?: string
   sourceTitle: string
   imageUrl: string
+  /**
+   * 进编辑器后直接打开的 tab（加文字 / 水印 / 画图 / 字符画 / Base64 / 压缩）。
+   *
+   * 为什么要有它：画布浮条只能放图标按钮，这 6 项都住在 `/image-editor` 的 tab 里。
+   * 不带 tab 的话，用户点进来还得自己在 9 个 tab 里找出「文字」在哪 —— 等于没做入口。
+   * 取值由编辑器侧按自己的 tab key 白名单校验，非法值忽略（不报错，只停在默认 tab）。
+   */
+  tool?: string
   createdAt: string
 }
 

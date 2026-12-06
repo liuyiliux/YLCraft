@@ -152,6 +152,8 @@ export default function PromptReferencePicker({
       title={title}
       open={open}
       onCancel={onCancel}
+      /* 从「节点配置」抽屉里打开时，Modal 必须盖过 Drawer 遮罩，否则列表和底部按钮点不到 */
+      zIndex={1100}
       width={980}
       footer={
         <Space>

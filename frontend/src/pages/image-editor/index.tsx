@@ -159,6 +159,14 @@ function mimeFromFormat(format: string) {
   return 'image/png'
 }
 
+/**
+ * 允许从外部（画布浮条）直接指定的 tab key 白名单。
+ *
+ * 放在模块级而不是组件里：消费启动参数的 useEffect 声明在 `TOOL_TABS` 之前，
+ * 闭包里引用组件内 const 会踩 TDZ 风险；白名单独立一份最稳，加 tab 时两边一起改。
+ */
+const LAUNCHABLE_TOOL_KEYS = ['compress', 'crop', 'rotate', 'filter', 'ascii', 'draw', 'text', 'watermark', 'base64']
+
 // ======================== 主组件 ========================
 export default function ImageEditorPage() {
   const { theme: THEME } = useTheme()
@@ -280,6 +288,11 @@ export default function ImageEditorPage() {
     setProcessedGifUrl('')
     setHistory([])
     historyIdx.current = -1
+    /* 画布浮条点的是「加文字 / 水印 / 涂鸦 / 字符画 / Base64 / 压缩」，
+       进来直接落到对应 tab，别让用户自己在 9 个 tab 里找。非法值忽略。 */
+    if (launch.tool && LAUNCHABLE_TOOL_KEYS.includes(launch.tool)) {
+      setActiveTool(launch.tool)
+    }
     message.success('Canvas image loaded into the editor.')
   }, [])
 

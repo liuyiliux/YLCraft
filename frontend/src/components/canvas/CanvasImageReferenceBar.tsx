@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { App, Empty, Input, Modal, Spin, Tabs } from 'antd'
-import { CloseOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import { CloseOutlined, PlusOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons'
 import { listAssets } from '../../api'
 import {
+  canvasImageReferenceIdentities,
   canvasImageReferenceKey,
   canvasImageReferenceOptions,
   readCanvasImageReferences,
@@ -23,20 +24,32 @@ export default function CanvasImageReferenceBar({
   inputs,
   onUpdateMetadata,
   onRemoveInput,
+  onUploadReference,
 }: {
   node: CanvasNode
   nodes: CanvasNode[]
   inputs: CanvasResourceInput[]
   onUpdateMetadata: (nodeId: string, patch: Record<string, unknown>, options?: { history?: boolean }) => void
   onRemoveInput: (input: CanvasResourceInput) => void
+  /** 上传图片直接写进本节点参考内容（视频首帧图走这里，不占媒体位） */
+  onUploadReference?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const { message } = App.useApp()
   const savedReferences = readCanvasImageReferences(node.metadata)
+  /* 连线给的身份（素材 ID / 来源节点 / 地址）先收成集合：显式参考只要与其中任一重合，
+     就说明这张图已经由连线提供 —— 只保留「连线 chip」（× 会删连线），不重复显示一个只删元数据的 chip。 */
+  const inputIdentities = new Set<string>()
+  inputs.filter((input) => input.nodeId).forEach((input) => {
+    canvasImageReferenceIdentities({ assetId: input.assetId, nodeId: input.nodeId, url: input.url })
+      .forEach((identity) => inputIdentities.add(identity))
+  })
+
   const chips: ReferenceChip[] = []
   const seen = new Set<string>()
 
   savedReferences.forEach((reference) => {
+    if (canvasImageReferenceIdentities(reference).some((identity) => inputIdentities.has(identity))) return
     const identity = canvasImageReferenceKey(reference)
     if (seen.has(identity)) return
     seen.add(identity)
@@ -110,6 +123,17 @@ export default function CanvasImageReferenceBar({
         >
           <PlusOutlined />
         </button>
+        {onUploadReference ? (
+          <button
+            type="button"
+            className="yl-ref-add"
+            title="上传图片作为参考内容"
+            aria-label="上传参考图片"
+            onClick={onUploadReference}
+          >
+            <UploadOutlined />
+          </button>
+        ) : null}
       </div>
       <CanvasImageReferencePicker
         open={open}

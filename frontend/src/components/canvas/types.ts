@@ -17,6 +17,8 @@ export type CanvasNodeType =
   | 'image_transform'
   | 'platform_search'
   | 'media_picker'
+  | 'video'
+  | 'audio'
   | 'agent_output'
   | 'group'
 
@@ -88,7 +90,7 @@ export type CanvasResourceInput = {
   connectionId?: string
   sourcePath?: string
   targetPortId?: string
-  type: 'text' | 'image' | 'asset' | 'json'
+  type: 'text' | 'image' | 'asset' | 'json' | 'video' | 'audio'
   title: string
   text?: string
   url?: string
