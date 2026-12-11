@@ -857,6 +857,17 @@ export const initDefaultProviders = () =>
 export const chat = (data: any) =>
   request('/llm/chat', { method: 'POST', body: JSON.stringify(data) })
 
+/** 分镜拆分：剧本 → 镜头数组（提示词与容错解析都在后端，见 backend/app/api/v1/storyboard.py） */
+export const splitStoryboard = (data: {
+  text: string
+  count?: number
+  instruction?: string
+  provider?: string
+  model?: string
+  canvas_id?: string
+  node_id?: string
+}) => request('/storyboard/split', { method: 'POST', body: JSON.stringify(data) })
+
 export const getLlmBackends = () => request('/llm/backends')
 
 export const generateImage = (data: any) =>

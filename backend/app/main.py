@@ -663,6 +663,13 @@ def _register_routes():
     except Exception as e:
         logger.warning(f"Could not load external_api_keys router: {e}")
 
+    # 分镜拆分（画布「AI 拆镜」→ 镜头卡网格的数据来源）
+    try:
+        from app.api.v1 import storyboard
+        app.include_router(storyboard.router, prefix="/api/v1/storyboard", tags=["Storyboard"])
+    except Exception as e:
+        logger.warning(f"Could not load storyboard router: {e}")
+
     try:
         from app.api.v1 import auth
         app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])

@@ -1098,7 +1098,7 @@ bbox 把主体**平移**到画布中心（只平移不缩放，缩放会引入�
 | Agent Center | `/api/v1/agent` | `services/agent` | `/agent`、settings skill 面板 | 主体完成，持续优化体验。 |
 | Agent Skill Runtime | `/api/v1/agent/skills*` | `services/agent/skill_*` | `SkillManagementPanel` | OpenSpec 主计划完成。 |
 | 创作项目 / Writer Room | `/api/v1/creative-projects` | `services/creative_project` | `/story` | 核心闭环、叙事运行时和 Story Cockpit 已可用；角色提取/同步/项目回流和角色设定上下文注入已完成；候选读取采用“项目最新 + 当前章历史”并有独立错误恢复，仍待外部视觉验收。 |
-| 创作画布 | `/api/v1/canvas` | `frontend/src/components/canvas` | `/canvas` | 独立自由画布，已接一级菜单；后端持久化（650ms 防抖 PUT）+ localStorage 兜底、沉浸式 Dock、节点卡内联编辑、选中 HUD、端口变量可视化。**节点库已收口为 7 个入口**（文本/图片/视频/音频/图片处理/平台搜索/媒体选择）：只留一个图片节点（生图内联）、只留一个文本节点 `text`（正文只有 `content`）、视频已接真实生成与图生首帧、音频仅播放引用。形态口径以参考项目 `canvas-oss` 为准（24px 圆角 + 2px 边 + 卡外悬浮标题 + 浅色工具条 + 600px composer），8901 原型不是画布皮来源。详见 §4.2.0。 |
+| 创作画布 | `/api/v1/canvas` | `frontend/src/components/canvas` | `/canvas` | 独立自由画布，已接一级菜单；后端持久化（650ms 防抖 PUT）+ localStorage 兜底、沉浸式 Dock、节点卡内联编辑、选中 HUD、端口变量可视化。**节点库已收口为 7 个入口**（文本/图片/视频/音频/图片处理/平台搜索/媒体选择）；分镜流已落 `POST /api/v1/storyboard/split`（剧本→镜头数组，服务端提示词+容错解析）与 3 列镜头卡网格（角标：镜号/时长/画幅/景别）+ Markdown 分镜表节点：只留一个图片节点（生图内联）、只留一个文本节点 `text`（正文只有 `content`）、视频已接真实生成与图生首帧、音频仅播放引用。形态口径以参考项目 `canvas-oss` 为准（24px 圆角 + 2px 边 + 卡外悬浮标题 + 浅色工具条 + 600px composer），8901 原型不是画布皮来源。详见 §4.2.0。 |
 | 旧 Story Maker | `/api/v1/story` | `services/story` | `/story` 兼容入口 | 历史兼容入口，新增能力优先走 creative-projects。 |
 | 角色 | `/api/v1/characters` | `services/character` | `/characters` | 已支持字段来源标记（original / ai_inferred / user_edited）、提取来源细分（上传/导入/原创大纲）、角色关系 CRUD/关系图谱、确定性 Prompt 资产包；新角色工作区提供主视图/参考图、立绘版本、编辑/新建弹窗、全屏切换、世界视角切换与生产线回流；小说提取采用两趟扫描/设定卡流程，支持预览确认、原文证据、别名归并候选、增量合并和 Agent 工具；角色库筛选总数与筛选条件一致；`/characters/manage` 已删除。 |
 | 素材库 | `/api/v1/assets` | `services/asset` | `/assets` | Asset Hub 统一入口；支持按项目、资产角色和来源阶段追溯项目产物，详情展示归一化项目血缘；数据库中的本地文件字段统一使用项目根相对路径，读取和下载统一经路径解析器。列表无类型且无后置过滤时跨全部资产类型一次分页，有平台/来源/状态/标签/项目等过滤时保留候选语义；版本与主表示各只读一行；前端按参数复用 in-flight 请求。 |
@@ -1165,7 +1165,7 @@ Agent Tool / Skill 变更按内部 API 处理：工具名称、输入输出 sche
 
 | Change | Done | Pending | 说明 |
 | --- | ---: | ---: | --- |
-| `canvas-to-ylcraft` | 8 | 24 | 本体画布形态迁移主战场。Phase 0 / Phase 1 完成（10 批 16 commit，全本地未推）；Phase 2 Agent 双运行时、Phase 3 分镜流、Phase 4 收口未开工。待办：编辑弹窗族（蒙版/切分/多角度/裁剪/放大）、角标、对比查看、版本记录、连线可选中删除、starter 模板迁移、音频生成（需先补 TTS backend）。2026-12-05 的「按 8901 原型换皮」已整批回退，只保留三处真 bug 修复。 |
+| `canvas-to-ylcraft` | 8 | 24 | 本体画布形态迁移主战场。Phase 0 / Phase 1 完成（10 批 16 commit，全本地未推）；Phase 2 Agent 双运行时、Phase 4 收口未开工；Phase 3 分镜流已落拆分端点 + 镜头卡网格 + 分镜表（任务 23/24/25），整组重跑与镜头统计（26）、Phase 3 画面验收（29）未做。待办：编辑弹窗族（蒙版/切分/多角度/裁剪/放大）、角标、对比查看、版本记录、连线可选中删除、starter 模板迁移、音频生成（需先补 TTS backend）。2026-12-05 的「按 8901 原型换皮」已整批回退，只保留三处真 bug 修复。 |
 | `canvas-media-input` | 8 | 21 | 参考图/首帧图统一走 `services/media_inputs.py`（transport=auto/base64/url）。已完成：解析器 1.1 / 1.3、反推 skill 全链（Phase 7，whole/style/layout + 12 维框架，容器内三模式回归通过）。未做：生图链路接入（Phase 2）、视频链路接入（Phase 3）、结果落地 preview_url（Phase 4）、画布引用收口（Phase 5）、设置页三选一（Phase 6）、两供应商×两来源×四入口验收（Phase 8）。 |
 | `3d-rigging-digital-human` | 14 | 3 | 绑骨蒙皮方向，主体已落地，剩收尾验收。 |
 | `unirig-local-rigging-service` | 3 | 10 | 本地绑骨服务，刚起步。 |

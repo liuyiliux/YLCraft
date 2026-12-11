@@ -2090,6 +2090,11 @@ export default function CanvasPage() {
       const isImageCard = node.type === 'image' || node.type === 'image_transform'
       const isVideoCard = node.type === 'video'
       if (!isImageCard && !isVideoCard) return
+      /* 镜头卡（分镜流）宽度由 3 列网格决定，不能跟着图片比例走：
+         实测 9:16 图按高度反推会得到 355px 宽，比网格给的 300 宽 55px，
+         相邻两张卡直接压在一起、序号角标被后一张卡盖掉（2026-12-09 无头实测）。
+         宽度固定后图片走 objectFit: contain，比例正确、最多留细边。 */
+      if (node.metadata && (node.metadata as Record<string, unknown>).shot) return
       const meta = node.metadata || {}
       let url = ''
       let probeKind: 'image' | 'video' = 'image'
@@ -2775,49 +2780,113 @@ export default function CanvasPage() {
     return node.id
   }
 
-  /* AI 拆镜：把确认后的分镜写成一串文本节点，排在剧本节点右侧并自动连线。
-     翻译参考项目 createAiSplitNodes：不引入新节点类型，连线沿用 relation=reference。 */
-  const createAiSplitNodes = (sourceNode: CanvasNode, shots: AiShot[]) => {
+  /* AI 拆镜：确认后的分镜 → 3 列镜头卡网格 + 一张分镜表，排在剧本节点右侧并连线。
+     镜头卡不新增节点类型，直接复用图片节点（`metadata.shot` 记组/镜号/时长/画幅/景别）：
+     这样生图、参考图、编辑弹窗、将来的整组重跑全都天然可用，也守住「只留一个图片节点」。 */
+  const createStoryboardNodes = (sourceNode: CanvasNode, shots: AiShot[]) => {
     if (!activeDocument || !shots.length) return
-    const template = NODE_TEMPLATES.find((item) => item.type === 'text')
-    const width = template?.width || 340
-    const height = 120
-    const gap = 16
-    const gapX = 96
-    const startX = sourceNode.position.x + sourceNode.width + gapX
+    const imageTemplate = NODE_TEMPLATES.find((item) => item.type === 'image')
+    const textTemplate = NODE_TEMPLATES.find((item) => item.type === 'text')
+    const COLUMNS = 3
+    const CARD_WIDTH = 300
+    const GAP = 24
+    const GAP_X = 120
+    const GAP_Y = 48
+    const startX = sourceNode.position.x + sourceNode.width + GAP_X
     const startY = sourceNode.position.y
-    const children: CanvasNode[] = shots.map((shot, index) => ({
-      id: `node-text-${Date.now()}-${index}`,
+    const groupId = `shot-${Date.now()}`
+
+    /* 卡高按画幅走（9:16 的卡比 16:9 高），同一行的卡取该行最大值，
+       否则网格会参差；夹在 260–560 之间，避免极端比例把画布撑爆。 */
+    const cardHeightOf = (shot: AiShot) => {
+      const match = String(shot.resolution || '').match(/(\d{1,5})\s*[x×:：]\s*(\d{1,5})/)
+      if (!match) return 400
+      const width = Number(match[1])
+      const height = Number(match[2])
+      if (!width || !height) return 400
+      return Math.max(260, Math.min(560, Math.round((CARD_WIDTH * height) / width)))
+    }
+    const rowHeights: number[] = []
+    shots.forEach((shot, index) => {
+      const row = Math.floor(index / COLUMNS)
+      rowHeights[row] = Math.max(rowHeights[row] || 0, cardHeightOf(shot))
+    })
+
+    const cards: CanvasNode[] = shots.map((shot, index) => {
+      const row = Math.floor(index / COLUMNS)
+      const column = index % COLUMNS
+      const rowOffset = rowHeights.slice(0, row).reduce((sum, height) => sum + height + GAP, 0)
+      return {
+        id: `node-shot-${Date.now()}-${index}`,
+        type: 'image',
+        title: shot.title || `镜 ${index + 1}`,
+        position: {
+          x: Math.round(startX + column * (CARD_WIDTH + GAP)),
+          y: Math.round(startY + rowOffset),
+        },
+        width: CARD_WIDTH,
+        height: rowHeights[row],
+        inputs: imageTemplate?.inputs ? clonePorts(imageTemplate.inputs) : undefined,
+        outputs: imageTemplate?.outputs ? clonePorts(imageTemplate.outputs) : undefined,
+        metadata: {
+          status: 'ready',
+          source: 'storyboard_split',
+          prompt: shot.content,
+          shot: {
+            groupId,
+            index: index + 1,
+            duration: shot.duration ?? null,
+            resolution: shot.resolution || '',
+            framing: shot.framing || '',
+            sourceNodeId: sourceNode.id,
+          },
+        },
+      }
+    })
+
+    /* 分镜表：文本节点 + Markdown 表格（可复制、可再喂给下游），不做新节点类型。 */
+    const tableRows = shots.map((shot, index) => {
+      const cells = [
+        `镜 ${index + 1}`,
+        shot.framing || '—',
+        shot.duration != null ? `${shot.duration}s` : '—',
+        shot.resolution || '—',
+        shot.content.replace(/\|/g, '｜').replace(/\s*\n\s*/g, ' '),
+      ]
+      return `| ${cells.join(' | ')} |`
+    })
+    const tableContent = [
+      `分镜表 · ${shots.length} 镜`,
+      '',
+      '| 镜号 | 景别 | 时长 | 画幅 | 画面 |',
+      '| --- | --- | --- | --- | --- |',
+      ...tableRows,
+    ].join('\n')
+    const gridWidth = COLUMNS * CARD_WIDTH + (COLUMNS - 1) * GAP
+    const gridHeight = rowHeights.reduce((sum, height) => sum + height, 0) + (rowHeights.length - 1) * GAP
+    const tableNode: CanvasNode = {
+      id: `node-shot-table-${Date.now()}`,
       type: 'text',
-      title: shot.title || `镜 ${index + 1}`,
-      position: { x: startX, y: Math.round(startY + index * (height + gap)) },
-      width,
-      height,
-      inputs: template?.inputs ? clonePorts(template.inputs) : undefined,
-      outputs: template?.outputs ? clonePorts(template.outputs) : undefined,
-      metadata: { content: shot.content, prompt: shot.content, status: 'success', fontSize: 14 },
-    }))
-    const sourceOutput = (sourceNode.outputs || [])[0]
-    const targetInput = (children[0].inputs || [])[0]
-    const connections: CanvasConnection[] = sourceOutput && targetInput
-      ? children.map((child) => ({
-        id: `conn-${sourceNode.id}-${child.id}-${Date.now()}`,
-        fromNodeId: sourceNode.id,
-        fromPortId: sourceOutput.id,
-        toNodeId: child.id,
-        toPortId: targetInput.id,
-        relation: 'reference',
-        type: 'references',
-        label: `${sourceNode.title} -> ${child.title}`,
-      }))
-      : []
+      title: '分镜表',
+      position: { x: Math.round(startX), y: Math.round(startY + gridHeight + GAP_Y) },
+      width: gridWidth,
+      height: Math.max(200, Math.min(460, 96 + shots.length * 26)),
+      inputs: textTemplate?.inputs ? clonePorts(textTemplate.inputs) : undefined,
+      outputs: textTemplate?.outputs ? clonePorts(textTemplate.outputs) : undefined,
+      metadata: { content: tableContent, status: 'success', fontSize: 13, shotTable: { groupId, count: shots.length, sourceNodeId: sourceNode.id } },
+    }
+
+    /* 不自动连线：镜头卡的输入口声明的是 image，剧本输出是 text，硬连会得到一条
+       「手动拖不出来」的非法连线（canConnectPorts 会拒绝 text→image）。
+       血缘改记在 metadata.shot.sourceNodeId / shotTable.sourceNodeId 里，
+       位置也贴着剧本节点排（右侧网格 + 下方分镜表），一眼看得出从哪拆出来的。 */
     patchActiveDocument(
-      { nodes: [...activeDocument.nodes, ...children], connections: [...activeDocument.connections, ...connections] },
+      { nodes: [...activeDocument.nodes, ...cards, tableNode] },
       { history: true },
     )
-    setSelectedNodeIds(children.map((child) => child.id))
+    setSelectedNodeIds(cards.map((card) => card.id))
     setAiSplitNodeId(null)
-    message.success(`已拆出 ${children.length} 个分镜节点并连线到剧本`)
+    message.success(`已生成 ${cards.length} 张镜头卡和一张分镜表`)
   }
 
   /* 图片节点「存进素材库」：远程图走代理转 dataURL，本地 dataURL 直存（工具条五钮之一） */
@@ -6122,7 +6191,7 @@ export default function CanvasPage() {
         onClose={() => setAiSplitNodeId(null)}
         onConfirm={(shots) => {
           const sourceNode = activeDocument?.nodes.find((item) => item.id === aiSplitNodeId)
-          if (sourceNode) createAiSplitNodes(sourceNode, shots)
+          if (sourceNode) createStoryboardNodes(sourceNode, shots)
         }}
       />
       {/* 编辑弹窗族（第一刀）：裁剪 / 蒙版。确认后的落点见 applyCropToNode / applyMaskEditToNode */}
@@ -6434,6 +6503,25 @@ function CanvasEdgePortsRail({
   )
 }
 
+/* 镜头卡角标（分镜流）：序号在右上（避开左上放大镜），时长/画幅/景别在底部。
+   必须挂在「图片/空态各自的可视容器」里，不能挂外层 grid 容器——
+   有图卡的外层容器实测比图片宽（2026-12-09 无头实测 281 vs 234），
+   right:8px 会把序号推到卡片外面去。纯展示层，pointer-events:none，
+   不能吞掉卡片的拖拽与点选。 */
+function CanvasShotBadges({ shot }: { shot: { index?: number; duration?: number | null; resolution?: string; framing?: string } | null }) {
+  if (!shot) return null
+  return (
+    <div className="yl-shot-badges" aria-hidden>
+      {shot.index ? <span className="yl-shot-index">{String(shot.index).padStart(2, '0')}</span> : null}
+      <div className="yl-shot-meta">
+        {shot.duration != null ? <span>{shot.duration}s</span> : null}
+        {shot.resolution ? <span>{shot.resolution}</span> : null}
+        {shot.framing ? <span>{shot.framing}</span> : null}
+      </div>
+    </div>
+  )
+}
+
 function CanvasNodeCard({
   node,
   document,
@@ -6627,6 +6715,11 @@ function CanvasNodeCard({
     ? imageReferenceInputs(node, activeInputs)
     : []
   const isImageNode = node.type === 'image'
+  /* 镜头卡角标（分镜流）：来自 metadata.shot。老图片节点没有这个字段，
+     不渲染任何角标，视觉与之前完全一致。 */
+  const shotBadge = isImageNode && meta.shot && typeof meta.shot === 'object'
+    ? meta.shot as { index?: number; duration?: number | null; resolution?: string; framing?: string }
+    : null
   const isTransformNode = node.type === 'image_transform'
   const transformSourceInput = isTransformNode
     ? inputsForTargetPort(activeInputs, 'source').find((input) => input.type === 'image' && input.url)
@@ -7340,6 +7433,9 @@ function CanvasNodeCard({
                 draggable={false}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', display: 'block', borderRadius: 22, opacity: isTransformNode && !imageUrl ? 0.62 : 1 }}
               />
+              {/* 镜头卡角标不放在这里：空卡（还没生成）也要能看到序号与景别，
+                  所以挂在图片/空态各自的可视容器里，见 CanvasShotBadges。 */}
+              <CanvasShotBadges shot={shotBadge} />
               <button
                 type="button"
                 className="yl-img-zoom"
@@ -7452,11 +7548,16 @@ function CanvasNodeCard({
                   🔴 占位层不能带 data-canvas-no-drag——它会吃掉整张卡的点击（2026-11-25 用户实测） */}
               <div className="yl-img-empty">
                 <PictureOutlined />
-                <span>{isTransformNode ? '等待输入图片' : '设置图片素材'}</span>
+                <span>{isTransformNode ? '等待输入图片' : shotBadge ? '镜头卡' : '设置图片素材'}</span>
                 <span style={{ fontSize: 11, opacity: .7 }}>
-                  {isTransformNode ? '连接图片到输入端，选中后在下方选处理动作' : '上传、从素材库插入或先写提示词生图'}
+                  {isTransformNode
+                    ? '连接图片到输入端，选中后在下方选处理动作'
+                    : shotBadge
+                      ? '选中后点运行，按分镜描述生成这一镜'
+                      : '上传、从素材库插入或先写提示词生图'}
                 </span>
               </div>
+              <CanvasShotBadges shot={shotBadge} />
             </div>
           )}
           {/* 生成中动画：翻译参考项目 LoadingContent（有图/无图都覆盖），status 恢复后消失。

@@ -142,12 +142,23 @@
 - [ ] 21. 原型思想落地（对照 design 十条）：项目分组历史/全双工后台任务条/Watchdog/交付即接管卡/知识引用诚实/两级 Agent 联通。
 - [ ] 22. 画面验收 Phase 2：内置 + 外置 + 十条思想逐条截图。
 
-## Phase 3: canvas-storyboard-flow——未开工
+## Phase 3: canvas-storyboard-flow——拆分与镜头卡已落地（整组重跑/统计未做）
 
-- [ ] 23. 后端分镜拆分端点：分镜文本 → 镜头数组（LLM），独立路由 + 失败明确报错。
-- [ ] 24. 前端「拆分分镜」入口：文本节点 → 镜头卡 3 列网格 + 分镜表节点。
-- [ ] 25. 镜头卡角标与景别标签（序号/时长/分辨率/景别）。
-- [ ] 26. 整组重跑 + 镜头统计挂顶栏工具带。
+- [x] 23. 后端分镜拆分端点（2026-12-09）：`POST /api/v1/storyboard/split`，独立路由 `backend/app/api/v1/storyboard.py`。
+  - 提示词与 JSON 解析都在服务端（spec「不在前端硬编码规则拆分」）；让模型直接给 `duration`（秒）/ `resolution`（画幅比）/ `framing`（景别），角标才有数据。
+  - 容错解析：```json 包裹、前后解释文字、中英字段名（标题/描述/时长/画幅/景别）、**省略外层 `[]` 的连续对象**（实测 qwen3.8-27b 就这么吐）、全角冒号、`duration=0` 视为没给。
+  - 失败分两类且都不返回半套：上游失败原样带上游错误；答了但解析不出 → 「模型没有返回可识别的分镜，请重试…」。写 `ProjectGenerationLog`（scene=creative_canvas, stage=ai_split）。
+  - 单测 `backend/tests/test_storyboard_split.py` 11 条；真调 qwen3.8-27b 返回 3 镜（4s/4.5s/3s、9:16、全景/中景/特写）。
+- [x] 24. 前端「拆分分镜」入口（2026-12-09）：文本节点浮条「AI 拆镜」→ `splitStoryboard` → 预览可逐条改标题/描述/时长/画幅/景别 → 确认建 3 列镜头卡网格 + 分镜表节点。
+  - 镜头卡**不新增节点类型**，复用图片节点 + `metadata.shot{groupId,index,duration,resolution,framing,sourceNodeId}`：生图/参考图/编辑弹窗天然可用（守「只留一个图片节点」）。
+  - 网格：卡宽 300、列距 24、行高按该行最大画幅算（9:16 → 533，夹 260–560）；分镜表 = 文本节点 + Markdown 表格，放在网格下方。
+  - **不自动连线**：镜头卡输入口是 image、剧本输出是 text，硬连会得到一条手动拖不出来的非法连线（`canConnectPorts` 拒绝 text→image），血缘只记 metadata。
+  - 旧实现（2026-11-26 f8f59793）建一串文本节点，已被 `createStoryboardNodes` 取代。
+- [x] 25. 镜头卡角标与景别标签（2026-12-09）：序号右上（`01`）、底部「时长 / 画幅 / 景别」；`pointer-events:none`，不吞拖拽与点选。
+  - 坑一：角标必须挂**图片/空态各自的可视容器**里。挂外层 grid 容器时，有图卡的外层宽度实测 281（图 234），`right:8px` 把序号推到卡外。
+  - 坑二：镜头卡要跳过图片节点的「按比例反推显示宽度」（9:16 按高度反推得 355 > 网格 300，相邻卡重叠、角标被后一张盖掉）；宽度固定后图片 `objectFit:contain`。
+  - 空卡占位对镜头卡改文案：「镜头卡 / 选中后点运行，按分镜描述生成这一镜」。
+- [ ] 26. 整组重跑 + 镜头统计挂顶栏工具带（未做；需要先加节点「锁定」语义 `metadata.locked`）。
 - [x] 27. 版本记录：存 / 回到这版 / 删，上限 12 版（2026-12-06；形态按本体需要自定，未照 34-versions 原型逐像素抄）。
   - 入口：画布顶栏「历史」钮 → 右侧抽屉；第一次打开自动留一版「打开面板时的基线」，回退前自动备份一版，回退走 `commitActiveDocument`（进 history，Ctrl+Z 可撤）。
   - **存储必须 IndexedDB，不能 localStorage**：一张画布完整快照实测 5.25 MB（节点 metadata 里存着 base64 图，`node-image-transform` 单节点 3.5 MB），localStorage 5MB 配额一写就 `QuotaExceededError` —— 界面 toast「已保存」、刷新全没（坑就在这：写失败被 try/catch 吞掉）。改 IndexedDB（库 `ylcraft-canvas-versions`，store `versions`，索引 `docId`）+ 写失败 `console.warn` 留痕 + 抽屉里 toast 报错。
