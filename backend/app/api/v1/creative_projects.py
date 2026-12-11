@@ -173,8 +173,8 @@ async def _run_creative_task(task_type: str, payload: dict[str, Any], operation)
                     ).first()
                     if log:
                         retry_payload["generation_log_id"] = log.id
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("[creative_projects] 记录生成日志失败（不影响主流程）：%s", exc)
         await platform_log.record_event(
             scene="writing",
             task_type=task_type,

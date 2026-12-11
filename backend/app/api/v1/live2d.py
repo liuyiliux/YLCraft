@@ -21,6 +21,7 @@ GET  /api/v1/live2d/models/{id}/download # 下载模型文件
 """
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 import json
@@ -36,6 +37,8 @@ from pydantic import BaseModel, Field
 from sqlmodel import select, func, col
 
 from app.db.database import get_session
+
+logger = logging.getLogger("ylcraft.api.live2d")
 from app.db.models.live2d import (
     Live2DModel, Live2DModelStatus, Live2DModelStatus,
     Live2DStyleMode
@@ -2417,9 +2420,16 @@ async def link_character_to_model(model_id: str, character_id: str):
                 raise HTTPException(status_code=404, detail=f"角色不存在: {character_id}")
         except HTTPException:
             raise
-        except Exception:
-            # 角色服务不可用，允许关联
-            pass
+        except Exception as exc:
+            # ⚠️ 2026-12-11：原本静默 pass。注释写的是「角色服务不可用，允许关联」，
+            # 但 catch 的是**所有**异常 —— 数据损坏/查询错误同样会走到这里，
+            # 结果是把模型关联到一个可能并不存在的角色，事后无法察觉。
+            logger.warning(
+                "[live2d] 角色校验失败 character_id=%s（仍会建立关联，可能指向不存在的角色）：%s",
+                character_id,
+                exc,
+                exc_info=True,
+            )
 
         # 更新关联
         model.character_id = character_id

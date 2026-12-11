@@ -474,8 +474,8 @@ async def websocket_progress(websocket: WebSocket, prompt_id: str = None):
                     await websocket.send_json({"type": "heartbeat", "timestamp": asyncio.get_event_loop().time()})
                 except:
                     break
-    except WebSocketDisconnect:
-        pass
+    except WebSocketDisconnect as exc:
+        logger.debug("[comfyui] WebSocket 客户端断开：%s", exc)
     except Exception as e:
         logger.error(f"WebSocket error: {e}")
     finally:

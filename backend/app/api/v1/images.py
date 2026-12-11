@@ -616,8 +616,15 @@ async def list_backends():
                         declared = default_params.get('default_size')
                         if isinstance(declared, str) and declared.strip():
                             default_size = declared.strip()
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        # ⚠️ 2026-12-11：原本静默 pass。上面注释写明了后果 ——
+                        # default_size 缺失会退化成 1024x1024，漫画页的 2:3 竖版会被压坏。
+                        # 解析失败时悄悄退化，用户只会看到「比例不对」，查不到是配置坏了。
+                        logger.warning(
+                            "[images] 连接器 default_params 解析失败（尺寸/模型列表会退化成默认值）：%s",
+                            exc,
+                            exc_info=True,
+                        )
                 if not available_models and model:
                     available_models = [model]
                 
@@ -1529,8 +1536,14 @@ async def poll_image_task(
                     level="error",
                     data={"error": str(e)},
                 )
-        except Exception:
-            pass
+        except Exception as inner_exc:
+            # 记录失败事件/追加事件本身失败 —— 外层仍会返回 success=False，
+            # 但"失败处理也失败了"必须留痕，否则任务状态与事件流会不一致。
+            logger.debug(
+                "[images] 记录生成失败事件时再次异常 task=%s：%s",
+                task_id,
+                inner_exc,
+            )
         return ImageResponse(success=False, error=str(e), task_id=task_id)
 
 

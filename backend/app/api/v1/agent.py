@@ -188,8 +188,9 @@ async def _chat_stream(service: AgentService, request: ChatRequest) -> AsyncGene
         logger.exception("[Agent API] stream DB error")
         try:
             await service.session.rollback()
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            # rollback 失败也不能掩盖原始数据库错误（下面 yield 会把真因发给前端）。
+            logger.debug("[agent] 回滚失败：%s", exc)
         yield f"data: {json.dumps({'event': 'error', 'data': f'数据库错误：{exc.__class__.__name__}'}, ensure_ascii=False)}\n\n"
     except Exception as exc:
         logger.exception("[Agent API] stream failed")
@@ -1581,8 +1582,9 @@ async def save_memory_candidates(
             run_id=run_id,
             metadata={"phase": "memory_confirmation", "saved_count": len(saved), "saved_ids": [item["id"] for item in saved]},
         )
-    except Exception:
-        pass  # Non-critical: don't fail the save if dual-write fails
+    except Exception as exc:
+        # Non-critical: don't fail the save if dual-write fails
+        logger.debug("[agent] 记忆确认双写失败（主流程已成功）：%s", exc)
 
     step.status = "completed"
     step.summary = f"已保存 {len(saved)} 条记忆"
@@ -1613,8 +1615,9 @@ async def discard_memory_candidates(run_id: str, step_id: int, db_session=Depend
             run_id=run_id,
             metadata={"phase": "memory_discard"},
         )
-    except Exception:
-        pass
+    except Exception as exc:
+        # 同上：丢弃记忆的双写失败也不该让主流程失败。
+        logger.debug("[agent] 记忆丢弃双写失败（主流程已成功）：%s", exc)
     await db_session.commit()
     return {"success": True, "step": _step_to_dict(step)}
 

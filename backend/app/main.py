@@ -32,10 +32,17 @@ import logging
 from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
+
+from app.core.request_context import (
+    REQUEST_ID_HEADER,
+    new_request_id,
+    set_request_context,
+    setup_request_logging,
+)
 
 from app.services.ai import AIService, get_ai_service
 from app.services.ai.backends.registry import BackendRegistry
@@ -69,8 +76,13 @@ try:
         logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
     )
     logging.getLogger().addHandler(_file_handler)
-except Exception as _exc:  # 日志文件不可写不影响服务启动
+except Exception as _exc:  # 日志文件不可用不影响服务启动
     logger.warning("Could not configure rotating file log: %s", _exc)
+
+# ⚠️ 必须放在所有 handler 装完之后：它遍历 root logger 现有 handler 统一挂
+# request_id 过滤器与格式。放早了会出现「控制台有 req id、运行日志文件里没有」
+# 的双轨，排障时照样抓瞎（2026-12-11 核对时发现的遗漏点）。
+setup_request_logging()
 
 
 # =============================================================================
@@ -189,6 +201,26 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+
+# 请求级上下文（request_id / path）。
+#
+# 刻意放在 CORS **之前**注册：Starlette 里先 add 的中间件在最外层，
+# 放这里才能保证 CORS 预检请求、被 CORS 拦掉的请求、以及路由层抛 500 的请求
+# 全都拿得到同一个 req id —— 出错的那次请求恰恰是最需要 id 的。
+@app.middleware("http")
+async def request_context_middleware(request: Request, call_next):
+    """给每次请求分配 request_id，贯穿日志并回写响应头。
+
+    客户端可传 ``X-Request-ID`` 复用同一个 id（前端/外部 Agent 把自己的日志对上来）；
+    不传或传空则新生成。
+    """
+    request_id = (request.headers.get(REQUEST_ID_HEADER) or "").strip() or new_request_id()
+    set_request_context(request_id, path=request.url.path)
+    response = await call_next(request)
+    response.headers[REQUEST_ID_HEADER] = request_id
+    return response
+
 
 # CORS（开发环境允许前端访问）
 app.add_middleware(

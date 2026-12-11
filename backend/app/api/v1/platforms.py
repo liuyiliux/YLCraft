@@ -120,8 +120,14 @@ async def get_supported_platforms():
     try:
         from app.services.cookies.patchright_manager import get_patchright_manager
         playwright_available = get_patchright_manager().is_available()
-    except Exception:
-        pass
+    except Exception as exc:
+        # 2026-12-11：原本静默 pass → 探测失败被当成「不支持 Playwright」，
+        # 前端会隐藏扫码登录入口，而实际可能只是探测本身抛了异常。
+        logger.warning(
+            "[platforms] Playwright 可用性探测失败（会被当成不可用）：%s",
+            exc,
+            exc_info=True,
+        )
 
     return {
         "platforms": SUPPORTED_PLATFORMS,

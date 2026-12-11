@@ -842,8 +842,14 @@ async def download_chapters(
                             f"{done}/{total} 章"
                             + (f"，失败 {failed_now}" if failed_now else ""),
                         )
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        # 2026-12-11：进度上报每秒一次，用 debug 避免刷屏；
+                        # 但静默会让前端进度条卡住却无迹可循。
+                        logger.debug(
+                            "[novels] 进度上报失败 task=%s（前端进度条会停住）：%s",
+                            task.task_id,
+                            exc,
+                        )
 
             pump = asyncio.create_task(pump_progress())
             try:
@@ -957,8 +963,15 @@ async def cancel_novel_download(task_id: str):
                 await get_task_queue().append_event(
                     task_id, "cancelled", "已请求停止，等待当前章节收尾"
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                # 2026-12-11：stop_event 已生效，但事件没进队列 → 前端收不到
+                # "已取消" 通知，用户会以为没反应。
+                logger.warning(
+                    "[novels] 取消事件入队失败 task=%s（前端收不到已取消通知）：%s",
+                    task_id,
+                    exc,
+                    exc_info=True,
+                )
             return {
                 "success": True,
                 "message": "已请求停止，正在抓取的章节会尽快结束",

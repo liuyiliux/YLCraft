@@ -154,8 +154,8 @@ async def my_channels(limit: int = Query(100, ge=1, le=500)):
         if client is not None:
             try:
                 await client.disconnect()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("[telegram] 断开客户端失败：%s", exc)
 
     return {
         "success": True,
@@ -212,8 +212,8 @@ async def my_saved(
         if client is not None:
             try:
                 await client.disconnect()
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("[telegram] 断开客户端失败：%s", exc)
 
     return {
         "success": True,

@@ -609,8 +609,13 @@ async def _get_conn_credentials(conn_id: str) -> tuple[str, str]:
                 credentials = {}
                 try:
                     credentials = json.loads(row[0] or "{}")
-                except (json.JSONDecodeError, TypeError):
-                    pass
+                except (json.JSONDecodeError, TypeError) as exc:
+                    # ⚠️ 2026-12-11：原本静默 pass → credentials 解析失败后 token/cookie
+                    # 都是空串，表现为「登录态失效」，用户会去重新扫码，而真因是库里存坏了。
+                    logger.warning(
+                        "[wechat_mp] credentials 解析失败（token/cookie 会取空，表现为登录态失效）：%s",
+                        exc,
+                    )
                 token = credentials.get("token", "")
                 # 优先从 credentials 获取，其次从 cookie_content 获取（Netscape格式需要转换）
                 cookie = credentials.get("raw") or credentials.get("content") or ""

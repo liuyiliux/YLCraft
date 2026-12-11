@@ -57,15 +57,15 @@ def _parse_resolution(resolution: str) -> tuple[int, int]:
         if len(parts) == 2:
             try:
                 return int(parts[0]), int(parts[1])
-            except ValueError:
-                pass
+            except ValueError as exc:
+                logger.debug("[download] 分辨率 %r 解析失败（返回 0x0）：%s", res, exc)
     elif res.endswith("p"):
         try:
             h = int(res[:-1])
             w = int(h * 16 / 9)
             return w, h
-        except ValueError:
-            pass
+        except ValueError as exc:
+            logger.debug("[download] 分辨率 %r 解析失败（返回 0x0）：%s", res, exc)
     return 0, 0
 
 
@@ -1079,8 +1079,9 @@ def _partial_size_for(outtmpl: str) -> int:
     for f in _partial_files_for(outtmpl):
         try:
             total += f.stat().st_size
-        except OSError:
-            pass
+        except OSError as exc:
+            # 文件可能已被清理或无权限；只影响进度显示，不该中断统计。
+            logger.debug("[download] 读取半成品大小失败 %s：%s", f, exc)
     return total
 
 
@@ -1330,9 +1331,9 @@ def _make_progress_hook(task_id: str, lo: float = 15.0, hi: float = 85.0):
                     )
                 else:
                     t["progress_message"] = f"下载中… {pct:.0f}%"
-        except Exception:
-            # 进度上报**绝不能**让下载失败
-            pass
+        except Exception as exc:
+            # 进度上报**绝不能**让下载失败 —— 但要留痕，否则进度条卡住时无从查起。
+            logger.debug("[download] 进度上报失败（下载本身不受影响）：%s", exc)
 
     return _hook
 
@@ -1660,8 +1661,14 @@ async def download_video(req: DownloadRequest):
                     platform = str(meta.get("platform") or "")
                 if not cover_url:
                     cover_url = _existing.thumbnail_url or str(meta.get("cover_url") or "")
-    except Exception:
-        pass
+    except Exception as exc:
+        # ⚠️ 2026-12-11：原本静默 pass → 补全元数据失败后，标题/作者/封面会悄悄
+        # 回退成请求参数或文件名，用户看到一条「信息不对」的下载记录却查不到原因。
+        logger.warning(
+            "[download] 复用已有记录补全元数据失败（标题/作者/封面可能不准）：%s",
+            exc,
+            exc_info=True,
+        )
     
     # 如果没有找到已有记录，使用请求参数中的标题或文件名
     effective_title = title or req.title or filename

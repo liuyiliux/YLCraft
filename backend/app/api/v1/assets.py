@@ -1852,8 +1852,14 @@ async def _fetch_image(image_source: str, platform: str = "") -> Response:
         try:
             binary_data = base64.b64decode(data)
             return Response(content=binary_data, media_type=mime_type, headers={"Cache-Control": "public, max-age=86400"})
-        except Exception:
-            pass
+        except Exception as exc:
+            # ⚠️ 2026-12-11：原本静默 pass → base64 解码失败后会继续按「本地路径」分支
+            # 往下走，最终报「文件不存在」—— 用户会去查磁盘，而真因是 data URI 本身坏了。
+            logger.warning(
+                "[assets] data URI 解码失败（后续会误报为文件不存在）：%s",
+                exc,
+                exc_info=True,
+            )
     
     # 检查是否是本地文件（支持 Windows 和 Linux 路径）
     # Windows: F:\path\to\file.png, C:/path/to/file.png

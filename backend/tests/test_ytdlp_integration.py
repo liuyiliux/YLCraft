@@ -150,7 +150,9 @@ def test_progress_hook_never_raises():
 
     src = inspect.getsource(download._make_progress_hook)
     assert "except Exception" in src, "hook 要吞掉自己的异常"
-    assert "pass" in src
+    # 2026-12-11：不再断言源码里必须有 `pass` —— 那只是"吞掉异常"的一种写法。
+    # 现在 catch 之后改为记 debug 日志（不再静默），行为等价且更可排查。
+    # 「绝不抛异常」的真正保证是下面实际跑一遍不炸，而不是源码里有没有某个关键字。
 
     # 实际跑一遍（传垃圾数据也不该炸）
     hook = download._make_progress_hook("nonexistent-task")

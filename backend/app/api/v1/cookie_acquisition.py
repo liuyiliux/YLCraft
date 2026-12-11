@@ -230,8 +230,8 @@ async def playwright_ws(websocket: WebSocket, session_id: str):
             "error_message": session.error_message,
         })
 
-    except WebSocketDisconnect:
-        pass
+    except WebSocketDisconnect as exc:
+        logger.debug("[cookie_acquisition] 连接已断开或发送失败：%s", exc)
     except Exception as e:
         logger.error(f"[CookieAcquisitionAPI] playwright_ws error: {e}")
         try:
@@ -239,8 +239,8 @@ async def playwright_ws(websocket: WebSocket, session_id: str):
                 "type": "error",
                 "message": str(e),
             })
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("[cookie_acquisition] 连接已断开或发送失败：%s", exc)
 
 
 # =============================================================================
@@ -366,7 +366,7 @@ async def qrcode_ws(websocket: WebSocket, session_id: str):
             "error_message": session.error_message,
         })
 
-    except WebSocketDisconnect:
-        pass
+    except WebSocketDisconnect as exc:
+        logger.debug("[cookie_acquisition] 连接已断开或发送失败：%s", exc)
     except Exception as e:
         logger.error(f"[CookieAcquisitionAPI] qrcode_ws error: {e}")

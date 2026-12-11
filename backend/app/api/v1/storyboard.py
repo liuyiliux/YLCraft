@@ -96,16 +96,18 @@ def _coerce_list(blob: str) -> Any:
         return None
     try:
         return json.loads(text)
-    except json.JSONDecodeError:
-        pass
+    except json.JSONDecodeError as exc:
+        # 2026-12-11：一级解析失败是**预期内**的（模型常在 JSON 后面跟一句
+        # 「以上共 3 镜」），所以只记 debug 不抛错；但留痕才能排查模型输出漂移。
+        logger.debug("[storyboard] 一级 JSON 解析失败，走截断兜底：%s", exc)
     # 后面常跟一句「以上共 3 镜」，先截到最后一个 ] 或 }
     end = max(text.rfind("]"), text.rfind("}"))
     if end > 0:
         text = text[: end + 1]
         try:
             return json.loads(text)
-        except json.JSONDecodeError:
-            pass
+        except json.JSONDecodeError as exc:
+            logger.debug("[storyboard] 二级 JSON 解析失败，走补括号兜底：%s", exc)
     # 模型经常省略外层 []，直接吐 {"title":...},{"title":...}（2026-12-09 实测 qwen 就这样）
     if text.startswith("{") and text.endswith("}"):
         patched = re.sub(r"}\s*,?\s*{", "},{", text)

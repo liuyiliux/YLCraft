@@ -109,8 +109,8 @@ async def parse_jianying_draft_upload(
         import os
         try:
             os.unlink(tmp_path)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("[jianying] 清理临时文件失败：%s", exc)
 
 
 @router.post("/jianying/extract", response_model=JianYingResponse)
@@ -193,8 +193,8 @@ async def import_jianying_draft_upload(
         import os
         try:
             os.unlink(tmp_path)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("[jianying] 清理临时文件失败：%s", exc)
 
 
 @router.post("/jianying/export", response_model=JianYingResponse)

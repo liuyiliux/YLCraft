@@ -135,8 +135,15 @@ async def list_llm_backends():
                         try:
                             import json
                             available_models = json.loads(conn.available_models) if isinstance(conn.available_models, str) else conn.available_models
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            # 2026-12-11：原本静默 pass → 该连接器配的模型列表解析失败时
+                            # 悄悄退化成 [model] 或空，前端表现为「这个后端选不到模型」，
+                            # 而根因（配置写坏了）无迹可循。
+                            logger.warning(
+                                "[llm] available_models 解析失败 conn=%s（模型列表会退化）：%s",
+                                name,
+                                exc,
+                            )
                     if not available_models and model:
                         available_models = [model]
 

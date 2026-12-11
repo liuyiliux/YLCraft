@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import mimetypes
 
 from fastapi import APIRouter, HTTPException, Query
@@ -9,6 +10,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app.services.reader import DocumentReaderService, ReaderError
+
+logger = logging.getLogger("ylcraft.api.reader")
 
 router = APIRouter()
 
@@ -144,6 +147,12 @@ async def _reader_root(root_path: str = "") -> str | None:
         configured = await get_setting("video_download_path")
         if configured:
             return configured
-    except Exception:
-        pass
+    except Exception as exc:
+        # 2026-12-11：原本静默 pass → 读取下载根目录失败时悄悄返回 None，
+        # 用户表现为「阅读器找不到文件」，而真因（设置表读不到）无迹可循。
+        logger.warning(
+            "[reader] 读取 video_download_path 失败（阅读器会退回无根目录）：%s",
+            exc,
+            exc_info=True,
+        )
     return None

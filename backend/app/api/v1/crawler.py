@@ -561,8 +561,16 @@ async def search_enhanced(req: SearchEnhancedRequest):
                 conn_id=req.conn_id or "",
                 extra={"count": len(results), "keyword_len": len(req.keyword or "")},
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            # ⚠️ 2026-12-11：原本静默 pass。platform_event_logs 是连接器健康判断
+            # （services/ai_connector/health.py）的唯一数据源，统计缺失会让健康状态
+            # 误判 —— 表现为「后端明明坏着却仍被选中」。
+            logger.warning(
+                "[crawler] 记录成功事件失败 platform=%s（统计缺失，会影响健康判断）：%s",
+                req.platform,
+                exc,
+                exc_info=True,
+            )
 
         return SearchResponse(
             success=True,
@@ -600,8 +608,14 @@ async def search_enhanced(req: SearchEnhancedRequest):
                 error=f"{type(e).__name__}: {msg}",
                 conn_id=req.conn_id or "",
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            # ⚠️ 同上：失败事件丢失会让成功率虚高，健康判断跟着错。
+            logger.warning(
+                "[crawler] 记录失败事件失败 platform=%s（成功率统计会虚高）：%s",
+                req.platform,
+                exc,
+                exc_info=True,
+            )
 
         # ⚠️ **登录态失效要单独映射成 401**（2026-10-01 补）
         #
