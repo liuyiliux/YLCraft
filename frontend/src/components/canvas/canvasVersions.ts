@@ -27,6 +27,8 @@ export type CanvasVersion = {
 type CanvasVersionRecord = CanvasVersion & { docId: string }
 
 export const CANVAS_VERSION_LIMIT = 12
+/** 自动存版的标签前缀：超限淘汰时优先丢这些，手动存的版本尽量留住 */
+export const CANVAS_AUTO_VERSION_PREFIX = '自动'
 
 const DB_NAME = 'ylcraft-canvas-versions'
 const DB_VERSION = 1
@@ -69,14 +71,30 @@ function trimOldReleases(docId: string): Promise<CanvasVersion[]> {
     const store = transaction.objectStore(STORE)
     const all = (await requestToPromise(store.index('docId').getAll(docId))) as CanvasVersionRecord[]
     const sorted = all.sort((a, b) => String(b.at).localeCompare(String(a.at)))
-    sorted.slice(CANVAS_VERSION_LIMIT).forEach((record) => store.delete(record.id))
+    /* 超限淘汰：先按「最旧」开始丢自动版本，手动存的版本留到最后。
+       否则跑几轮整组重跑，自动版本就把用户手动留的基线挤出去了。 */
+    const oldestFirst = [...sorted].reverse()
+    const autoFirst = [
+      ...oldestFirst.filter((record) => record.label.startsWith(CANVAS_AUTO_VERSION_PREFIX)),
+      ...oldestFirst.filter((record) => !record.label.startsWith(CANVAS_AUTO_VERSION_PREFIX)),
+    ]
+    const evicted: CanvasVersionRecord[] = []
+    for (const record of autoFirst) {
+      if (sorted.length - evicted.length <= CANVAS_VERSION_LIMIT) break
+      evicted.push(record)
+      store.delete(record.id)
+    }
+    const evictedIds = new Set(evicted.map((record) => record.id))
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve()
       transaction.onerror = () => reject(transaction.error || new Error('IndexedDB 事务失败'))
       transaction.onabort = () => reject(transaction.error || new Error('IndexedDB 事务中止'))
     })
     db.close()
-    return sorted.slice(0, CANVAS_VERSION_LIMIT).map(({ docId: _docId, ...rest }) => rest)
+    return sorted
+      .filter((record) => !evictedIds.has(record.id))
+      .slice(0, CANVAS_VERSION_LIMIT)
+      .map(({ docId: _docId, ...rest }) => rest)
   })
 }
 

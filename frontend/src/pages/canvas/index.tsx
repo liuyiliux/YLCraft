@@ -44,6 +44,7 @@ import {
   SaveOutlined,
   LeftOutlined,
   LinkOutlined,
+  LockOutlined,
   PictureOutlined,
   PlayCircleOutlined,
   PlusOutlined,
@@ -56,6 +57,7 @@ import {
   SoundOutlined,
   ThunderboltOutlined,
   UndoOutlined,
+  UnlockOutlined,
   UploadOutlined,
   VideoCameraOutlined,
 } from '@ant-design/icons'
@@ -100,6 +102,7 @@ import CanvasNodeSplitDialog, { type CanvasImageSplitParams } from '../../compon
 import CanvasNodeUpscaleDialog, { type CanvasImageUpscaleParams } from '../../components/canvas/CanvasNodeUpscaleDialog'
 import CanvasVersionDrawer from '../../components/canvas/CanvasVersionDrawer'
 import {
+  CANVAS_AUTO_VERSION_PREFIX,
   dropLegacyLocalVersions,
   loadCanvasVersions,
   readVersionDocument,
@@ -219,6 +222,11 @@ const STORAGE_KEY = CANVAS_DOCUMENTS_STORAGE_KEY
 /* 文本节点的运行模式（2026-11-27）：默认「不反推」=普通问答；
    选反推模式时点运行才按 skill 反推。只记偏好，不写进节点数据。 */
 const REVERSE_PROMPT_MODE_KEY = 'ylcraft-canvas-reverse-prompt-mode'
+/* 整组重跑（任务 26）的进度条 key：message.loading 常驻，跑完手动 destroy，
+   否则 antd 的 3 秒自动关闭会让长批次跑到一半提示就没了。 */
+const SHOT_RERUN_MESSAGE_KEY = 'ylcraft-canvas-shot-rerun'
+/* 自动存版的节流间隔：图片节点一次运行就是一次覆盖，太密会把 12 版配额刷满 */
+const AUTO_SNAPSHOT_INTERVAL = 120_000
 type TextRunMode = ImageReversePromptMode | 'none'
 const CONFIG_REFERENCE_PATTERN = /@\[node:([^\]]+)\]/g
 
@@ -2632,6 +2640,48 @@ export default function CanvasPage() {
     () => selectedNode ? buildWorkflowExecutionPlan(activeDocument, selectedNode.id) : { items: [], hasCycle: false, missingNodeIds: [] },
     [activeDocument, selectedNode],
   )
+  /* 分镜组统计（任务 26）：顶栏显示「N 镜 · 合计 Xs」，数值来源与卡片角标同一份
+     `metadata.shot`。多个组时优先看「当前选中的镜头卡」所在的组，其次手动选过的组。 */
+  const shotGroups = useMemo(() => {
+    const groups = new Map<string, { groupId: string; shots: Array<{ node: CanvasNode; index: number }> }>()
+    ;(activeDocument?.nodes || []).forEach((node) => {
+      const shot = readCanvasShotMeta(node)
+      if (!shot) return
+      const entry = groups.get(shot.groupId) || { groupId: shot.groupId, shots: [] }
+      entry.shots.push({ node, index: shot.index })
+      groups.set(shot.groupId, entry)
+    })
+    return Array.from(groups.values())
+      .map((group) => ({ ...group, shots: group.shots.sort((a, b) => a.index - b.index) }))
+      .sort((a, b) => a.groupId.localeCompare(b.groupId))
+  }, [activeDocument])
+  const [shotGroupId, setShotGroupId] = useState('')
+  const activeShotGroup = useMemo(() => {
+    if (!shotGroups.length) return null
+    const selectedGroupId = selectedNode ? readCanvasShotMeta(selectedNode)?.groupId : ''
+    const preferred = [selectedGroupId, shotGroupId].find(
+      (candidate) => candidate && shotGroups.some((group) => group.groupId === candidate),
+    )
+    return shotGroups.find((group) => group.groupId === preferred) || shotGroups[shotGroups.length - 1]
+  }, [shotGroups, shotGroupId, selectedNode])
+  const shotStats = useMemo(() => {
+    if (!activeShotGroup) return null
+    let seconds = 0
+    let ready = 0
+    let locked = 0
+    activeShotGroup.shots.forEach(({ node }) => {
+      const shot = readCanvasShotMeta(node)
+      if (shot?.duration) seconds += shot.duration
+      if (canvasNodeImageUrl(node)) ready += 1
+      if (isCanvasNodeLocked(node)) locked += 1
+    })
+    return {
+      count: activeShotGroup.shots.length,
+      seconds: Math.round(seconds * 10) / 10,
+      ready,
+      locked,
+    }
+  }, [activeShotGroup])
   const editingImageCapability = useMemo<'text_to_image' | 'image_to_image'>(() => {
     if (!activeDocument || !editingNode || editingNode.type !== 'image_model') return 'text_to_image'
     return buildCanvasNodeInputs(editingNode.id, activeDocument).some((input) => input.type === 'image')
@@ -4603,6 +4653,12 @@ export default function CanvasPage() {
     const runtimeDocument = activeDocumentRef.current
     if (!runtimeDocument) return false
     const runtimeNode = runtimeDocument.nodes.find((item) => item.id === node.id) || node
+    /* 锁定即「内容别动」：整组重跑跳过它，手动点运行也先拦一下，
+       否则用户锁了还被重绘，锁定就成了装饰。 */
+    if (isCanvasNodeLocked(runtimeNode)) {
+      message.warning(`「${runtimeNode.title}」已锁定，先解锁再运行（整组重跑同样会跳过它）`)
+      return false
+    }
     const inputs = buildCanvasNodeInputs(runtimeNode.id, runtimeDocument)
     const meta = runtimeNode.metadata || {}
     const basePrompt = canvasNodeBasePrompt(runtimeNode)
@@ -4665,6 +4721,8 @@ export default function CanvasPage() {
           : ''
         const requestedSize = maskSize || meta.size || '1024x1024'
         patchNodeMetadata(runtimeNode.id, { status: 'running', error: '', lastRunAt: nowIso() })
+        /* 覆盖前先留一版（节流）：生图会顶掉这张图，回退的唯一依据就是这一刻 */
+        autoSnapshotCanvas(`生成前 · ${runtimeNode.title}`)
         try {
           const res = await generateImageApi({
             prompt: imageGenPrompt,
@@ -5265,6 +5323,89 @@ export default function CanvasPage() {
     }
   }
 
+  /* 整组重跑（任务 26）：组内未锁定的镜头逐张走 runNode 里那套既有生图链路，
+     锁定的原样保留。批量花钱的操作必须可回退——跑前存一版、跑完再存一版。 */
+  const [shotRerunning, setShotRerunning] = useState(false)
+  const runShotGroup = (group: { groupId: string; shots: Array<{ node: CanvasNode; index: number }> }) => {
+    if (shotRerunning) return
+    const targetDocId = activeDocumentRef.current?.id || ''
+    const targets = group.shots.map(
+      ({ node }) => activeDocumentRef.current?.nodes.find((item) => item.id === node.id) || node,
+    )
+    const locked = targets.filter((node) => isCanvasNodeLocked(node))
+    const runnable = targets.filter(
+      (node) => !isCanvasNodeLocked(node) && String((node.metadata || {}).prompt || '').trim(),
+    )
+    const noPrompt = targets.length - locked.length - runnable.length
+    if (!runnable.length) {
+      message.info(
+        locked.length
+          ? `组内 ${locked.length} 镜全部锁定，先解锁再重跑`
+          : '组内镜头都没有画面描述，没有可重跑的内容',
+      )
+      return
+    }
+    Modal.confirm({
+      title: `整组重跑：${group.shots.length} 镜`,
+      width: 460,
+      content: (
+        <div style={{ fontSize: 13, lineHeight: 1.75 }}>
+          <div>
+            将重新生成 <b>{runnable.length}</b> 镜
+            {locked.length ? `，跳过 ${locked.length} 镜已锁定` : ''}
+            {noPrompt ? `，另有 ${noPrompt} 镜没有画面描述` : ''}。
+          </div>
+          <div style={{ opacity: 0.72 }}>
+            每镜调用一次生图、消耗额度；跑前自动存一版画布，跑完再存一版，都能回退。
+          </div>
+        </div>
+      ),
+      okText: '开始重跑',
+      cancelText: '取消',
+      onOk: async () => {
+        setShotRerunning(true)
+        const before = activeDocumentRef.current
+        if (targetDocId && before) {
+          await saveCanvasVersion(targetDocId, before, `整组重跑前 · ${group.shots.length} 镜`).catch(() => {
+            /* 存版失败不阻断重跑：Ctrl+Z 仍能退 */
+          })
+        }
+        let failed = 0
+        for (let index = 0; index < runnable.length; index += 1) {
+          const node = runnable[index]
+          message.loading({
+            key: SHOT_RERUN_MESSAGE_KEY,
+            content: `重跑第 ${index + 1}/${runnable.length} 镜：${node.title}`,
+            duration: 0,
+          })
+          /* 串行：并发打同一家供应商容易撞限流，失败时也分不清是哪一镜 */
+          const ok = await runNode(node)
+          if (!ok) failed += 1
+        }
+        message.destroy(SHOT_RERUN_MESSAGE_KEY)
+        setShotRerunning(false)
+        const after = activeDocumentRef.current
+        if (targetDocId && after) {
+          /* 跑完这一版打「自动」标记：它等于当前状态，超限时优先被淘汰；
+             跑前那版打普通标签，手动留的检查点不至于被连跑几轮挤光 */
+          await saveCanvasVersion(targetDocId, after, `${CANVAS_AUTO_VERSION_PREFIX} · 整组重跑后`).catch(() => {})
+        }
+        if (failed) message.warning(`整组重跑结束，${failed} 镜失败（卡片上有错误提示，可单独重试）`)
+        else message.success(`整组重跑完成：${runnable.length} 镜${locked.length ? `，跳过 ${locked.length} 镜锁定` : ''}`)
+      },
+    })
+  }
+
+  const toggleNodeLock = (node: CanvasNode) => {
+    const locked = isCanvasNodeLocked(node)
+    patchNodeMetadata(node.id, { locked: !locked }, { history: true })
+    message.success(
+      locked
+        ? `「${node.title}」已解锁，整组重跑会包含它`
+        : `「${node.title}」已锁定，整组重跑会跳过它`,
+    )
+  }
+
   const runWorkflowToNode = async (node: CanvasNode) => {
     const runtimeDocument = activeDocumentRef.current
     if (!runtimeDocument) return
@@ -5569,6 +5710,21 @@ export default function CanvasPage() {
     message.success(`已回到「${version.label}」，Ctrl+Z 可撤销`)
   }
 
+  /* 自动存版（spec：生成/整组重跑后留一版）：口径是「生成前」——
+     生成会把旧图覆盖掉，真正能回退的只有跑之前那一刻。节流 2 分钟，
+     否则连点几次运行就把 12 版配额刷满，把手动存的基线挤出去。 */
+  const autoSnapshotAtRef = useRef(0)
+  const autoSnapshotCanvas = (reason: string) => {
+    const document = activeDocumentRef.current
+    if (!document) return
+    const now = Date.now()
+    if (now - autoSnapshotAtRef.current < AUTO_SNAPSHOT_INTERVAL) return
+    autoSnapshotAtRef.current = now
+    void saveCanvasVersion(document.id, document, `${CANVAS_AUTO_VERSION_PREFIX} · ${reason}`).catch((error) => {
+      console.warn('[canvas] 自动存版失败', error)
+    })
+  }
+
   if (!activeDocument) {
     return <Empty description="暂无画布" />
   }
@@ -5604,6 +5760,51 @@ export default function CanvasPage() {
       </div>
 
       <div style={canvasTopRightStyle}>
+        {/* 分镜统计 + 整组重跑（任务 26）：挂在顶栏，画布上存在镜头组才出现。
+            统计值与卡片角标同源（metadata.shot），不做第二套时长口径。 */}
+        {shotStats && activeShotGroup ? (
+          <>
+            {shotGroups.length > 1 ? (
+              <span data-canvas-shot-group>
+                <Select
+                  size="small"
+                  value={activeShotGroup.groupId}
+                  popupMatchSelectWidth={false}
+                  style={{ minWidth: 120 }}
+                  onChange={(value) => setShotGroupId(String(value))}
+                  options={shotGroups.map((group, index) => ({
+                    value: group.groupId,
+                    label: `第 ${index + 1} 组 · ${group.shots.length} 镜`,
+                  }))}
+                />
+              </span>
+            ) : null}
+            <Tooltip
+              title={`分镜组：${shotStats.count} 镜，合计 ${shotStats.seconds}s，已生成 ${shotStats.ready} 张${shotStats.locked ? `，锁定 ${shotStats.locked} 张` : ''}`}
+            >
+              <Tag style={canvasShotStatsTagStyle} data-canvas-shot-stats>
+                分镜 {shotStats.count} 镜 · {shotStats.seconds}s
+              </Tag>
+            </Tooltip>
+            <Tooltip
+              title={
+                shotStats.locked === shotStats.count
+                  ? '组内镜头全部锁定，先解锁再重跑'
+                  : '整组重跑：组内未锁定的镜头逐张重新生成（会消耗额度）'
+              }
+            >
+              <Button
+                type="text"
+                icon={<ThunderboltOutlined />}
+                style={canvasTopActionButtonStyle}
+                loading={shotRerunning}
+                disabled={shotStats.locked === shotStats.count}
+                onClick={() => { runShotGroup(activeShotGroup) }}
+                data-canvas-shot-rerun
+              />
+            </Tooltip>
+          </>
+        ) : null}
         <Tooltip title={`${activeDocument.nodes.length} 个节点，${activeDocument.connections.length} 条连线`}>
           <Tag style={canvasMetricTagStyle}>{activeDocument.nodes.length} / {activeDocument.connections.length}</Tag>
         </Tooltip>
@@ -5681,6 +5882,7 @@ export default function CanvasPage() {
             onCreateImageTransform={createImageTransformNodeFromSource}
             onOpenImageEditor={openImageEditorFromCanvasNode}
             onDuplicate={duplicateCanvasNode}
+            onToggleLock={toggleNodeLock}
             onOpenImageEdit={(target, mode) => { void openImageEditDialog(target, mode) }}
             onUploadImage={openImageUploadForNode}
             onUploadMedia={openMediaUploadForNode}
@@ -6522,6 +6724,40 @@ function CanvasShotBadges({ shot }: { shot: { index?: number; duration?: number 
   )
 }
 
+/* 分镜流（任务 26）：镜头卡按 `metadata.shot.groupId` 归组，供顶栏统计与整组重跑。
+   卡片角标与统计读同一份字段，避免「顶栏说 12s、卡上说 4s」这类对不上。 */
+type CanvasShotMeta = {
+  groupId: string
+  index: number
+  duration: number | null
+  resolution: string
+  framing: string
+  sourceNodeId: string
+}
+
+function readCanvasShotMeta(node: CanvasNode): CanvasShotMeta | null {
+  const shot = (node.metadata || {}).shot
+  if (!shot || typeof shot !== 'object') return null
+  const raw = shot as Record<string, unknown>
+  const groupId = String(raw.groupId || '').trim()
+  if (!groupId) return null
+  const duration = Number(raw.duration)
+  return {
+    groupId,
+    index: Number(raw.index) || 0,
+    duration: Number.isFinite(duration) && duration > 0 ? duration : null,
+    resolution: String(raw.resolution || ''),
+    framing: String(raw.framing || ''),
+    sourceNodeId: String(raw.sourceNodeId || ''),
+  }
+}
+
+/* 锁定语义（对齐 asset-canvas-loop）：锁住的节点内容不许被批量操作覆盖——
+   整组重跑跳过它，手动点运行也会先提示解锁，避免「明明锁了还变」的信任崩塌。 */
+function isCanvasNodeLocked(node: CanvasNode): boolean {
+  return Boolean((node.metadata || {}).locked)
+}
+
 function CanvasNodeCard({
   node,
   document,
@@ -6540,6 +6776,7 @@ function CanvasNodeCard({
   onCreateImageTransform,
   onOpenImageEditor,
   onDuplicate,
+  onToggleLock,
   onOpenImageEdit,
   onUploadImage,
   onUploadMedia,
@@ -6572,6 +6809,8 @@ function CanvasNodeCard({
   /** `tool` = 落地 tab（加文字 / 水印 / 画图 / 字符画 / Base64 / 压缩） */
   onOpenImageEditor: (node: CanvasNode, tool?: string) => void
   onDuplicate: (node: CanvasNode) => void
+  /** 锁定 / 解锁（分镜流整组重跑会跳过锁定的镜头） */
+  onToggleLock: (node: CanvasNode) => void
   /** 编辑弹窗族入口（第一刀：裁剪 / 蒙版） */
   onOpenImageEdit: (node: CanvasNode, mode: 'crop' | 'mask' | 'split' | 'upscale' | 'angle' | 'adjust') => void
   onUploadImage: (nodeId?: string) => void
@@ -6588,6 +6827,7 @@ function CanvasNodeCard({
 }) {
   const { message } = App.useApp()
   const meta = node.metadata || {}
+  const locked = isCanvasNodeLocked(node)
   const inputs = buildCanvasNodeInputs(node.id, document)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [applyingUrl, setApplyingUrl] = useState(false)
@@ -7379,6 +7619,16 @@ function CanvasNodeCard({
               <CopyOutlined />
             </button>
           ) : null}
+          {/* 锁定：锁住内容不被整组重跑覆盖（分镜流用；单张图锁了手动点运行也会先提示解锁） */}
+          {isImageNode ? (
+            <button
+              type="button"
+              title={locked ? '解锁（整组重跑会包含这一镜）' : '锁定（整组重跑会跳过这一镜）'}
+              onClick={() => onToggleLock(node)}
+            >
+              {locked ? <LockOutlined /> : <UnlockOutlined />}
+            </button>
+          ) : null}
           {/* 编辑弹窗族：裁剪 / 蒙版（第一刀）+ 切分 / 放大 / 多角度（第二刀）+ 调整（第三刀）。
               只在图片节点有图时出现，不放假按钮 */}
           {isImageNode && imageUrl ? (
@@ -7416,6 +7666,14 @@ function CanvasNodeCard({
           <button type="button" title="关闭（点空白 / Esc 同效）" onClick={() => onClose(node)}>
             <CloseOutlined />
           </button>
+        </div>
+      ) : null}
+      {/* 锁定标记（任务 26）：常显在左上角。放标题行不行——标题是 hover 才显现的，
+          锁了看不见等于没锁。纯展示层，pointer-events:none，不吞拖拽与点选。 */}
+      {locked ? (
+        <div className="yl-lock-badge" title="已锁定：整组重跑会跳过这张">
+          <LockOutlined />
+          <span>已锁定</span>
         </div>
       ) : null}
       <CanvasEdgePortsRail node={node} document={document} inputs={inputs} connectionDrag={connectionDrag} />
@@ -9349,6 +9607,14 @@ const canvasMetricTagStyle: CSSProperties = {
   background: 'rgba(28,26,23,0.84)',
   color: 'rgba(242,238,230,0.82)',
   padding: '4px 10px',
+}
+
+/* 分镜统计（任务 26）：与节点数标签同款底，青色描边区分「这是分镜信息」 */
+const canvasShotStatsTagStyle: CSSProperties = {
+  ...canvasMetricTagStyle,
+  color: '#22d3ee',
+  borderColor: 'rgba(34,211,238,0.35)',
+  background: 'rgba(20,32,34,0.86)',
 }
 
 const canvasPillButtonStyle: CSSProperties = {
