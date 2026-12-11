@@ -248,9 +248,20 @@ async def test_task_list_can_filter_project_and_opt_into_payload_details():
 
 def test_task_center_merges_durable_media_workspaces_without_queue_duplicates(monkeypatch):
     init_task_queue()
+    # 2026-12-11：队列是进程内单例，前序测试/真实使用会残留 asset_download_* 等任务，
+    # 把 merged[:2] 挤掉（断言拿到的是残留任务而不是本测试传入的）。本测试只关心
+    # video/model3d 的合并，先把内存队列清空，保证隔离。
+    _q = get_task_queue()
+    if hasattr(_q, "_tasks"):
+        _q._tasks.clear()
     # 本测试只验证 queue + 持久化媒体工作区的合并。本机 resume_state.json 里
     # 真实存在的续传记录属于外部状态，不隔离会因机器数据不同产生假失败。
     monkeypatch.setattr(tasks_api, "_external_task_infos", lambda include_detail=False: [])
+    # 2026-12-11：图库历史下载会经 _recent_asset_download_infos 混进任务中心
+    # （asset_download_<id>），同样属于外部状态，隔离掉才能断言本测试的合并顺序。
+    monkeypatch.setattr(
+        tasks_api, "_recent_asset_download_infos", lambda include_detail=False: []
+    )
     video = tasks_api.TaskInfo(
         task_id="video-1", task_type="video_generation", status="running", progress=30,
         progress_message="generating", created_at="2026-08-14T10:00:00",

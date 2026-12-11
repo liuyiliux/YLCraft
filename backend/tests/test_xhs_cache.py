@@ -199,5 +199,7 @@ def test_session_key_format_consistent():
 
     base_src = inspect.getsource(base_mod)
     xhs_src = inspect.getsource(sp.search_with_runtime)
-    assert 'f"{self.config.platform}|{conn_id or \'-\'}"' in base_src
+    # 2026-12-11：base 的 session_key 已改为 `canonical_platform(self.config.platform)`，
+    # 把前端别名（wb/ks…）归一化成正式名，避免同一平台各建各的会话。
+    assert 'canonical_platform(self.config.platform)' in base_src and "|{conn_id or '-'}" in base_src
     assert 'f"xhs|{conn_id or \'-\'}"' in xhs_src

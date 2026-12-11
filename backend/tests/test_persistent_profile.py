@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -89,6 +90,10 @@ def test_gitignore_covers_browser_profiles():
 def test_gitignore_rule_actually_applies():
     """规则要真的生效（不只是文本存在）。"""
     target = "backend/data/browser_profiles/douyin/Default/Network/Cookies"
+    # 2026-12-11：容器镜像里没有 git、也没挂 .git（只挂仓库子目录），
+    # 这条规则只能在开发机/CI 上验证，容器内 skip 而不是 fail。
+    if shutil.which("git") is None or not (REPO_ROOT / ".git").exists():
+        pytest.skip("容器内无 git 或无 .git —— .gitignore 规则在开发机/CI 上验证")
     proc = subprocess.run(
         ["git", "check-ignore", "-q", target],
         cwd=str(REPO_ROOT),

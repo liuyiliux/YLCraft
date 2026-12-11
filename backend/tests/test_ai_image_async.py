@@ -358,6 +358,13 @@ async def test_generic_image_backend_sends_multipart_edit_request(monkeypatch, t
             return None
 
     monkeypatch.setattr("app.services.ai.backends.image.generic.httpx.AsyncClient", FakeAsyncClient)
+    # 2026-12-11：source_image 走 resolve_asset_file（过 allowed_asset_roots 白名单），
+    # pytest 的 tmp_path（/tmp/pytest-xxx）不在业务白名单内会被拒。把白名单指向
+    # 本次临时目录，才能测到「本地文件→multipart」这条链路本身。
+    monkeypatch.setattr(
+        "app.services.asset_file_resolver.allowed_asset_roots",
+        lambda: [tmp_path],
+    )
     backend = GenericImageBackend(_aaccx_edit_connector({"request_content_type": "multipart"}), session=None)
 
     result = await backend.generate(
@@ -476,8 +483,13 @@ async def test_generic_image_multipart_reads_platform_file_without_http(monkeypa
 
     assert result.success is True
     assert requests[0]["json"] is None
-    # 文件内容来自本机文件，而不是被超时的 HTTP 下载吞掉
-    assert requests[0]["files"][0][1][1] == png_bytes
+    # 2026-12-11：参考图在发送前会经 media_inputs._compress_image 重编码
+    # （长边压到上限、输出 JPEG 0.88），所以不能再断言字节与原 PNG **完全相等**。
+    # 真正要守的是「内容来自本机文件、没走 HTTP 回环」——用图片魔数 + 非空即可，
+    # HTTP 那条路由 fail_http_client 已经兜住（真走 HTTP 会直接抛断言错误）。
+    payload = requests[0]["files"][0][1][1]
+    assert payload.startswith((b"\x89PNG", b"\xff\xd8\xff")), "应是本机读到的图片字节（PNG/JPEG）"
+    assert len(payload) > 0
 
 
 @pytest.mark.asyncio

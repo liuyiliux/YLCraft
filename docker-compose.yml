@@ -46,6 +46,15 @@ services:
       - ./backend/downloads:/app/backend/downloads
       - ./backend/uploads:/app/backend/uploads
       - ./storage:/app/storage
+      # 跨层一致性测试要读前端源码 / 示例配置 / 代码生成器（test_my_likes_x、
+      # test_api_surface_coverage、test_generic_video_connector 等用
+      # Path(__file__).parents[2] 定位到 /app）。不挂的话这些测试在容器里
+      # 全部 FileNotFoundError，与「功能坏没坏」无关。只读挂载，避免误改宿主文件。
+      - ./frontend:/app/frontend:ro
+      - ./examples:/app/examples:ro
+      - ./tools:/app/tools:ro
+      - ./docs:/app/docs:ro
+      - ./.gitignore:/app/.gitignore:ro
     depends_on:
       postgres:
         condition: service_healthy

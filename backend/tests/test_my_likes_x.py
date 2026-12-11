@@ -542,7 +542,10 @@ def test_frontend_uses_actual_download_contract():
     assert "success_count" not in panel, (
         "success_count 是猜的字段，后端没有 —— 会永远显示 0"
     )
-    assert "/download?url=" in panel, "下载交给独立下载页"
+    # 2026-12-11：跳转逻辑已封装进 utils/download.ts 的 openDownloadPage()，
+    # 页面里不再直接拼 "/download?url="。断言调用点 + 守护唯一实现。
+    assert "openDownloadPage(" in panel, "下载交给独立下载页（openDownloadPage）"
+    _assert_open_download_page()
     # 不再自己存 blob
     assert "saveBlobAs" not in panel, "不再自己实现下载（交给下载页）"
 
@@ -587,6 +590,21 @@ def _code_only(path) -> str:
     )
 
 
+def _assert_open_download_page() -> None:
+    """守护「下载页跳转」的唯一实现。
+
+    2026-12-11：前端把 `window.location.href = '/download?url=...'` 收敛成
+    `utils/download.ts: openDownloadPage(url)`（改用 window.open 新标签）。
+    各页面只调这个函数，所以断言分两层：
+      ① 调用点有 `openDownloadPage(`（在各自测试里断言）；
+      ② 唯一实现确实跳 `/download?url=<encodeURIComponent 原文链接>`（本函数）。
+    这样即使有人改了实现不再跳下载页，也能被抓到。
+    """
+    util = _code_only(_frontend_file("utils", "download.ts"))
+    assert "/download?url=" in util, "openDownloadPage 必须跳 /download?url="
+    assert "encodeURIComponent" in util, "要传原文链接（编码后），不是 CDN 直链"
+
+
 def test_shared_platform_detail_component_exists():
     """要有**公共**详情组件，且它明确服务"非 B站"多平台。"""
     idx = _frontend_file("components", "platform-detail", "index.ts")
@@ -607,8 +625,10 @@ def test_shared_component_download_jumps_to_download_page():
     src = _code_only(
         _frontend_file("components", "platform-detail", "PlatformDetailDrawer.tsx")
     )
-    assert "/download?url=" in src, "下载要跳 /download?url= （和查询页一致）"
-    assert "window.location.href" in src, "用 location.href 整页跳转（与查询页一致）"
+    # 2026-12-11：改用公共的 openDownloadPage（window.open 新标签），
+    # 不再直接写 window.location.href。
+    assert "openDownloadPage(" in src, "下载要调 openDownloadPage（跳 /download?url=）"
+    _assert_open_download_page()
 
 
 def test_likes_panel_uses_shared_component():
@@ -637,8 +657,9 @@ def test_my_works_uses_shared_component_and_download_jump():
     shared = _code_only(
         _frontend_file("components", "content-columns", "index.tsx")
     )
-    assert "/download?url=" in shared, "下载要跳独立下载页（与查询页一致）"
-    assert "encodeURIComponent(r.url)" in shared, "要传原文链接（不是 CDN 直链）"
+    # 2026-12-11：列库调 openDownloadPage(r.url)，跳转实现收敛到 utils/download.ts。
+    assert "openDownloadPage(" in shared, "下载要调 openDownloadPage（与查询页一致）"
+    _assert_open_download_page()
 
 
 def test_download_targets_original_page_url_not_cdn():
@@ -655,7 +676,8 @@ def test_download_targets_original_page_url_not_cdn():
             f"{name}: 不能把 CDN 直链交给下载 —— yt-dlp 会失败"
         )
     likes = _code_only(_frontend_file("pages", "my-platform-data", "MyLikesPanel.tsx"))
-    assert "encodeURIComponent(r.url)" in likes, "点赞下载要传原文链接"
+    # 2026-12-11：传原文链接由 openDownloadPage(r.url) 保证（编码在其内部）。
+    assert "openDownloadPage(r.url)" in likes, "点赞下载要传原文链接 r.url（不是 CDN 直链）"
 
 
 def test_media_view_uses_proxy_for_video():

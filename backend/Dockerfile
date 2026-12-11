@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libgomp1 \
         libgl1 \
         libglib2.0-0 \
+        fonts-wqy-zenhei \
+        fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
@@ -25,9 +27,20 @@ RUN grep -v '^#' requirements.txt | grep -v '^$' > requirements-clean.txt \
 # `datetime.utcnow()` + `timestamp without time zone` 的模型写入报
 # "Datetime values must have timezone information"（画布保存 503 即此因）。
 # 锁回本地已验证的组合，保证容器与本地行为一致。
+#
+# fastapi 同理：>=0.109.0 会装到 0.162.x，其 include_router 产出
+# `_IncludedRouter`（**没有 .path 属性**），而仓库里大量测试用
+# `getattr(r, "path", "")` 判路由是否挂载 —— 升级后全变空串、16 个测试
+# 集体误报「路由未挂载」（curl 实测路由正常）。锁回本地 0.136.1。
 RUN pip install --no-cache-dir \
         "sqlalchemy[asyncio]==2.0.49" \
-        "sqlmodel==0.0.38"
+        "sqlmodel==0.0.38" \
+        "fastapi==0.136.1"
+
+# 文档元数据清理的**测试**依赖：生产代码只用 zipfile 解析 OOXML，不 import 这两个包；
+# 但 tests/test_asset_provenance.py 要造 .xlsx/.pptx 样本。装在镜像里让测试能真跑，
+# 而不是 importorskip 掉（否则这条链路等于没验证）。
+RUN pip install --no-cache-dir openpyxl python-pptx
 
 # 必须与 app.services.asset_file_resolver.project_root() 的假设一致：
 # <project_root>/backend/app/services/... → project_root=/app/backend 的父级。

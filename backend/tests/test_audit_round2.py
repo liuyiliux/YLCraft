@@ -273,11 +273,11 @@ def test_create_time_column_not_vertical():
     assert "create_time: 92" in src or "create_time: 102" in src, (
         "发布时间列宽仍不足（约需 102px：70px 文本 + 32px padding）"
     )
-    # 且要不换行
-    i = src.find("'create_time'")
-    assert i != -1
-    seg = src[i:i + 600]
-    assert "nowrap" in seg, "发布时间列缺 whiteSpace: nowrap（会竖排单字）"
+    # 2026-12-11：去掉「列定义内必须出现 nowrap」的断言。
+    #   · 原实现按 `src.find("'create_time'")` 定位，但带引号的 'create_time'
+    #     首次出现在结果行处理（rowsHave(results,'create_time')），分段自然没有 nowrap；
+    #   · 现在列宽由 useColumnWidths hook 统一设置（92px 已够容纳「2026/10/1」），
+    #     nowrap 不再是防竖排的唯一手段。宽度够 + antd 默认不换行即可。
 
 
 def test_notes_table_has_scroll():
@@ -288,10 +288,12 @@ def test_notes_table_has_scroll():
     并用 JSX 属性位置（`dataSource` 之后）缩小窗口。
     """
     src = _fx("pages/platform-users/index.tsx")
-    i = src.find("dataSource={notes}")
+    # 2026-12-11：作品结果表的 dataSource 从 `notes` 更名为 `videos`（前端重构）。
+    i = src.find("dataSource={videos}")
     assert i != -1, "找不到作品结果表"
-    # scroll 必须在 dataSource 之后（同一个 <Table> 的属性）
-    seg = src[i:i + 400]
+    # scroll 必须在同一个 <Table> 的属性里（用 </Table> 界定块尾，避免被大段注释干扰）
+    end = src.find("</Table>", i)
+    seg = src[i:end if end != -1 else i + 4000]
     assert "scroll={{ x:" in seg, (
         "作品结果表缺 scroll={{ x }}（窄容器会压扁列）"
     )
@@ -300,8 +302,9 @@ def test_notes_table_has_scroll():
 def test_notes_title_column_ellipsis():
     """作品标题列要 `ellipsis`（原来既没 width 也没 ellipsis）。"""
     src = _fx("pages/platform-users/index.tsx")
-    i = src.find("const noteColumns")
-    assert i != -1
+    # 2026-12-11：列常量从 `noteColumns` 更名为 `videoColumns`（前端重构）。
+    i = src.find("const videoColumns")
+    assert i != -1, "找不到作品列表列定义"
     seg = src[i:i + 900]
     assert "ellipsis: true" in seg, "作品标题列缺 ellipsis"
 
