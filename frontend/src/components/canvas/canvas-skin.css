@@ -505,6 +505,14 @@
   white-space: nowrap;
 }
 
+/* 小地图：可点跳转、可拖视口框（任务 28）。拖拽时切 grabbing 光标，用 :active 就不用为光标加一次渲染 */
+[data-canvas-minimap] {
+  cursor: grab;
+}
+[data-canvas-minimap]:active {
+  cursor: grabbing;
+}
+
 /* 锁定标记（分镜流整组重跑会跳过锁定镜头）：左上角常显。
    走主题变量而不是写死色值，浅色卡面/深色卡面都能看清；纯展示层，不吞拖拽。 */
 .yl-lock-badge {

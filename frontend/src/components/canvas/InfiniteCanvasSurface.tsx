@@ -1110,6 +1110,10 @@ function CanvasMinimap({
   selectedNodeIds?: string[]
 }) {
   const selectedSet = new Set(selectedNodeIds)
+  /* 拖拽视口框（任务 28）：按下时记住「抓的是框内哪一点」，
+     移动时保持这个相对位置不变；按在框外则当作跳转（并抓住新的中心继续拖）。
+     hook 必须写在空态 return 之前，否则节点从空变有时 hook 数量会变。 */
+  const dragRef = useRef<{ pointerId: number; grabX: number; grabY: number } | null>(null)
   if (!nodes.length) return null
 
   const minX = Math.min(...nodes.map((node) => node.position.x))
@@ -1150,8 +1154,84 @@ function CanvasMinimap({
     })
   }
 
+  /* 把视口框的中心挪到「点 - 抓握偏移」：抓框内任意点拖动时框不会瞬移 */
+  const moveViewportTo = (event: React.PointerEvent<HTMLDivElement>, grabX: number, grabY: number) => {
+    if (!rect || !viewWorld) return
+    const box = event.currentTarget.getBoundingClientRect()
+    const worldX = (event.clientX - box.left - offsetX) / scale + world.x
+    const worldY = (event.clientY - box.top - offsetY) / scale + world.y
+    const centerX = worldX - grabX + viewWorld.width / 2
+    const centerY = worldY - grabY + viewWorld.height / 2
+    onViewportChange({
+      x: rect.width / 2 - centerX * viewport.k,
+      y: rect.height / 2 - centerY * viewport.k,
+      k: viewport.k,
+    })
+  }
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    const box = event.currentTarget.getBoundingClientRect()
+    const worldX = (event.clientX - box.left - offsetX) / scale + world.x
+    const worldY = (event.clientY - box.top - offsetY) / scale + world.y
+    const inside = Boolean(
+      viewWorld
+      && worldX >= viewWorld.x
+      && worldX <= viewWorld.x + viewWorld.width
+      && worldY >= viewWorld.y
+      && worldY <= viewWorld.y + viewWorld.height,
+    )
+    if (!inside) {
+      /* 点在框外 = 跳转，然后把「框中心」当成抓握点继续拖，手感与拖框一致 */
+      jumpTo(event)
+      dragRef.current = {
+        pointerId: event.pointerId,
+        grabX: viewWorld ? viewWorld.width / 2 : 0,
+        grabY: viewWorld ? viewWorld.height / 2 : 0,
+      }
+    } else {
+      dragRef.current = {
+        pointerId: event.pointerId,
+        grabX: worldX - (viewWorld?.x || 0),
+        grabY: worldY - (viewWorld?.y || 0),
+      }
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  }
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    moveViewportTo(event, drag.grabX, drag.grabY)
+  }
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
   return (
-    <div style={{ ...minimapStyle, borderRadius: 10, border: '1px solid rgba(255,255,255,.09)', background: 'rgba(22,20,18,.92)' }} data-canvas-no-zoom onPointerDown={jumpTo}>
+    <div
+      style={{
+        ...minimapStyle,
+        borderRadius: 10,
+        border: '1px solid rgba(255,255,255,.09)',
+        background: 'rgba(22,20,18,.92)',
+        /* 光标交给 canvas-skin.css 的 [data-canvas-minimap]（:active 切 grabbing，
+           inline 样式会盖掉 :active，所以不在这里写 cursor） */
+        touchAction: 'none',
+      }}
+      data-canvas-no-zoom
+      data-canvas-minimap
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+    >
       <svg width={width} height={height}>
         {nodes.map((node) => (
           <rect
