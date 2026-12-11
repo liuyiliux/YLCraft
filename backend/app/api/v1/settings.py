@@ -11,6 +11,7 @@ GET  /api/v1/settings/storage-paths — 获取所有存储路径
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, HTTPException
@@ -18,6 +19,8 @@ from pydantic import BaseModel
 
 from app.core.config import get_ffmpeg_path
 from app.services.asset_file_resolver import is_absolute_storage_path, project_root, resolve_storage_path
+
+logger = logging.getLogger("ylcraft.api.settings")
 
 router = APIRouter()
 
@@ -140,9 +143,16 @@ async def _save_setting_to_db(key: str, value: str, description: str = ""):
             # 更新缓存
             global _db_settings_cache
             _db_settings_cache[key] = value
-    except Exception as e:
-        # 数据库不可用，静默失败
-        pass
+    except Exception as exc:
+        # ⚠️ 2026-12-11：这里原本是 `pass`（注释写着"静默失败"）。
+        # 后果是「用户在界面改了设置、接口返回成功、刷新后设置又变回去」，
+        # 而且没有任何日志可查 —— 典型的假成功。现在必须留痕。
+        logger.warning(
+            "[settings] 写入数据库失败 key=%s —— 该设置未持久化，刷新后会丢失：%s",
+            key,
+            exc,
+            exc_info=True,
+        )
 
 
 def _load_settings() -> dict:
@@ -247,8 +257,16 @@ async def get_all_settings():
                 resolve_storage_path(configured).relative_to(project_root())
                 merged[key] = Path(configured).as_posix()
                 continue
-            except (OSError, ValueError):
-                pass
+            except (OSError, ValueError) as exc:
+                # ⚠️ 2026-12-11：原本静默 pass → 用户配的自定义路径没生效、
+                # 实际落回默认目录，素材会存到错误位置且用户毫不知情。
+                logger.warning(
+                    "[settings] 存储路径配置未生效 key=%s configured=%r（解析失败，回退到默认 %s）：%s",
+                    key,
+                    configured,
+                    default_path,
+                    exc,
+                )
         merged[key] = default_path
 
     # 重建嵌套 cos 对象（数据库存的是平铺 cos_* 键）
@@ -282,6 +300,12 @@ async def update_all_settings(req: SettingsUpdateRequest):
             if not isinstance(raw_path, str):
                 raise HTTPException(status_code=400, detail=f"{key} 必须是项目根相对路径")
             path = raw_path.strip()
+            # 2026-12-11：必须在 resolve_storage_path **之前**归一化反斜杠。
+            # POSIX 上反斜杠只是普通字符：`backend\storage\images` 会被当成
+            # **一个**目录名（不是三层嵌套），mkdir 出来的结构与预期不符；
+            # 而 .as_posix() 也不会替它转换。统一成 '/' 后再解析。
+            if path:
+                path = path.replace("\\", "/")
             if path:
                 if is_absolute_storage_path(path):
                     raise HTTPException(status_code=400, detail=f"{key} 必须使用项目根相对路径")
@@ -348,8 +372,14 @@ async def get_all_storage_paths():
                 resolve_storage_path(configured).relative_to(project_root())
                 result[key] = Path(configured).as_posix()
                 continue
-            except (OSError, ValueError):
-                pass
+            except (OSError, ValueError) as exc:
+                # ⚠️ 同上：静默回退会让「查到的存储路径」与用户配置不符。
+                logger.warning(
+                    "[settings] 存储路径配置未生效 key=%s configured=%r（解析失败，回退到默认）：%s",
+                    key,
+                    configured,
+                    exc,
+                )
         result[key] = _STORAGE_SUBDIRS.get(key, "storage")
 
     return StoragePathsResponse(success=True, data=result)

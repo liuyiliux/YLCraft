@@ -258,9 +258,15 @@ def clear_platform_cache(platform: str) -> ClearResult:
             f"（收到：{platform[:40]!r}）"
         )
     safe = platform
-    root = (profiles_root() / safe).resolve()
-    # 纵深防御：即使前面漏了，也确保最终路径在 root 之内
-    if not str(root).startswith(str(profiles_root().resolve()) + "\\"):
+    profiles_base = profiles_root().resolve()
+    root = (profiles_base / safe).resolve()
+    # 纵深防御：即使前面漏了，也确保最终路径在 profiles 根之内。
+    #
+    # ⚠️ 2026-12-11：原写法是 `str(root).startswith(str(profiles_root()) + "\\")`，
+    # 反斜杠是 Windows 专用分隔符 —— Linux 部署（Docker）里路径是 `/`，
+    # 这个条件**永远成立**，于是所有合法平台名都被判「平台名非法」，
+    # 清理浏览器缓存直接失效。改用 Path 的父子关系判断，跨平台安全。
+    if root != profiles_base and profiles_base not in root.parents:
         raise ValueError("平台名非法")
 
     result = ClearResult(platform=safe)
