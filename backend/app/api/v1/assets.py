@@ -931,7 +931,18 @@ def _delete_asset_file_if_exists(path_value: str) -> None:
     """Delete an asset file when it still exists; never raise for a missing file."""
     if not path_value or path_value.startswith(("http://", "https://", "data:")):
         return
-    path = Path(os.path.expandvars(os.path.expanduser(path_value))).resolve()
+
+    from app.services.asset_file_resolver import resolve_storage_path
+
+    try:
+        # 相对路径必须和读取端一样按**项目根**解析。直接 Path(path_value).resolve()
+        # 是按进程工作目录拼的，Docker 里 CWD 是 /app/backend，
+        # `backend/app/storage/x.jpg` 会变成 /app/backend/backend/app/storage/x.jpg，
+        # is_file() 恒为 False → del_file/hard 模式"删成功"但文件永远留在盘上（静默泄漏）。
+        path = resolve_storage_path(path_value)
+    except (OSError, ValueError):
+        logger.warning("[assets] skip deleting unresolvable file path: %s", path_value)
+        return
     if not path.is_file():
         return  # 文件已不存在，跳过
 
