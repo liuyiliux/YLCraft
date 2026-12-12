@@ -295,7 +295,9 @@ class ComfyUIImageBackend:
         if req.size:
             try:
                 width, height = map(int, req.size.replace("*", "x").split("x"))
-            except:
+            except (AttributeError, ValueError):
+                # 尺寸串不是 `WxH` / `W*H` 时退回 512x512；收窄掉裸 except
+                # （原来连 KeyboardInterrupt 都吞）。
                 pass
 
         # 文生图参数

@@ -204,12 +204,12 @@ def model_to_response(model: Live2DModel) -> Live2DModelResponse:
     # 解析 JSON 字段
     try:
         layers = json.loads(model.layers) if model.layers else []
-    except:
+    except (TypeError, ValueError):
         layers = []
 
     try:
         metadata = json.loads(model.extra_data) if model.extra_data else {}
-    except:
+    except (TypeError, ValueError):
         metadata = {}
 
     return Live2DModelResponse(
@@ -905,7 +905,7 @@ async def rembg_model(
             try:
                 model_config = json.loads(model.processing_config) if model.processing_config else {}
                 mode = config.get_effective_mode("rembg", model_config)
-            except:
+            except (TypeError, ValueError):
                 mode = config.get_effective_mode("rembg")
 
         # 验证模式
@@ -1047,7 +1047,7 @@ async def style_transfer_model(
             try:
                 model_config = json.loads(model.processing_config) if model.processing_config else {}
                 mode = config.get_effective_mode("style_transfer", model_config)
-            except:
+            except (TypeError, ValueError):
                 mode = config.get_effective_mode("style_transfer")
 
         # 验证模式
@@ -1189,7 +1189,7 @@ async def segment_model(
             try:
                 model_config = json.loads(model.processing_config) if model.processing_config else {}
                 mode = config.get_effective_mode("segmentation", model_config)
-            except:
+            except (TypeError, ValueError):
                 mode = config.get_effective_mode("segmentation")
 
         # 验证模式

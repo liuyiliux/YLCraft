@@ -472,7 +472,9 @@ async def websocket_progress(websocket: WebSocket, prompt_id: str = None):
                 # 发送心跳
                 try:
                     await websocket.send_json({"type": "heartbeat", "timestamp": asyncio.get_event_loop().time()})
-                except:
+                except Exception:
+                    # 心跳发不出去说明连接已断，退出循环；收窄到 Exception 避免吞掉
+                    # KeyboardInterrupt / SystemExit（服务关停时该退就得退）。
                     break
     except WebSocketDisconnect as exc:
         logger.debug("[comfyui] WebSocket 客户端断开：%s", exc)

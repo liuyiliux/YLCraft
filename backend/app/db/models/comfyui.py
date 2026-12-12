@@ -106,7 +106,7 @@ class WorkflowTemplate(SQLModel, table=True):
         """获取标签列表"""
         try:
             return json.loads(self.tags)
-        except:
+        except (TypeError, ValueError):
             return []
 
     def set_tags(self, tags: List[str]):
@@ -117,7 +117,7 @@ class WorkflowTemplate(SQLModel, table=True):
         """获取节点映射"""
         try:
             return json.loads(self.node_mapping)
-        except:
+        except (TypeError, ValueError):
             return {}
 
 
@@ -160,7 +160,7 @@ class WorkflowPreset(SQLModel, table=True):
         """获取参数"""
         try:
             return json.loads(self.params_json)
-        except:
+        except (TypeError, ValueError):
             return {}
 
     def set_params(self, params: Dict[str, Any]):
@@ -239,7 +239,7 @@ class ComfyUITask(SQLModel, table=True):
         """获取参数"""
         try:
             return json.loads(self.params_json)
-        except:
+        except (TypeError, ValueError):
             return {}
 
     def set_params(self, params: Dict[str, Any]):
@@ -250,7 +250,7 @@ class ComfyUITask(SQLModel, table=True):
         """获取输出列表"""
         try:
             return json.loads(self.outputs_json)
-        except:
+        except (TypeError, ValueError):
             return []
 
     def set_outputs(self, outputs: List[Dict[str, Any]]):
@@ -261,7 +261,7 @@ class ComfyUITask(SQLModel, table=True):
         """获取输出图片路径列表"""
         try:
             return json.loads(self.output_images)
-        except:
+        except (TypeError, ValueError):
             return []
 
     def set_output_images(self, paths: List[str]):
@@ -354,7 +354,7 @@ class ComfyUINode(SQLModel, table=True):
     def get_capabilities(self) -> List[str]:
         try:
             return json.loads(self.capabilities)
-        except:
+        except (TypeError, ValueError):
             return []
 
     def set_capabilities(self, caps: List[str]):
@@ -363,7 +363,7 @@ class ComfyUINode(SQLModel, table=True):
     def get_models(self) -> List[str]:
         try:
             return json.loads(self.supported_models)
-        except:
+        except (TypeError, ValueError):
             return []
 
     def set_models(self, models: List[str]):

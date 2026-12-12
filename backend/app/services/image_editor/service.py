@@ -269,7 +269,9 @@ def _add_text_watermark_gif(
                 bbox = draw.textbbox((0, 0), text, font=font)
                 text_width = bbox[2] - bbox[0]
                 text_height = bbox[3] - bbox[1]
-            except:
+            except (AttributeError, TypeError, ValueError):
+                # 旧版 PIL 无 textbbox / 字体对象异常时，按字符数估算宽度兜底；
+                # 收窄掉裸 except（不再吞 KeyboardInterrupt）。
                 text_width = len(text) * font_size * 0.6
                 text_height = font_size
             
