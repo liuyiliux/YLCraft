@@ -3,7 +3,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
 from fastapi.testclient import TestClient
 
@@ -536,3 +536,68 @@ async def test_asset_hub_list_excludes_unrenderable_nodes_before_pagination(monk
     assert total == 0
     assert calls[0]["require_renderable"] is True
     assert calls[0]["page"] == 3
+
+
+@pytest.mark.asyncio
+async def test_asset_hub_list_failure_returns_502_not_empty_success(monkeypatch):
+    """素材列表查询失败必须报错，不能伪装成「空素材库 + success」。
+
+    回归钉（审计第 8 条第 1 项）：原来 except 里返回 `([], 0) + success=True`，
+    用户看到的是「素材库空了」，而 DB 超时 / 连接池耗尽 / SQL 错误全都不可见。
+    """
+    async def _boom(*_args, **_kwargs):
+        raise RuntimeError("connection pool exhausted")
+
+    monkeypatch.setattr(assets_api, "_list_asset_hub_cards", _boom)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await assets_api.list_assets(
+            session=SimpleNamespace(),
+            asset_type=None,
+            platform=None,
+            source_type=None,
+            project_id=None,
+            asset_role=None,
+            source_stage=None,
+            status=None,
+            search=None,
+            tags=None,
+            sort_by="created_at",
+            sort_order="desc",
+            page=1,
+            page_size=20,
+            principal=None,
+        )
+
+    assert exc_info.value.status_code == 502
+    assert "素材列表查询失败" in exc_info.value.detail
+
+
+@pytest.mark.asyncio
+async def test_multi_type_deep_page_candidates_are_capped(monkeypatch):
+    """多类型深分页候选量必须有硬上限，不能 page*page_size 线性放大。
+
+    回归钉（审计第 1/8 条第 2 项）：`page=100 & page_size=100` 原本要拉
+    10000 条/类型，单个请求就能打爆 DB 与内存。
+    """
+    seen: list[int] = []
+
+    class FakeNodeService:
+        def __init__(self, _session):
+            pass
+
+        async def list_nodes(self, **kwargs):
+            seen.append(kwargs["page_size"])
+            return [], 0
+
+    monkeypatch.setattr(assets_api, "AssetNodeService", FakeNodeService)
+
+    # platform 触发 post-filter，走多类型候选分支（而非全局快路径）
+    cards, total = await assets_api._list_asset_hub_cards(
+        SimpleNamespace(), platform="asset_hub", page=100, page_size=100
+    )
+
+    assert cards == []
+    assert total == 0
+    assert seen, "多类型分支应当按类型各查一次"
+    assert max(seen) == 2000, f"候选量应被截到 2000，实际 {max(seen)}"
