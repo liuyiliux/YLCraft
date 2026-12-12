@@ -618,6 +618,7 @@ async def _list_asset_hub_cards(
                 "status": status,
                 "platform": platform,
                 "source_type": source_type,
+                "asset_role": asset_role,
                 "project_id": project_id,
                 "source_stage": source_stage,
             },

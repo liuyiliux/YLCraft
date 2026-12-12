@@ -401,7 +401,8 @@ class AssetNodeService:
             order_prefix = "asset_nodes."
 
             card_type_value = card_filters.get("card_type")
-            if card_type_value:
+            asset_role_value = card_filters.get("asset_role")
+            if card_type_value or asset_role_value:
                 # 卡片 type 由主表示的 MIME 决定（image/video/audio/text），小说与集合
                 # 优先；主表示取法与 representation_service.get_primaries 一致
                 # （file_size DESC, id ASC 取第一条）。
@@ -445,8 +446,24 @@ class AssetNodeService:
                     "OR pr.mime_type IN ('application/json', 'application/epub+zip') THEN 'text' "
                     f"ELSE {asset_type_value_expr} END"
                 )
-                where_parts.append(f"{type_expr} = :cf_card_type")
-                params["cf_card_type"] = str(card_type_value)
+                if card_type_value:
+                    where_parts.append(f"{type_expr} = :cf_card_type")
+                    params["cf_card_type"] = str(card_type_value)
+
+            if asset_role_value:
+                # 卡片：asset_role 取三层 metadata 第一个非空值；若仍为空但有 project_id，
+                # 按类型兜底：type=text → text，否则 output。与 `_project_asset_context` 一致。
+                # 注意 `_coalesce_meta_value` 全空时返回 NULL（不是空串），故判 IS NOT NULL。
+                role_expr = _coalesce_meta_value(("asset_role", "role", "asset_kind"))
+                project_expr = _coalesce_meta_value(("project_id",))
+                resolved_role = (
+                    f"CASE WHEN {role_expr} IS NOT NULL THEN {role_expr} "
+                    f"WHEN {project_expr} IS NOT NULL THEN "
+                    f"CASE WHEN {type_expr} = 'text' THEN 'text' ELSE 'output' END "
+                    "ELSE '' END"
+                )
+                where_parts.append(f"lower({resolved_role}) = lower(:cf_asset_role)")
+                params["cf_asset_role"] = str(asset_role_value)
 
             status_value = card_filters.get("status")
             if status_value:
