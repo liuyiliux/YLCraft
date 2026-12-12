@@ -4712,7 +4712,17 @@ export default function CanvasPage() {
       if (runtimeNode.type === 'image' && imageGenPrompt) {
         const imageBackendName = resolveImageBackendName(meta, imageConnectors, referenceInputs.length ? 'image_to_image' : 'text_to_image')
         const imageBackend = imageConnectors.find((item) => item.name === imageBackendName)
-        const referenceImages = referenceInputs
+        /* 2026-12-12：区分「主图」与「参考图」。
+           - `source` 端口连进来的图是**要改的主体**，传 `source_image`（后端会把它排在图片列表
+             第一位，模型据此判断"改哪张"）；
+           - 参考内容（显式 imageReferences）与其余连线是**照画的素材**，传 `reference_images`。
+           此前全部塞进 reference_images，模型收到几张平级的图，分不清谁是主体 ——
+           表现为"换手链参考图不生效 / 把参考图当主体改了"。 */
+        const sourcePortRef = referenceInputs.find(
+          (input) => input.targetPortId === 'source' && input.type === 'image' && input.url,
+        )
+        const sourceImageUrl = sourcePortRef?.url || ''
+        const referenceImages = referenceInputs.filter((input) => input !== sourcePortRef)
         const genCount = Math.max(1, Math.min(4, Number(meta.count) || 1))
         /* 蒙版改图：尺寸必须跟原图同比例，否则模型在另一套构图里重画，贴回去会错位。 */
         const maskComposite = readMaskComposite(meta)
@@ -4731,6 +4741,7 @@ export default function CanvasPage() {
             size: requestedSize,
             n: genCount,
             /* 有素材 ID 的引用只传 ID：后端能解析到最新版本，也不必把 base64 塞进请求体 */
+            source_image: sourceImageUrl || undefined,
             reference_images: referenceImages.filter((input) => !input.assetId && input.url).map((input) => input.url as string),
             reference_asset_ids: referenceImages.map((input) => input.assetId).filter((value): value is string => Boolean(value)),
             reference_image_collection: referenceImages.map((input) => ({ url: input.url || '', asset_id: input.assetId || '', source_node_id: input.nodeId })),
