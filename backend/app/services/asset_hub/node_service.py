@@ -392,13 +392,61 @@ class AssetNodeService:
         if card_filters:
             join_clause = (
                 " LEFT JOIN LATERAL ("
-                "SELECT params_json, lineage_json FROM asset_versions v "
+                "SELECT id AS version_id, params_json, lineage_json FROM asset_versions v "
                 "WHERE v.asset_node_id = asset_nodes.id "
                 "ORDER BY v.version_number DESC, v.created_at DESC LIMIT 1"
                 ") lv ON true"
             )
             select_clause = "asset_nodes.*"
             order_prefix = "asset_nodes."
+
+            card_type_value = card_filters.get("card_type")
+            if card_type_value:
+                # 卡片 type 由主表示的 MIME 决定（image/video/audio/text），小说与集合
+                # 优先；主表示取法与 representation_service.get_primaries 一致
+                # （file_size DESC, id ASC 取第一条）。
+                join_clause += (
+                    " LEFT JOIN LATERAL ("
+                    "SELECT mime_type FROM asset_representations r "
+                    "WHERE r.asset_version_id = lv.version_id "
+                    "ORDER BY r.file_size DESC, r.id ASC LIMIT 1"
+                    ") pr ON true"
+                )
+                novel_cond = (
+                    "(lower("
+                    + _coalesce_meta_value(("source_type",))
+                    + ") IN ('novel', 'novel_bookshelf', 'novel_download') OR lower("
+                    + _coalesce_meta_value(("source",))
+                    + ") IN ('novel_bookshelf', 'novel_download')) "
+                    "AND asset_nodes.metadata_json ?| "
+                    "array['book_url','chapters','chapter_count','catalogs','novel_title']"
+                )
+                # 库里的 asset_type 存的是枚举 **name**（如 THREE_D_MODEL），卡片用的是
+                # 枚举 **value**（3d_model）；多数两者 lower 后相同，但 3D 模型不同，
+                # 直接 lower() 会让这 14 条全部筛不出来。这里从枚举生成完整映射。
+                name_to_value_parts: List[str] = []
+                for i, item in enumerate(AssetType):
+                    name_to_value_parts.append(f"WHEN :cf_at_{i} THEN :cf_av_{i}")
+                    params[f"cf_at_{i}"] = item.name
+                    params[f"cf_av_{i}"] = item.value
+                asset_type_value_expr = (
+                    "CASE asset_nodes.asset_type "
+                    + " ".join(name_to_value_parts)
+                    + " ELSE lower(asset_nodes.asset_type) END"
+                )
+                type_expr = (
+                    "CASE "
+                    f"WHEN {novel_cond} THEN 'novel' "
+                    f"WHEN asset_nodes.asset_type = 'COLLECTION' THEN 'collection' "
+                    "WHEN pr.mime_type LIKE 'image/%' THEN 'image' "
+                    "WHEN pr.mime_type LIKE 'video/%' THEN 'video' "
+                    "WHEN pr.mime_type LIKE 'audio/%' THEN 'audio' "
+                    "WHEN pr.mime_type LIKE 'text/%' "
+                    "OR pr.mime_type IN ('application/json', 'application/epub+zip') THEN 'text' "
+                    f"ELSE {asset_type_value_expr} END"
+                )
+                where_parts.append(f"{type_expr} = :cf_card_type")
+                params["cf_card_type"] = str(card_type_value)
 
             status_value = card_filters.get("status")
             if status_value:
