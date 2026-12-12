@@ -54,6 +54,8 @@ from app.services.asset_hub.version_service import AssetVersionService
 from app.services.asset_provenance import AssetProvenanceService, detect_deep_watermark_dict
 from app.services.asset_provenance.visual_watermark import remove_visual_watermark_dict
 from app.services.asset_file_resolver import (
+    allowed_asset_roots,
+    is_allowed_temp_path,
     resolve_asset_file,
     resolve_storage_path,
     to_asset_download_url,
@@ -918,23 +920,6 @@ async def list_assets(
 # 下载资产文件 GET /api/v1/assets/:id/download
 # ---------------------------------------------------------------------------
 
-def _asset_file_allowed_roots() -> list[Path]:
-    """允许访问的资产根目录。
-
-    唯一实现在 `services/asset_file_resolver.py`，这里只做转发，避免 API 层
-    和服务层各维护一份白名单、改动时出现规则漂移。
-    """
-    from app.services.asset_file_resolver import allowed_asset_roots
-
-    return allowed_asset_roots()
-
-
-def _is_allowed_temp_asset_path(path: Path) -> bool:
-    from app.services.asset_file_resolver import is_allowed_temp_path
-
-    return is_allowed_temp_path(path)
-
-
 def _resolve_asset_file_path(path_value: str) -> Path:
     if not path_value or path_value.startswith(("http://", "https://", "data:")):
         raise HTTPException(status_code=400, detail="不支持的本地文件路径")
@@ -951,11 +936,11 @@ def _resolve_asset_file_path(path_value: str) -> Path:
         raise HTTPException(status_code=404, detail="文件不存在")
 
     allowed = False
-    for root in _asset_file_allowed_roots():
+    for root in allowed_asset_roots():
         if path == root or root in path.parents:
             allowed = True
             break
-    if not allowed and _is_allowed_temp_asset_path(path):
+    if not allowed and is_allowed_temp_path(path):
         allowed = True
     if not allowed:
         raise HTTPException(status_code=403, detail="文件不在允许访问的目录内")
@@ -982,11 +967,11 @@ def _delete_asset_file_if_exists(path_value: str) -> None:
         return  # 文件已不存在，跳过
 
     allowed = False
-    for root in _asset_file_allowed_roots():
+    for root in allowed_asset_roots():
         if path == root or root in path.parents:
             allowed = True
             break
-    if not allowed and _is_allowed_temp_asset_path(path):
+    if not allowed and is_allowed_temp_path(path):
         allowed = True
     if not allowed:
         logger.warning("[assets] skip deleting file outside allowed roots: %s", path)

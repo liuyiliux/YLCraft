@@ -376,7 +376,7 @@ def test_assets_api_upload_video_sets_first_frame_thumbnail(monkeypatch, tmp_pat
 
 
 def test_delete_asset_file_if_exists_skips_missing_and_deletes_existing(monkeypatch, tmp_path):
-    monkeypatch.setattr(assets_api, "_asset_file_allowed_roots", lambda: [tmp_path])
+    monkeypatch.setattr(assets_api, "allowed_asset_roots", lambda: [tmp_path])
 
     # 文件已不存在时不抛错（回归：之前会 404「文件不存在」导致删不掉）
     missing = tmp_path / "already-gone.glb"
