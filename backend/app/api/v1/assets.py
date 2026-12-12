@@ -598,21 +598,20 @@ async def _list_asset_hub_cards(
                 page_size,
             )
         candidate_size = min(wanted, MAX_MULTI_TYPE_CANDIDATES)
-        all_nodes: list[tuple[AssetNode, AssetType]] = []
-        total = 0
-        for node_type in node_types:
-            type_nodes, type_total = await node_service.list_nodes(
-                asset_type=node_type,
-                keyword=search,
-                require_metadata_keys=require_metadata_keys,
-                require_renderable=True,
-                owner_user_id=owner_user_id,
-                include_legacy_owner=include_legacy_for_query,
-                page=candidate_page,
-                page_size=candidate_size,
-            )
-            all_nodes.extend([(node, node_type) for node in type_nodes])
-            total += type_total
+        # 2026-12-12：多类型从「每类查一次再 Python 合并」改为「一条 IN 查询」。
+        # 原实现 image（IMAGE + CHARACTER）要发 2 条 SQL、各拉 candidate_size 条，
+        # 类型越多往返越多；现在一条 SQL 取回，total 也由同一次 count 给出。
+        multi_nodes, total = await node_service.list_nodes(
+            asset_types=node_types,
+            keyword=search,
+            require_metadata_keys=require_metadata_keys,
+            require_renderable=True,
+            owner_user_id=owner_user_id,
+            include_legacy_owner=include_legacy_for_query,
+            page=candidate_page,
+            page_size=candidate_size,
+        )
+        all_nodes = [(node, node.asset_type) for node in multi_nodes]
 
     cards: list[dict] = []
     # 批量预取最新版本与主文件表示，消除 _asset_hub_card 的 N+1 查询

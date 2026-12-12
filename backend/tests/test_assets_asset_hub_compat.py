@@ -486,9 +486,16 @@ async def test_asset_hub_list_without_type_uses_one_global_page(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_asset_hub_list_with_post_filter_keeps_multi_type_candidate_semantics(monkeypatch):
-    """有后置过滤时必须保留旧候选语义，不能在 Python 过滤前先截断全局第一页。"""
-    listed_types = []
+async def test_asset_hub_list_with_post_filter_uses_single_multi_type_query(monkeypatch):
+    """有后置过滤时，候选阶段必须覆盖所有类型且一次查完。
+
+    原实现按类型逐个调 `list_nodes` 并在 Python 合并，类型越多 SQL 往返越多；
+    2026-12-12 改为 `asset_type IN (...)` 一条查询。这条测试钉住两件事：
+    1. 只发一条查询（不能退化成逐类型查询）；
+    2. 候选仍从第 1 页开始、page_size = page*page_size —— 否则 Python 过滤后
+       会缺数据（这正是原测试要防的「过滤前先截断全局第一页」）。
+    """
+    calls = []
 
     class FakeNodeService:
         def __init__(self, _session):
@@ -498,7 +505,7 @@ async def test_asset_hub_list_with_post_filter_keeps_multi_type_candidate_semant
             raise AssertionError("post-filtered request must not use the global fast path")
 
         async def list_nodes(self, **kwargs):
-            listed_types.append(kwargs["asset_type"])
+            calls.append(kwargs)
             assert kwargs["require_renderable"] is True
             return [], 0
 
@@ -510,7 +517,11 @@ async def test_asset_hub_list_with_post_filter_keeps_multi_type_candidate_semant
 
     assert cards == []
     assert total == 0
-    assert len(listed_types) == len(AssetType)
+    assert len(calls) == 1, f"应当只发一条多类型查询，实际 {len(calls)} 条"
+    assert "asset_type" not in calls[0], "多类型分支应使用 asset_types 而非单个 asset_type"
+    assert set(calls[0]["asset_types"]) == set(AssetType), "候选必须覆盖所有类型"
+    assert calls[0]["page"] == 1, "候选必须从第 1 页取，不能被 page 截断"
+    assert calls[0]["page_size"] == 2 * 24, "候选量应等于 page*page_size"
 
 
 @pytest.mark.asyncio

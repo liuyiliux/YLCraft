@@ -230,6 +230,7 @@ class AssetNodeService:
     async def list_nodes(
         self,
         asset_type: Optional[AssetType | str] = None,
+        asset_types: Optional[List[AssetType | str]] = None,
         parent_id: Optional[str] = None,
         tag_ids: Optional[List[str]] = None,
         keyword: Optional[str] = None,
@@ -272,6 +273,21 @@ class AssetNodeService:
             enum_name = asset_type.name if isinstance(asset_type, AssetType) else AssetType(asset_type).name
             where_parts.append("asset_type = :asset_type")
             params["asset_type"] = enum_name
+        elif asset_types:
+            # 2026-12-12：多类型合并（如 image = IMAGE + CHARACTER）时改成
+            # ``asset_type IN (...)`` 一次查完再分页。原实现按类型逐个调用本方法、
+            # 每个类型都拉 page*page_size 条候选，SQL 往返次数与候选量都随类型数放大。
+            enum_names: List[str] = []
+            for item in asset_types:
+                enum_names.append(
+                    item.name if isinstance(item, AssetType) else AssetType(item).name
+                )
+            placeholders: List[str] = []
+            for i, enum_name in enumerate(dict.fromkeys(enum_names)):  # 去重保序
+                param = f"asset_type_multi_{i}"
+                params[param] = enum_name
+                placeholders.append(f":{param}")
+            where_parts.append(f"asset_type IN ({', '.join(placeholders)})")
 
         if parent_id is not None:
             if parent_id == "root":
