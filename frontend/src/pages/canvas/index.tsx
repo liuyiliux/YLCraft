@@ -4721,7 +4721,11 @@ export default function CanvasPage() {
         const sourcePortRef = referenceInputs.find(
           (input) => input.targetPortId === 'source' && input.type === 'image' && input.url,
         )
-        const sourceImageUrl = sourcePortRef?.url || ''
+        /* 没有「来源」连线时，节点自己的图就是主体（就地改图）。
+           注意 imageReferenceInputs 明确不把自身图算参考，所以此前"改自己的图"时
+           原图压根没发给模型，模型只能照着参考图重画 —— 这是"生成结果和原图不像"
+           的另一半原因。 */
+        const sourceImageUrl = sourcePortRef?.url || canvasNodeImageUrl(runtimeNode) || ''
         const referenceImages = referenceInputs.filter((input) => input !== sourcePortRef)
         const genCount = Math.max(1, Math.min(4, Number(meta.count) || 1))
         /* 蒙版改图：尺寸必须跟原图同比例，否则模型在另一套构图里重画，贴回去会错位。 */
