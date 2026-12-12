@@ -610,6 +610,14 @@ async def _list_asset_hub_cards(
             include_legacy_owner=include_legacy_for_query,
             page=candidate_page,
             page_size=candidate_size,
+            # 2026-12-12：把能逐字等价的三项筛选下沉到 SQL（平台 / 项目 / 来源阶段），
+            # 先缩小候选再进 Python 精修；其余条件仍在下面的过滤里，
+            # SQL 命中是它们的超集，只会多不会漏。
+            card_filters={
+                "platform": platform,
+                "project_id": project_id,
+                "source_stage": source_stage,
+            },
         )
         all_nodes = [(node, node.asset_type) for node in multi_nodes]
 

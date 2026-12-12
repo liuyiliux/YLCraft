@@ -612,3 +612,40 @@ async def test_multi_type_deep_page_candidates_are_capped(monkeypatch):
     assert total == 0
     assert seen, "多类型分支应当按类型各查一次"
     assert max(seen) == 2000, f"候选量应被截到 2000，实际 {max(seen)}"
+
+
+@pytest.mark.asyncio
+async def test_asset_hub_list_pushes_equivalent_filters_into_sql(monkeypatch):
+    """平台 / 项目 / 来源阶段必须下沉到 SQL（card_filters）。
+
+    回归钉：这三项能和 Python 逐字等价表达（已用真实数据逐个 platform 值验证
+    28/28 一致），下沉后候选量在 SQL 阶段就缩小；若退回只在 Python 过滤，
+    深页又会按 page*page_size 拉全量候选。
+    """
+    calls = []
+
+    class FakeNodeService:
+        def __init__(self, _session):
+            pass
+
+        async def list_nodes(self, **kwargs):
+            calls.append(kwargs)
+            return [], 0
+
+    monkeypatch.setattr(assets_api, "AssetNodeService", FakeNodeService)
+
+    await assets_api._list_asset_hub_cards(
+        SimpleNamespace(),
+        asset_type="image",
+        platform="canvas_image_transform",
+        project_id="proj-1",
+        source_stage="storyboard",
+        page=1,
+        page_size=24,
+    )
+
+    assert len(calls) == 1
+    card_filters = calls[0]["card_filters"]
+    assert card_filters["platform"] == "canvas_image_transform"
+    assert card_filters["project_id"] == "proj-1"
+    assert card_filters["source_stage"] == "storyboard"

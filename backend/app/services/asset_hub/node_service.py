@@ -31,6 +31,28 @@ from app.db.models.asset_hub import (
 
 logger = logging.getLogger("ylcraft.asset_hub.node")
 
+# 素材卡片派生字段的三层查找顺序（与 api/v1/assets.py 的 `_project_asset_context`
+# 逐字对应）：node.metadata_json → 最新版本 lineage_json → params_json。
+# 仅用于生成 SQL 片段，键名全部来自调用方常量，不含用户输入。
+_CARD_META_LAYERS = (
+    "asset_nodes.metadata_json",
+    "lv.lineage_json",
+    "lv.params_json",
+)
+
+
+def _coalesce_meta_value(keys: tuple[str, ...]) -> str:
+    """生成「三层依次取第一个非空值」的 SQL 表达式。
+
+    用 ``nullif(col->>'k', '')`` 而不是裸 ``->>``：Python 侧的取值函数把空字符串
+    也当作「没有」，两边必须一致，否则筛选会悄悄多出或漏掉数据。
+    """
+    parts: List[str] = []
+    for layer in _CARD_META_LAYERS:
+        for key in keys:
+            parts.append(f"nullif({layer}->>'{key}', '')")
+    return "coalesce(" + ", ".join(parts) + ")"
+
 
 class AssetNodeService:
     """资产节点 CRUD + 查询服务"""
@@ -241,6 +263,7 @@ class AssetNodeService:
         include_children: bool = True,
         page: int = 1,
         page_size: int = 20,
+        card_filters: Optional[Dict[str, Any]] = None,
     ) -> tuple[List[AssetNode], int]:
         """
         分页查询资产节点。
@@ -354,17 +377,70 @@ class AssetNodeService:
                 )
                 params[alias] = tag_id
 
+        # 卡片派生字段筛选（2026-12-12）：素材列表的多维筛选原先全在 Python 层，
+        # 只能先拉 page*page_size 条候选再过滤，深页随 page 线性放大。
+        # 这里把**能逐字等价表达**的三项先下沉 SQL：
+        #   - platform（provider 的 coalesce 回退链）
+        #   - project_id（三层 metadata）
+        #   - source_stage（三层 metadata + 别名字段，忽略大小写）
+        # 其余条件（status / asset_role 兜底 / tags / type / source_type）依赖卡片
+        # 组装结果，暂不下沉；SQL 命中是它们的超集，只会多不会漏。
+        join_clause = ""
+        select_clause = "*"
+        order_prefix = ""
+        if card_filters:
+            join_clause = (
+                " LEFT JOIN LATERAL ("
+                "SELECT params_json, lineage_json FROM asset_versions v "
+                "WHERE v.asset_node_id = asset_nodes.id "
+                "ORDER BY v.version_number DESC, v.created_at DESC LIMIT 1"
+                ") lv ON true"
+            )
+            select_clause = "asset_nodes.*"
+            order_prefix = "asset_nodes."
+
+            platform_value = card_filters.get("platform")
+            if platform_value:
+                provider_expr = (
+                    "coalesce("
+                    "nullif(lv.params_json->>'provider', ''), "
+                    "nullif(asset_nodes.metadata_json->>'provider', ''), "
+                    "nullif(asset_nodes.metadata_json->>'platform', ''), "
+                    + _coalesce_meta_value(("source",))
+                    + ", 'asset-hub')"
+                )
+                where_parts.append(f"{provider_expr} = :cf_platform")
+                params["cf_platform"] = str(platform_value)
+
+            project_value = card_filters.get("project_id")
+            if project_value:
+                where_parts.append(
+                    f"{_coalesce_meta_value(('project_id',))} = :cf_project_id"
+                )
+                params["cf_project_id"] = str(project_value)
+
+            stage_value = card_filters.get("source_stage")
+            if stage_value:
+                where_parts.append(
+                    "lower("
+                    + _coalesce_meta_value(
+                        ("source_stage", "stage", "content_type", "source_type")
+                    )
+                    + ") = lower(:cf_source_stage)"
+                )
+                params["cf_source_stage"] = str(stage_value)
+
         where_clause = (" WHERE " + " AND ".join(where_parts)) if where_parts else ""
 
         # 总数
-        count_sql = text(f"SELECT count(*) FROM asset_nodes{where_clause}")
+        count_sql = text(f"SELECT count(*) FROM asset_nodes{join_clause}{where_clause}")
         total = (await self.session.execute(count_sql, params)).scalar_one()
 
         # 分页查询
         offset = (page - 1) * page_size
         list_sql = text(
-            f"SELECT * FROM asset_nodes{where_clause} "
-            f"ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+            f"SELECT {select_clause} FROM asset_nodes{join_clause}{where_clause} "
+            f"ORDER BY {order_prefix}created_at DESC LIMIT :limit OFFSET :offset"
         )
         params["limit"] = page_size
         params["offset"] = offset
