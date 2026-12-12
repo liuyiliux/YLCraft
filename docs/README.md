@@ -12,7 +12,7 @@
 | 文档 | 用途 |
 | --- | --- |
 | `AGENTS.md` | 仓库级 AI 入口规则，短规则优先级最高。 |
-| `docs/architecture/YLCRAFT_SYSTEM_ARCHITECTURE.md` | 总架构入口：产品主线、模块边界、核心模型、接口维护规则。 |
+| `docs/architecture/YLCRAFT_SYSTEM_ARCHITECTURE.md` | 总架构入口（**导读索引**，约 21 KB）。明细拆在同目录：`product-mainline.md`（产品主线）、`module-boundaries.md`（模块边界）、`data-model.md`（核心数据模型）、`openspec-status.md`（OpenSpec 状态）。 |
 | `docs/architecture/API_SURFACE.md` | 后端接口清单，接口变更后必须同步。 |
 | `docs/DESIGN.md` | 产品定位、总体架构、模块状态的单一事实来源。 |
 | `docs/AI_HANDOFF_PROTOCOL.md` | 多 AI / 多电脑协作协议：接手、开发、交接、提交前检查。 |
