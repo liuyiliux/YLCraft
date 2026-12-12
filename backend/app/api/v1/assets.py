@@ -614,6 +614,7 @@ async def _list_asset_hub_cards(
             # 先缩小候选再进 Python 精修；其余条件仍在下面的过滤里，
             # SQL 命中是它们的超集，只会多不会漏。
             card_filters={
+                "status": status,
                 "platform": platform,
                 "project_id": project_id,
                 "source_stage": source_stage,

@@ -637,6 +637,7 @@ async def test_asset_hub_list_pushes_equivalent_filters_into_sql(monkeypatch):
     await assets_api._list_asset_hub_cards(
         SimpleNamespace(),
         asset_type="image",
+        status="ready",
         platform="canvas_image_transform",
         project_id="proj-1",
         source_stage="storyboard",
@@ -646,6 +647,7 @@ async def test_asset_hub_list_pushes_equivalent_filters_into_sql(monkeypatch):
 
     assert len(calls) == 1
     card_filters = calls[0]["card_filters"]
+    assert card_filters["status"] == "ready"
     assert card_filters["platform"] == "canvas_image_transform"
     assert card_filters["project_id"] == "proj-1"
     assert card_filters["source_stage"] == "storyboard"

@@ -399,6 +399,17 @@ class AssetNodeService:
             select_clause = "asset_nodes.*"
             order_prefix = "asset_nodes."
 
+            status_value = card_filters.get("status")
+            if status_value:
+                # Python 侧对 card.status 又做了一次 .upper()，所以「小说类不转大写」
+                # 的差异被抹平；这里用 upper() 对齐即可，两边严格等价。
+                # coalesce 必须配 nullif：Python 把空串当作「没有」并回退到 READY。
+                where_parts.append(
+                    "upper(coalesce(nullif(asset_nodes.metadata_json->>'status', ''), 'READY')) "
+                    "= upper(:cf_status)"
+                )
+                params["cf_status"] = str(status_value)
+
             platform_value = card_filters.get("platform")
             if platform_value:
                 provider_expr = (
