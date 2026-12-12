@@ -990,7 +990,10 @@ class GenericImageBackend(ImageBackend):
     def _render_request(self, params: Dict[str, Any]) -> Dict[str, Any]:
         if not self.request_template:
             if params.get("reference_images") and len(params.get("reference_images", [])) > 0:
-                params["image"] = params["reference_images"][0]
+                # 2026-12-12：多张必须整组发出。原先只取 [0]，「主体 + 参考素材」会退化成
+                # 「只有主体」，模型压根没拿到要照画的图 —— 表现为「换了但不像」「参考图不生效」。
+                # 顺序约定：主体（source_image）在前，参考素材在后（见 _prepare_params）。
+                params["image"] = list(params["reference_images"])
             return params
 
         template_params = self._build_template_params(params)

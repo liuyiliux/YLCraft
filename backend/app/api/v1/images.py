@@ -948,6 +948,14 @@ async def generate_image(
 
     try:
         reference_images = await _merge_reference_images(req, session, manager)
+        # 排查「参考图不生效」：确认前端到底有没有把参考图送进来（2026-12-12）。
+        logger.info(
+            "[ImageAPI] 参考图入参 source=%s reference_images=%d reference_asset_ids=%d 合并后=%d",
+            bool(req.source_image),
+            len(req.reference_images or []),
+            len(req.reference_asset_ids or []),
+            len(reference_images or []),
+        )
         requested_generation_params = _asset_generation_params(req)
 
         planning_summary = req.planning_summary or build_visual_planning_summary(
