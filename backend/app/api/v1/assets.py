@@ -616,6 +616,7 @@ async def _list_asset_hub_cards(
             card_filters={
                 "status": status,
                 "platform": platform,
+                "source_type": source_type,
                 "project_id": project_id,
                 "source_stage": source_stage,
             },

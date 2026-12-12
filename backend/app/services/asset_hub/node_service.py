@@ -28,6 +28,7 @@ from app.db.models.asset_hub import (
     AssetVersion,
     Tag,
 )
+from app.services.asset_hub.source_taxonomy import _STORED_TO_GROUP
 
 logger = logging.getLogger("ylcraft.asset_hub.node")
 
@@ -422,6 +423,33 @@ class AssetNodeService:
                 )
                 where_parts.append(f"{provider_expr} = :cf_platform")
                 params["cf_platform"] = str(platform_value)
+
+            source_type_value = card_filters.get("source_type")
+            if source_type_value:
+                # 卡片：source_type = node.source_type，缺失时用 source_type_of(source)。
+                # source_type_of 是「已登记则映射到分组、未登记原样返回」，用参数化 CASE
+                # 逐条复刻，映射表直接取自 source_taxonomy，避免两边各写一份走样。
+                source_expr = (
+                    "coalesce("
+                    "nullif(asset_nodes.metadata_json->>'source', ''), "
+                    "nullif(lv.lineage_json->>'source', ''), "
+                    "nullif(lv.params_json->>'source', ''), "
+                    "'asset_hub')"
+                )
+                when_parts: List[str] = []
+                for i, (stored, group) in enumerate(_STORED_TO_GROUP.items()):
+                    when_parts.append(
+                        f"WHEN {source_expr} = :cf_src_{i} THEN :cf_grp_{i}"
+                    )
+                    params[f"cf_src_{i}"] = stored
+                    params[f"cf_grp_{i}"] = group
+                mapped_expr = f"CASE " + " ".join(when_parts) + f" ELSE {source_expr} END"
+                where_parts.append(
+                    "coalesce(nullif(asset_nodes.metadata_json->>'source_type', ''), "
+                    + mapped_expr
+                    + ") = :cf_source_type"
+                )
+                params["cf_source_type"] = str(source_type_value)
 
             project_value = card_filters.get("project_id")
             if project_value:
