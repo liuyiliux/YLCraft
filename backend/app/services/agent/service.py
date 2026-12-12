@@ -1809,8 +1809,14 @@ class AgentService:
             try:
                 if self.session.in_transaction():
                     await self.session.rollback()
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as rb_exc:  # noqa: BLE001
+                # 2026-12-12：回滚失败意味着连接可能带着脏事务回到池里，后续查询会
+                # 连环报错 —— 此时只看到「后续接口莫名失败」，根因被这层 pass 埋掉。
+                logger.error(
+                    "[AgentService] _log_tool_call 失败后的 rollback 也失败：%s",
+                    rb_exc,
+                    exc_info=True,
+                )
 
     async def _create_run(
         self,

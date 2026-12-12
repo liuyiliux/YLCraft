@@ -188,8 +188,10 @@ async def lifespan(app: FastAPI):
     try:
         await queue.close()
         logger.info("Task queue closed")
-    except Exception:
-        pass
+    except Exception as e:
+        # 2026-12-12：关停清理失败不能静默 —— 队列没关干净时未落盘任务可能丢失，
+        # 重启后「任务莫名消失」需要这条日志才能回溯（此前是 except: pass）。
+        logger.warning("[shutdown] 任务队列关闭失败：%s", e, exc_info=True)
 
 
 # =============================================================================

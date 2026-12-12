@@ -9,11 +9,14 @@ TaskStatus: PENDING / RUNNING / DONE / FAILED
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 from typing import Any
+
+logger = logging.getLogger("ylcraft.task_queue")
 
 
 class StrEnum(str, Enum):
@@ -100,8 +103,11 @@ class InMemoryTaskQueue:
         try:
             from app.core.ws_manager import push_task_created
             await push_task_created(task_id=task_id, task_type=task_type, payload=payload)
-        except Exception:
-            pass
+        except Exception as e:
+            # 2026-12-12：推送失败不影响任务创建（任务已落库），但前端会收不到实时
+            # 通知、只能靠轮询 —— 必须留痕，否则「前端没收到更新」无法区分是断线
+            # 还是后端推送链路挂了（此前是 except Exception: pass，零线索）。
+            logger.warning("[task_queue] 推送任务创建事件失败 task_id=%s: %s", task_id, e)
 
         return task
 
