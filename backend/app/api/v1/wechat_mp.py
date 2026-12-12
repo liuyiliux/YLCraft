@@ -314,8 +314,13 @@ async def export_epub(req: ExportEpubRequest):
         )
         return ExportEpubResponse(**result)
     except Exception as e:
-        logger.error(f"[wechat-mp/export-epub] 导出失败: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # 2026-12-11：补 exc_info（原来只有消息没有堆栈，排障看不到在哪炸的），
+        # 且不再把内部异常原文直吐给前端。
+        logger.error("[wechat-mp/export-epub] 导出失败: %s", e, exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail="导出 EPUB 失败（服务器内部错误，请稍后重试；已记录 request id）",
+        )
 
 
 # ── 导入素材库 ──────────────────────────────────────────────────

@@ -92,7 +92,11 @@ async def cutclaw_clip(request: CutClawRequest):
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         logger.error(f"CutClaw start failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        # 2026-12-11：不再直吐内部异常原文（已有日志可追）。
+        raise HTTPException(
+            status_code=500,
+            detail="启动 CutClaw 失败（服务器内部错误，请稍后重试；已记录 request id）",
+        )
 
 
 @router.get("/{task_id}", response_model=CutClawStatusResponse, summary="查询 CutClaw Agent 任务状态")

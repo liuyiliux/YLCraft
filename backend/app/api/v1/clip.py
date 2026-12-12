@@ -114,7 +114,11 @@ async def narrato_clip(request: NarratoRequest):
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         logger.error(f"NarratoAI start failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        # 2026-12-11：不再直吐内部异常原文（已有日志可追）。
+        raise HTTPException(
+            status_code=500,
+            detail="启动 NarratoAI 剪辑失败（服务器内部错误，请稍后重试；已记录 request id）",
+        )
 
 
 @router.post("/moe", response_model=MoeResponse, summary="MoE 多专家协作剪辑")
@@ -149,7 +153,11 @@ async def moe_clip(request: MoeRequest):
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         logger.error(f"MoE start failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+        # 2026-12-11：同上，内部异常只进日志。
+        raise HTTPException(
+            status_code=500,
+            detail="启动 MoE 剪辑失败（服务器内部错误，请稍后重试；已记录 request id）",
+        )
 
 
 @router.get("/tasks/{task_id}", response_model=TaskStatusResponse, summary="查询 Clip Lab 任务状态")

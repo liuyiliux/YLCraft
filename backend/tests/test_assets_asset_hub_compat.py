@@ -424,7 +424,10 @@ def test_assets_api_passes_project_filters_to_asset_hub(monkeypatch):
 
     async def fake_list_hub_cards(*_args, **kwargs):
         captured.update(kwargs)
-        return []
+        # 2026-12-11：原来返回 []（单个空列表），而真实实现返回 (cards, total) 二元组。
+        # 之前这个错误被「查询失败也返回空列表」的静默吞异常掩盖，测试看似通过；
+        # B1 修掉假成功后它才暴露成 502。这里按真实契约返回二元组。
+        return [], 0
 
     monkeypatch.setattr(assets_api, "_list_asset_hub_cards", fake_list_hub_cards)
 

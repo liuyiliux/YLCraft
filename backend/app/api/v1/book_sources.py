@@ -3,8 +3,9 @@
 支持导入/导出/管理阅读App格式的书源
 """
 
-import re
 import json
+import logging
+import re
 from typing import List, Optional, Dict, Any, Literal
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Query
 from sqlmodel import Session, select
@@ -25,6 +26,22 @@ from app.services.novel.test_manager import BookSourceTestManager
 
 
 router = APIRouter(tags=["book-sources"])
+
+logger = logging.getLogger("ylcraft.api.book_sources")
+
+
+def _server_error(action: str, exc: Exception) -> HTTPException:
+    """500 统一出口。
+
+    2026-12-11：原来这些分支直接 ``detail=str(e)``，既把内部异常原文（可能含
+    路径 / 栈信息）吐给前端，又**不留任何日志** —— 用户报错时后端一片空白。
+    现在完整异常进日志（带 request id 可追），对外只给可操作的话。
+    """
+    logger.exception("[book_sources] %s 失败", action)
+    return HTTPException(
+        status_code=500,
+        detail=f"{action}失败（服务器内部错误，请稍后重试；已记录 request id）",
+    )
 
 
 class BookSourceResponse(BaseModel):
@@ -359,7 +376,7 @@ async def test_book_source(
         status_code = 404 if "does not exist" in str(e) else 400
         raise HTTPException(status_code=status_code, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("测试书源", e)
 
 
 @router.post("/{source_id}/test")
@@ -387,7 +404,7 @@ async def test_book_source_with_rules(
         status_code = 404 if "does not exist" in str(e) else 400
         raise HTTPException(status_code=status_code, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("按规则测试书源", e)
 
 
 @router.post("/{source_id}/browser-session/start")
@@ -413,7 +430,7 @@ async def start_book_source_browser_session(
         status_code = 404 if "does not exist" in str(e) else 400
         raise HTTPException(status_code=status_code, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("启动书源浏览器会话", e)
 
 
 @router.post("/browser-sessions/{session_id}/snapshot")
@@ -432,7 +449,7 @@ async def snapshot_book_source_browser_session(
         status_code = 404 if "does not exist" in str(e) else 400
         raise HTTPException(status_code=status_code, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("获取书源会话快照", e)
 
 
 @router.delete("/browser-sessions/{session_id}")
@@ -444,7 +461,7 @@ async def close_book_source_browser_session(
     try:
         return await manager.close_visible_browser_session(session_id)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _server_error("关闭书源浏览器会话", e)
 
 
 @router.get("/export")

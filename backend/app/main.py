@@ -29,6 +29,7 @@ _env_path = Path(__file__).parent.parent / ".env"
 load_dotenv(_env_path)
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from logging.handlers import RotatingFileHandler
 
@@ -222,10 +223,23 @@ async def request_context_middleware(request: Request, call_next):
     return response
 
 
-# CORS（开发环境允许前端访问）
+# CORS
+#
+# ⚠️ 2026-12-11：原来是 allow_origins=["*"] + allow_credentials=True ——
+# Starlette 在「全开 + 带凭证」时会**回显任意请求 Origin** 并允许带 Cookie，
+# 等于任何第三方网站都能借用户的登录态调本 API（CSRF/信息泄露面）。
+#
+# 前端开发走 Vite 代理（浏览器看是同源），所以把来源收窄到本机是安全的；
+# 局域网 IP / 生产域名通过 CORS_ORIGINS 环境变量显式追加（逗号分隔）。
+_cors_extra_origins = [
+    item.strip()
+    for item in os.getenv("CORS_ORIGINS", "").split(",")
+    if item.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_extra_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

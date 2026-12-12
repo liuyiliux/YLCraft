@@ -581,7 +581,23 @@ async def _list_asset_hub_cards(
         node_types = node_types or list(AssetType)
         is_multi_type = len(node_types) > 1
         candidate_page = 1 if is_multi_type else page
-        candidate_size = page * page_size if is_multi_type else page_size
+        # 2026-12-11（止血）：多类型（image = IMAGE + CHARACTER）合并后要全局排序再切片，
+        # 必须知道前 page*page_size 条，于是 candidate_size = page * page_size ——
+        # 第 100 页就要拉 2000 条/类型 × 2 = 4000 条，越翻越慢（O(page) 放大）。
+        # 这里给候选量设硬上限，防单个请求打爆 DB / 撑爆内存；正常翻页（≤ 上限）行为不变。
+        # 完整解法是 SQL 层 UNION + 全局排序 + LIMIT/OFFSET（需等价性测试，另行处理）。
+        MAX_MULTI_TYPE_CANDIDATES = 2000
+        wanted = page * page_size if is_multi_type else page_size
+        if is_multi_type and wanted > MAX_MULTI_TYPE_CANDIDATES:
+            logger.warning(
+                "[assets] 多类型分页候选量 %d 超过上限 %d（page=%d, page_size=%d），"
+                "深页结果可能不完整，建议用筛选条件缩小范围",
+                wanted,
+                MAX_MULTI_TYPE_CANDIDATES,
+                page,
+                page_size,
+            )
+        candidate_size = min(wanted, MAX_MULTI_TYPE_CANDIDATES)
         all_nodes: list[tuple[AssetNode, AssetType]] = []
         total = 0
         for node_type in node_types:
@@ -847,8 +863,16 @@ async def list_assets(
             page_size=page_size,
         )
     except Exception as exc:
-        logger.warning("[assets] asset_hub merge failed: %s", exc, exc_info=True)
-        hub_cards, db_total = [], 0
+        # ⚠️ 2026-12-11：原来这里吞掉异常返回 ([], 0) + success=True ——
+        # 用户看到的是「素材库空了」，而真因（DB 超时 / SQL 错误 / 连接池耗尽）
+        # 完全不可见。素材列表是核心读路径，查询失败必须让调用方知道。
+        #
+        # 对外只给一句可操作的话（不直吐内部异常）；原始错误进日志，带 request_id 可追。
+        logger.error("[assets] asset_hub merge failed: %s", exc, exc_info=True)
+        raise HTTPException(
+            status_code=502,
+            detail="素材列表查询失败（服务暂时不可用，请稍后重试；已记录 request id 便于排查）",
+        ) from exc
 
     # 数据库层已按 created_at DESC 排序并返回当前页；后端业务过滤可能使数量略少于 page_size，
     # 但 sort_by 自定义场景仍在此进行二次排序以兼容接口约定。
