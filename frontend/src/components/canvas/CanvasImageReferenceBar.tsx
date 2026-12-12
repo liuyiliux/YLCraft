@@ -6,6 +6,7 @@ import {
   canvasImageReferenceIdentities,
   canvasImageReferenceKey,
   canvasImageReferenceOptions,
+  canvasNodeImageUrl,
   readCanvasImageReferences,
 } from './imageReferences'
 import type { CanvasImageReference, CanvasNode, CanvasResourceInput } from './types'
@@ -47,6 +48,17 @@ export default function CanvasImageReferenceBar({
 
   const chips: ReferenceChip[] = []
   const seen = new Set<string>()
+
+  /* 2026-12-12：主体始终排在最前、不可删除。
+     规则与 runNode 完全一致：「来源」端口有连线就是那张，否则是本图（就地改图）。
+     用户需要一眼看出「这次生成会改哪张」，否则参考图里混着主体，容易以为参考没生效。 */
+  const primaryInput = inputs.find(
+    (input) => input.targetPortId === 'source' && input.type === 'image' && input.url,
+  )
+  const primaryTitle = primaryInput
+    ? `主体 · ${primaryInput.title || '上游图片'}`
+    : '主体 · 本图'
+  const primaryUrl = primaryInput?.url || canvasNodeImageUrl(node)
 
   savedReferences.forEach((reference) => {
     if (canvasImageReferenceIdentities(reference).some((identity) => inputIdentities.has(identity))) return
@@ -99,6 +111,17 @@ export default function CanvasImageReferenceBar({
   return (
     <>
       <div className="yl-image-reference-chips">
+        <span
+          className="yl-image-reference-chip yl-image-reference-chip-primary"
+          title={`${primaryTitle}（这张是要改的图，下面的是照画的参考）`}
+        >
+          {primaryUrl ? (
+            <img src={primaryUrl} alt="" />
+          ) : (
+            <span className="yl-image-reference-chip-fallback">主</span>
+          )}
+          <span className="yl-image-reference-chip-title">{primaryTitle}</span>
+        </span>
         {chips.map((chip) => (
           <span className="yl-image-reference-chip" key={chip.key} title={chip.title}>
             {chip.url ? (
