@@ -98,6 +98,10 @@ class ImageGenerationRequest:
     reference_images: list[str] = field(default_factory=list)
     # ComfyUI 扩展参数
     source_image: str = ""
+    # 遮罩（2026-12-12）：走 OpenAI 兼容 images/edits 的 mask 语义 ——
+    # **透明区域 = 允许改动**，不透明 = 原样保留。用于真正的局部重绘，
+    # 不必再靠"生成后按蒙版贴回"。后端只做形态转换，是否生效取决于供应商。
+    mask: str = ""
     steps: int = 20
     cfg_scale: float = 7.0
     batch_size: int = 1

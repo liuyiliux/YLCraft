@@ -337,6 +337,9 @@ class ImageGenerateRequest(BaseModel):
     batch_size: Optional[int] = 1
     sampler: Optional[str] = "euler"
     source_image: Optional[str] = None
+    # 遮罩（2026-12-12）：OpenAI 兼容语义 —— **透明区域 = 允许改动**，不透明 = 保留。
+    # 与 source_image 同尺寸；PNG data URI 或可解析地址。
+    mask: Optional[str] = None
     reference_images: Optional[list[str]] = None  # 图生图参考图列表
     lora: Optional[str] = None
     controlnet: Optional[str] = None
@@ -990,6 +993,7 @@ async def generate_image(
             batch_size=req.batch_size or 1,
             sampler=req.sampler or "euler",
             source_image=req.source_image or "",
+            mask=req.mask or "",
             reference_images=reference_images,
             lora=req.lora or "",
             controlnet=req.controlnet or "",

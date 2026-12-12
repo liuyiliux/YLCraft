@@ -713,6 +713,10 @@ class GenericImageBackend(ImageBackend):
             params["images"] = [{"image_url": image} for image in image_payloads]
             params["reference_image_field"] = self.reference_image_field
             params.setdefault("response_format", "b64_json")
+        # 遮罩原样透传：必须与 image 同尺寸，压缩/重编码有改尺寸的风险，
+        # 而且供应商吃的就是 data URI。是否支持由供应商决定（不支持的会忽略或报错）。
+        if getattr(req, "mask", ""):
+            params["mask"] = req.mask
 
         raw_size = params.get("size")
         params = self._apply_parameter_transforms(params)
@@ -1072,6 +1076,11 @@ class GenericImageBackend(ImageBackend):
             should_add_legacy_image = not self.reference_image_array_field and not self._has_reference_image_value(request_body.get("images"))
             if reference_images and should_add_legacy_image and ("image" not in request_body or not request_body["image"]):
                 request_body["image"] = reference_images[0]
+
+        # 遮罩（2026-12-12）：模板里通常不会写 mask，param_mapping 也不覆盖它，
+        # 不在这里补就会静默丢掉（供应商收到的是无遮罩的整图编辑）。
+        if params.get("mask") and "mask" not in request_body:
+            request_body["mask"] = params["mask"]
 
         return request_body
 
