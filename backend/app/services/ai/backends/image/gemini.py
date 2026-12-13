@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import mimetypes
+import re
 import time
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +25,7 @@ from app.services.ai.types import (
     ImageGenerationResult,
 )
 from app.db.models.ai_connector import AIConnector
+from app.services.asset_file_resolver import resolve_asset_file_from_url
 
 logger = logging.getLogger("ylcraft.gemini_image")
 
@@ -50,8 +52,11 @@ class GeminiImageBackend:
             http_options=types.HttpOptions(**http_options) if http_options else None,
         )
 
+        # 参考图/主体图都会进 contents（见 _build_contents），所以图生图是真实能力；
+        # 只标 TEXT_TO_IMAGE 会让上层把带图的请求当成“不支持图生图”拒掉。
         self._capabilities = {
             ImageCapability.TEXT_TO_IMAGE,
+            ImageCapability.IMAGE_TO_IMAGE,
         }
 
         backend_dir = Path(__file__).parent.parent.parent.parent.parent
@@ -128,15 +133,21 @@ class GeminiImageBackend:
 
     def _build_contents(self, req: ImageGenerationRequest) -> list:
         contents: list = [req.prompt]
-        if req.reference_images:
-            for ref_path in req.reference_images:
-                try:
-                    img_data = self._read_image_bytes(ref_path)
-                    mime_type = self._guess_mime_type(ref_path)
-                    contents.append(types.Part.from_bytes(data=img_data, mime_type=mime_type))
-                    logger.info(f"[Gemini-Image] 添加参考图: {ref_path} ({len(img_data)} bytes, {mime_type})")
-                except Exception as e:
-                    logger.warning(f"[Gemini-Image] 读取参考图失败，跳过: {ref_path}, 错误: {e}")
+        # 主体图放第一位（2026-12-12）：Gemini 按 parts 顺序理解「第一张是主体、后面是参考」。
+        # 此前只读 reference_images，source_image（画布的「来源」端口 / 节点自身图）被直接丢掉，
+        # 模型只能照着参考素材重画 —— 表现为“换东西像，但主体和构图全变”。
+        images: list[str] = []
+        if getattr(req, "source_image", ""):
+            images.append(req.source_image)
+        images.extend(req.reference_images or [])
+        for ref_path in images:
+            try:
+                img_data = self._read_image_bytes(ref_path)
+                mime_type = self._guess_mime_type(ref_path)
+                contents.append(types.Part.from_bytes(data=img_data, mime_type=mime_type))
+                logger.info(f"[Gemini-Image] 添加输入图: {ref_path} ({len(img_data)} bytes, {mime_type})")
+            except Exception as e:
+                logger.warning(f"[Gemini-Image] 读取输入图失败，跳过: {ref_path}, 错误: {e}")
         return contents
 
     def _read_image_bytes(self, ref_path: str) -> bytes:
@@ -144,8 +155,13 @@ class GeminiImageBackend:
             resp = httpx.get(ref_path, follow_redirects=True, timeout=30)
             resp.raise_for_status()
             return resp.content
-        else:
-            return Path(ref_path).read_bytes()
+        # 平台内部地址（画布/素材库统一用 /api/v1/assets/download?path=...）：
+        # 按项目根解析成真实文件。不处理这一支会让所有画布来源的图被静默跳过。
+        if ref_path.startswith(("/api/", "api/")):
+            local_file = resolve_asset_file_from_url(ref_path)
+            if local_file is not None:
+                return local_file.read_bytes()
+        return Path(ref_path).read_bytes()
 
     @staticmethod
     def _guess_mime_type(ref_path: str) -> str:
@@ -168,6 +184,22 @@ class GeminiImageBackend:
                 local_path = self._save_image_bytes(img_bytes=img_bytes, mime_type=mime_type, index=idx)
                 if local_path:
                     saved_paths.append(local_path)
+            elif part.text:
+                # 部分中转站（YY2IMG 的 g3 分组）不回 inlineData，而是把图放在
+                # Markdown 文本里：`![image](https://...jpg)`。不解析这一支，
+                # 明明出图了也会被判成"API 未返回图片数据"。
+                for url in re.findall(r"!\[[^\]]*\]\((https?://[^)\s]+)\)", part.text):
+                    try:
+                        resp = httpx.get(url, follow_redirects=True, timeout=60)
+                        resp.raise_for_status()
+                        mime_type = resp.headers.get("content-type", "image/jpeg").split(";")[0] or "image/jpeg"
+                        local_path = self._save_image_bytes(
+                            img_bytes=resp.content, mime_type=mime_type, index=idx
+                        )
+                        if local_path:
+                            saved_paths.append(local_path)
+                    except Exception as e:
+                        logger.warning(f"[Gemini-Image] 下载返回的图片链接失败: {url}, 错误: {e}")
         return saved_paths
 
     def _save_image_bytes(self, img_bytes: bytes, mime_type: str, index: int = 0) -> Optional[str]:
