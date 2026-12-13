@@ -402,6 +402,7 @@ import {
   readImageUrlAsDataUrl,
   transformCanvasImage,
 } from '../../components/canvas/canvasHelpers'
+import { redoHistory, undoHistory } from '../../components/canvas/canvasHistory'
 import {
   canvasNodeIcon,
   canvasNodeRole,
@@ -4139,19 +4140,21 @@ export default function CanvasPage() {
   }
 
   const undo = () => {
-    if (!activeDocument || !historyPast.length) return
-    const previous = historyPast[historyPast.length - 1]
-    setHistoryPast((prev) => prev.slice(0, -1))
-    setHistoryFuture((prev) => [cloneDocument(activeDocument), ...prev.slice(0, 39)])
-    setDocuments((prev) => prev.map((doc) => (doc.id === activeDocument.id ? { ...previous, updatedAt: nowIso() } : doc)))
+    if (!activeDocument) return
+    const result = undoHistory(activeDocument, historyPast, historyFuture, nowIso())
+    if (!result) return
+    setHistoryPast(result.past)
+    setHistoryFuture(result.future)
+    setDocuments((prev) => prev.map((doc) => (doc.id === activeDocument.id ? result.current : doc)))
   }
 
   const redo = () => {
-    if (!activeDocument || !historyFuture.length) return
-    const next = historyFuture[0]
-    setHistoryFuture((prev) => prev.slice(1))
-    setHistoryPast((prev) => [...prev.slice(-39), cloneDocument(activeDocument)])
-    setDocuments((prev) => prev.map((doc) => (doc.id === activeDocument.id ? { ...next, updatedAt: nowIso() } : doc)))
+    if (!activeDocument) return
+    const result = redoHistory(activeDocument, historyPast, historyFuture, nowIso())
+    if (!result) return
+    setHistoryPast(result.past)
+    setHistoryFuture(result.future)
+    setDocuments((prev) => prev.map((doc) => (doc.id === activeDocument.id ? result.current : doc)))
   }
 
   /* 版本记录：第一次打开面板且一版都没有时，先留一版基线（否则「回到这版」无从谈起）。
