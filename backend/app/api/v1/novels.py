@@ -23,6 +23,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.error_envelope import internal_error
 from app.core.task_queue import get_task_queue
 from app.db.database import AsyncSessionLocal, SessionLocal
 from app.db.models.asset_hub import AssetNode, AssetType
@@ -501,7 +502,7 @@ async def search_novels(
             "limit": limit,
         }
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('小说搜索', exc, status_code=500)
 
 
 @router.get("/catalog")
@@ -543,7 +544,7 @@ async def get_catalog(
         raise
     except Exception as exc:
         logger.exception("get_catalog failed")
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('小说目录读取', exc, status_code=500)
 
 
 @router.post("/add-to-bookshelf")
@@ -563,7 +564,7 @@ async def add_to_bookshelf(req: AddToBookshelfRequest):
         }
     except Exception as exc:
         logger.exception("add_to_bookshelf failed")
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('加入书架', exc, status_code=500)
 
 
 @router.get("/chapter-content")
@@ -628,7 +629,7 @@ async def get_local_chapter(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('章节内容读取', exc, status_code=500)
 
     content = read_local_chapter(book_title, chapter_index)
     if not content:
@@ -692,7 +693,7 @@ async def sync_local_chapters(id: str = Query(..., description="书架资产 ID"
         raise
     except Exception as exc:
         logger.exception("sync_local_chapters failed")
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('本地章节同步', exc, status_code=500)
 
 
 @router.get("/bookshelf-item/{asset_id}")
@@ -713,7 +714,7 @@ async def get_bookshelf_item(asset_id: str):
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('书架条目读取', exc, status_code=500)
 
 
 @router.post("/download-chapters")
@@ -950,7 +951,7 @@ async def download_chapters(
     except HTTPException:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('章节下载任务创建', exc, status_code=500)
 
 
 @router.post("/download-tasks/{task_id}/cancel", summary="停止小说下载任务")
@@ -1061,4 +1062,4 @@ async def get_source_catalog(
         raise
     except Exception as exc:
         logger.exception("get_source_catalog failed")
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise internal_error('书源目录读取', exc, status_code=500)

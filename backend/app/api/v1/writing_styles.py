@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlmodel import Session
 
+from app.core.error_envelope import internal_error
 from app.db.database import get_session
 from app.services.creative_project.writing_style import (
     EXTRACTION_SAMPLE_CHARS,
@@ -233,5 +234,5 @@ async def extract_style_from_source(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
         # AIService 未初始化等环境问题：503 而不是 500。
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise internal_error('写作风格提取', exc, status_code=503, hint='AI 服务未初始化或暂不可用，请检查服务配置后重试')
     return {"success": True, "data": serialize_style_profile(item)}

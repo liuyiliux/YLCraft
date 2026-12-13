@@ -8,6 +8,7 @@
 - `main.py` 注册 `@app.exception_handler(ApiError)`；7 文件 52 处改造，留 2 处 NotImplementedError 文案。
 - 前端 `api/index.ts` 适配层归一化出 detail 镜像，60+ 处零改动；独立封装加 `?? message` 兜底。
 - 验证：9 新测试 + 79 回归全过。
+- **补漏（12-13 下午）**：复查发现 novels/users/writing_styles 还有 **14 处** 5xx `detail=str`（500×8、502×4、503×2），已全部改 `internal_error`；新增 `tests/test_no_internal_detail_leak.py` 静态扫描防复发（501 NotImplementedError 豁免）。
 
 ## A4：启动 fail-fast
 `main._CORE_ROUTES`（12 基础设施路由）+ `_route_load_failed()`：核心 import 失败拒绝带病启动，周边降级。66 处 except 改造，逃生口 `STRICT_STARTUP=0`。日志落盘失败 warning→ERROR。验证 759 路由全加载。

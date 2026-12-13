@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
+from app.core.error_envelope import internal_error
 from app.services.platforms.login_health import (
     netscape_to_header,
     resolve_connection,
@@ -660,7 +661,7 @@ async def get_creator_overview(
         data = await dy_creator.fetch_overview(cookie, days=days)
     except Exception as exc:
         logger.error("[users/creator/overview] 失败: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise internal_error('抖音创作者概览获取', exc, status_code=502)
 
     if data is None:
         return {
@@ -708,7 +709,7 @@ async def get_xhs_creator_overview(
         data = await xhs_creator.fetch_overview(cookie, period=period)
     except Exception as exc:
         logger.error("[users/creator/xhs/overview] 失败: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise internal_error('小红书创作者概览获取', exc, status_code=502)
 
     return {"success": True, "data": data, "message": "获取成功"}
 
@@ -732,7 +733,7 @@ async def get_xhs_creator_fans(
         data = await xhs_creator.fetch_fans(cookie, period=period)
     except Exception as exc:
         logger.error("[users/creator/xhs/fans] 失败: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise internal_error('小红书粉丝数据获取', exc, status_code=502)
     return {"success": True, "data": data, "message": "获取成功"}
 
 
@@ -773,7 +774,7 @@ async def get_creator_works(
         )
     except Exception as exc:
         logger.error("[users/creator/works] 失败: %s", exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise internal_error('创作者作品获取', exc, status_code=502)
 
     return {"success": True, "data": data, "message": "获取成功"}
 
@@ -886,7 +887,7 @@ async def get_user_videos(
         # 字符串匹配在改文案时会静默失效（见该异常类的注释）。
         logger.warning("[users/videos] %s 被平台风控/封禁: %s",
                        platform, str(exc)[:200])
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise internal_error('用户视频数据获取', exc, status_code=503, hint='平台侧暂时不可用（可能触发风控/封禁），请稍后再试或更换平台')
     except Exception as exc:
         logger.error("[users/videos] %s %s 失败: %s", platform, target[:16], exc)
         raise HTTPException(status_code=500, detail=f"获取作品列表失败: {exc}")
