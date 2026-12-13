@@ -1,7 +1,7 @@
 # D3-4：拆画布状态机（2026-12-13）
 
 > 前置：`2026-12-13_error-envelope-and-failfast.md` 的 D3 前三批 + 撤销网。
-> 本轮把 `pages/canvas/index.tsx` 从 **4,943 → 3,515 行（-28.9%）**，未改任何业务行为。
+> 本轮把 `pages/canvas/index.tsx` 从 **4,943 → 3,525 行（-28.7%）**，未改任何业务行为。
 
 ## 怎么拆的（风险控制）
 硬拆 69 hooks / 67 handler 风险太大，改用**逐字搬运 + ctx 注入**：
@@ -32,5 +32,5 @@
   - bsk 守护进程在本环境需 `bsk daemon start --foreground` 常驻，客户端加 `BSK_AUTO_START=0`；带 `[ctx:]` 的 ref 必须先 `bsk sync` 拿新 ctx 再点。
 
 ## 未做
-主文件剩余 3,515 行里还有版本/历史 handlers、工作流 handlers、724 行 JSX。
+主文件剩余 3,525 行里还有版本/历史 handlers、工作流 handlers、724 行 JSX。
 生图/连线交互仍缺独立回归网；本轮逐字 diff 是主要等价性证据，不是运行时覆盖。
