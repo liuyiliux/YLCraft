@@ -103,9 +103,6 @@ import CanvasNodeUpscaleDialog, { type CanvasImageUpscaleParams } from '../../co
 import CanvasVersionDrawer from '../../components/canvas/CanvasVersionDrawer'
 import {
   CANVAS_AUTO_VERSION_PREFIX,
-  dropLegacyLocalVersions,
-  loadCanvasVersions,
-  readVersionDocument,
   saveCanvasVersion,
   type CanvasVersion,
 } from '../../components/canvas/canvasVersions'
@@ -158,6 +155,21 @@ import {
   materializeMediaPickerSelectionsOp,
   type CanvasMediaImportContext,
 } from '../../components/canvas/canvasMediaImportOps'
+import {
+  continueWorkflowAfterAsyncImageOp,
+  runWorkflowToNodeOp,
+  type CanvasWorkflowContext,
+} from '../../components/canvas/canvasWorkflowOps'
+import {
+  autoSnapshotCanvasOp,
+  exportJsonOp,
+  importJsonOp,
+  openCanvasVersionsOp,
+  redoOp,
+  restoreCanvasVersionOp,
+  undoOp,
+  type CanvasVersionContext,
+} from '../../components/canvas/canvasVersionOps'
 import PromptReferencePicker, { type PromptReferenceAction } from '../../components/prompt-library/PromptReferencePicker'
 import { resolveModelCandidates } from '../../utils/modelSelection'
 import { buildImageSizeOptions } from '../../utils/size'
@@ -340,7 +352,6 @@ import {
   STORAGE_KEY,
   REVERSE_PROMPT_MODE_KEY,
   SHOT_RERUN_MESSAGE_KEY,
-  AUTO_SNAPSHOT_INTERVAL,
   TextRunMode,
   CONFIG_REFERENCE_PATTERN,
   ConnectorOption,
@@ -438,7 +449,6 @@ import {
   readImageUrlAsDataUrl,
   transformCanvasImage,
 } from '../../components/canvas/canvasHelpers'
-import { redoHistory, undoHistory } from '../../components/canvas/canvasHistory'
 import {
   canvasNodeIcon,
   canvasNodeRole,
@@ -2474,326 +2484,61 @@ export default function CanvasPage() {
     )
   }
 
-  const runWorkflowToNode = async (node: CanvasNode) => {
-    const runtimeDocument = activeDocumentRef.current
-    if (!runtimeDocument) return
-    const plan = buildWorkflowExecutionPlan(runtimeDocument, node.id)
-    if (plan.hasCycle) {
-      message.error('链路里存在循环连接，请先拆开循环再运行')
-      return
-    }
-    if (plan.missingNodeIds.length) {
-      message.error(`链路里有缺失节点：${plan.missingNodeIds.join(', ')}`)
-      return
-    }
-    const runnableItems = plan.items.filter((item) => item.runnable)
-    if (!runnableItems.length) {
-      message.warning('当前链路没有可运行节点')
-      return
-    }
+  /** D3-4：工作流运行 handler 的依赖装配点。 */
+  const workflowCtx = (): CanvasWorkflowContext => ({
+    activeDocumentRef,
+    workflowRunningTargetRef,
+    setWorkflowRunningNodeId,
+    patchNodeMetadata,
+    runNode,
+    message,
+  })
 
-    const traceStartedAt = nowIso()
-    let trace: WorkflowTrace = {
-      id: `workflow-${Date.now()}`,
-      targetNodeId: node.id,
-      status: 'running',
-      startedAt: traceStartedAt,
-      steps: plan.items.map((item) => ({
-        nodeId: item.nodeId,
-        title: item.title,
-        type: item.type,
-        status: item.runnable ? 'queued' : 'skipped',
-      })),
-    }
-    const saveTrace = () => patchNodeMetadata(node.id, { workflowTrace: trace })
-    const updateTraceStep = (nodeId: string, patch: Partial<WorkflowTraceStep>) => {
-      trace = {
-        ...trace,
-        steps: trace.steps.map((step) => (step.nodeId === nodeId ? { ...step, ...patch } : step)),
-      }
-      saveTrace()
-    }
-
-    saveTrace()
-    workflowRunningTargetRef.current = node.id
-    setWorkflowRunningNodeId(node.id)
-    try {
-      for (const item of runnableItems) {
-        const latestDocument = activeDocumentRef.current
-        const latestNode = latestDocument?.nodes.find((candidate) => candidate.id === item.nodeId)
-        if (!latestNode) {
-          trace = { ...trace, status: 'error', finishedAt: nowIso() }
-          updateTraceStep(item.nodeId, { status: 'error', error: '节点不存在', finishedAt: trace.finishedAt })
-          message.error(`运行中断，节点不存在：${item.title}`)
-          return
-        }
-
-        const basePrompt = canvasNodeBasePrompt(latestNode)
-        const activeInputs = selectedInputsForNode(latestNode, buildCanvasNodeInputs(latestNode.id, latestDocument), basePrompt)
-        const stepStartedAt = nowIso()
-        updateTraceStep(latestNode.id, {
-          status: 'running',
-          startedAt: stepStartedAt,
-          inputSummary: summarizeInputs(activeInputs),
-          inputSnapshot: inputSnapshot(activeInputs),
-          error: '',
-        })
-
-        const ok = await runNode(latestNode)
-        const completedNode = activeDocumentRef.current?.nodes.find((candidate) => candidate.id === latestNode.id)
-        const stepFinishedAt = nowIso()
-        const durationMs = Math.max(0, parseDateMs(stepFinishedAt) - parseDateMs(stepStartedAt))
-        const output = completedNode?.metadata?.output
-        const error = String(completedNode?.metadata?.error || '')
-        const pendingTaskId = String(completedNode?.metadata?.asyncTaskId || '')
-        if (ok && pendingTaskId) {
-          updateTraceStep(latestNode.id, {
-            status: 'waiting',
-            finishedAt: stepFinishedAt,
-            durationMs,
-            outputPreview: `\u7b49\u5f85\u5f02\u6b65\u751f\u56fe\u4efb\u52a1 ${pendingTaskId} \u5b8c\u6210`,
-          })
-          trace = { ...trace, status: 'waiting', finishedAt: stepFinishedAt }
-          saveTrace()
-          message.info(`\u94fe\u8def\u6682\u505c：${latestNode.title} \u6b63\u5728\u5f02\u6b65\u751f\u56fe，\u5b8c\u6210\u540e\u4f1a\u81ea\u52a8\u56de\u586b\u56fe\u7247\u8282\u70b9`)
-          return
-        }
-        updateTraceStep(latestNode.id, {
-          status: ok ? 'success' : 'error',
-          finishedAt: stepFinishedAt,
-          durationMs,
-          outputPreview: outputPreview(output),
-          error,
-        })
-        if (!ok) {
-          trace = { ...trace, status: 'error', finishedAt: stepFinishedAt }
-          saveTrace()
-          message.error(`\u94fe\u8def\u8fd0\u884c\u4e2d\u65ad：${latestNode.title}`)
-          return
-        }
-      }
-      trace = { ...trace, status: 'success', finishedAt: nowIso() }
-      saveTrace()
-      message.success(`链路运行完成：${runnableItems.length} 个节点`)
-    } finally {
-      workflowRunningTargetRef.current = ''
-      setWorkflowRunningNodeId('')
-    }
-  }
-
-  const continueWorkflowAfterAsyncImage = async (request: WorkflowResumeRequest) => {
-    if (workflowRunningTargetRef.current) return
-    const runtimeDocument = activeDocumentRef.current
-    if (!runtimeDocument || runtimeDocument.id !== request.documentId) return
-
-    const traceOwner = runtimeDocument.nodes.find((candidate) => {
-      const trace = candidate.metadata?.workflowTrace as WorkflowTrace | undefined
-      return trace?.targetNodeId && trace.status === 'waiting' && trace.steps.some((step) => step.nodeId === request.waitingNodeId && step.status === 'waiting')
-    })
-    const savedTrace = traceOwner?.metadata?.workflowTrace as WorkflowTrace | undefined
-    const completedNode = runtimeDocument.nodes.find((candidate) => candidate.id === request.waitingNodeId)
-    if (!traceOwner || !savedTrace || !completedNode || String(completedNode.metadata?.status || '') !== 'success') return
-
-    const waitingIndex = savedTrace.steps.findIndex((step) => step.nodeId === request.waitingNodeId && step.status === 'waiting')
-    if (waitingIndex < 0) return
-    const queuedSteps = savedTrace.steps.slice(waitingIndex + 1).filter((step) => step.status === 'queued')
-    let trace: WorkflowTrace = {
-      ...savedTrace,
-      status: 'running',
-      finishedAt: undefined,
-      steps: savedTrace.steps.map((step, index) => index === waitingIndex ? {
-        ...step,
-        status: 'success',
-        finishedAt: nowIso(),
-        outputPreview: outputPreview(completedNode.metadata?.output),
-        error: '',
-      } : step),
-    }
-    const saveTrace = () => patchNodeMetadata(traceOwner.id, { workflowTrace: trace })
-    const updateTraceStep = (nodeId: string, patch: Partial<WorkflowTraceStep>) => {
-      trace = {
-        ...trace,
-        steps: trace.steps.map((step) => step.nodeId === nodeId ? { ...step, ...patch } : step),
-      }
-      saveTrace()
-    }
-
-    saveTrace()
-    if (!queuedSteps.length) {
-      trace = { ...trace, status: 'success', finishedAt: nowIso() }
-      saveTrace()
-      return
-    }
-
-    workflowRunningTargetRef.current = traceOwner.id
-    setWorkflowRunningNodeId(traceOwner.id)
-    try {
-      for (const step of queuedSteps) {
-        const latestDocument = activeDocumentRef.current
-        const latestNode = latestDocument?.nodes.find((candidate) => candidate.id === step.nodeId)
-        if (!latestDocument || !latestNode) {
-          trace = { ...trace, status: 'error', finishedAt: nowIso() }
-          updateTraceStep(step.nodeId, { status: 'error', error: '节点不存在', finishedAt: trace.finishedAt })
-          message.error(`链路续跑中断：${step.title}`)
-          return
-        }
-
-        const basePrompt = canvasNodeBasePrompt(latestNode)
-        const activeInputs = selectedInputsForNode(latestNode, buildCanvasNodeInputs(latestNode.id, latestDocument), basePrompt)
-        const stepStartedAt = nowIso()
-        updateTraceStep(latestNode.id, {
-          status: 'running',
-          startedAt: stepStartedAt,
-          inputSummary: summarizeInputs(activeInputs),
-          inputSnapshot: inputSnapshot(activeInputs),
-          error: '',
-        })
-
-        const ok = await runNode(latestNode)
-        const completedStepNode = activeDocumentRef.current?.nodes.find((candidate) => candidate.id === latestNode.id)
-        const stepFinishedAt = nowIso()
-        const durationMs = Math.max(0, parseDateMs(stepFinishedAt) - parseDateMs(stepStartedAt))
-        const output = completedStepNode?.metadata?.output
-        const error = String(completedStepNode?.metadata?.error || '')
-        const pendingTaskId = String(completedStepNode?.metadata?.asyncTaskId || '')
-        if (ok && pendingTaskId) {
-          updateTraceStep(latestNode.id, {
-            status: 'waiting',
-            finishedAt: stepFinishedAt,
-            durationMs,
-            outputPreview: `等待异步生成任务 ${pendingTaskId} 完成`,
-          })
-          trace = { ...trace, status: 'waiting', finishedAt: stepFinishedAt }
-          saveTrace()
-          return
-        }
-        updateTraceStep(latestNode.id, {
-          status: ok ? 'success' : 'error',
-          finishedAt: stepFinishedAt,
-          durationMs,
-          outputPreview: outputPreview(output),
-          error,
-        })
-        if (!ok) {
-          trace = { ...trace, status: 'error', finishedAt: stepFinishedAt }
-          saveTrace()
-          message.error(`链路续跑中断：${latestNode.title}`)
-          return
-        }
-      }
-      trace = { ...trace, status: 'success', finishedAt: nowIso() }
-      saveTrace()
-      message.success(`异步生成完成后已续跑 ${queuedSteps.length} 个下游节点`)
-    } finally {
-      workflowRunningTargetRef.current = ''
-      setWorkflowRunningNodeId('')
-    }
-  }
-
+  const runWorkflowToNode = (node: CanvasNode) => runWorkflowToNodeOp(workflowCtx(), node)
+  const continueWorkflowAfterAsyncImage = (request: WorkflowResumeRequest) => continueWorkflowAfterAsyncImageOp(workflowCtx(), request)
   resumeWorkflowRef.current = continueWorkflowAfterAsyncImage
 
-  const exportJson = async () => {
-    if (!activeDocument) return
-    await navigator.clipboard.writeText(JSON.stringify(activeDocument, null, 2))
-    message.success('画布 JSON 已复制')
-  }
+  /** D3-4：导出/导入、撤销重做、版本存回的依赖装配点。 */
+  const versionCtx = (): CanvasVersionContext => ({
+    activeDocument,
+    activeDocumentRef,
+    historyPast,
+    historyFuture,
+    setDocuments,
+    setActiveId,
+    setSelectedNodeIds,
+    setSelectedConnectionId,
+    setHistoryPast,
+    setHistoryFuture,
+    commitActiveDocument,
+    fileInputRef,
+    setVersionOpen,
+    autoSnapshotAtRef,
+    message,
+  })
 
-  const importJson = async (file: File) => {
-    try {
-      const text = await file.text()
-      const parsed = JSON.parse(text)
-      const doc = normalizeCanvasDocument(parsed)
-      if (!doc) {
-        message.error('不是有效的画布 JSON')
-        return
-      }
-      const nextDoc = { ...doc, id: `canvas-${Date.now()}` }
-      setDocuments((prev) => [...prev, nextDoc])
-      setActiveId(nextDoc.id)
-      setSelectedNodeIds([])
-      setHistoryPast([])
-      setHistoryFuture([])
-      message.success('画布 JSON 已导入')
-    } catch {
-      message.error('导入失败，请检查 JSON 文件')
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = ''
-    }
-  }
+  const exportJson = () => exportJsonOp(versionCtx())
 
-  const undo = () => {
-    if (!activeDocument) return
-    const result = undoHistory(activeDocument, historyPast, historyFuture, nowIso())
-    if (!result) return
-    setHistoryPast(result.past)
-    setHistoryFuture(result.future)
-    setDocuments((prev) => prev.map((doc) => (doc.id === activeDocument.id ? result.current : doc)))
-  }
+  const importJson = (file: File) => importJsonOp(versionCtx(), file)
 
-  const redo = () => {
-    if (!activeDocument) return
-    const result = redoHistory(activeDocument, historyPast, historyFuture, nowIso())
-    if (!result) return
-    setHistoryPast(result.past)
-    setHistoryFuture(result.future)
-    setDocuments((prev) => prev.map((doc) => (doc.id === activeDocument.id ? result.current : doc)))
-  }
+  const undo = () => undoOp(versionCtx())
+
+  const redo = () => redoOp(versionCtx())
 
   /* 版本记录：第一次打开面板且一版都没有时，先留一版基线（否则「回到这版」无从谈起）。
      版本存 IndexedDB（快照 5MB 级，localStorage 写不进去），所以这里等基线写完再开抽屉，
      免得抽屉先加载到空列表。 */
-  const openCanvasVersions = async () => {
-    dropLegacyLocalVersions()
-    const document = activeDocumentRef.current
-    if (document) {
-      const existing = await loadCanvasVersions(document.id)
-      if (!existing.length) {
-        try {
-          await saveCanvasVersion(document.id, document, '打开面板时的基线')
-        } catch (error) {
-          message.error(`留存基线失败：${error instanceof Error ? error.message : '浏览器存储不可用'}`)
-        }
-      }
-    }
-    setVersionOpen(true)
-  }
+  const openCanvasVersions = () => openCanvasVersionsOp(versionCtx())
 
   /* 回退：先把当前画布自动备份一版（不然回退本身变成不可逆操作），
      再走 commitActiveDocument 覆盖 → 进 history，Ctrl+Z 也能撤。 */
-  const restoreCanvasVersion = (version: CanvasVersion) => {
-    const document = activeDocumentRef.current
-    if (!document) return
-    void saveCanvasVersion(document.id, document, '回退前自动备份').catch(() => {
-      /* 备份失败不阻断回退，但界面已提示 Ctrl+Z 可撤销 */
-    })
-    const restored = readVersionDocument(version)
-    commitActiveDocument({
-      ...document,
-      title: restored.title || document.title,
-      nodes: Array.isArray(restored.nodes) ? restored.nodes : document.nodes,
-      connections: Array.isArray(restored.connections) ? restored.connections : document.connections,
-      viewport: restored.viewport || document.viewport,
-    })
-    setSelectedNodeIds([])
-    setSelectedConnectionId(null)
-    setVersionOpen(false)
-    message.success(`已回到「${version.label}」，Ctrl+Z 可撤销`)
-  }
+  const restoreCanvasVersion = (version: CanvasVersion) => restoreCanvasVersionOp(versionCtx(), version)
 
   /* 自动存版（spec：生成/整组重跑后留一版）：口径是「生成前」——
      生成会把旧图覆盖掉，真正能回退的只有跑之前那一刻。节流 2 分钟，
      否则连点几次运行就把 12 版配额刷满，把手动存的基线挤出去。 */
   const autoSnapshotAtRef = useRef(0)
-  const autoSnapshotCanvas = (reason: string) => {
-    const document = activeDocumentRef.current
-    if (!document) return
-    const now = Date.now()
-    if (now - autoSnapshotAtRef.current < AUTO_SNAPSHOT_INTERVAL) return
-    autoSnapshotAtRef.current = now
-    void saveCanvasVersion(document.id, document, `${CANVAS_AUTO_VERSION_PREFIX} · ${reason}`).catch((error) => {
-      console.warn('[canvas] 自动存版失败', error)
-    })
-  }
+  const autoSnapshotCanvas = (reason: string) => autoSnapshotCanvasOp(versionCtx(), reason)
 
   if (!activeDocument) {
     return <Empty description="暂无画布" />
