@@ -1,59 +1,50 @@
-# B3 错误信封 + A4 启动 fail-fast + C 批次防事故网（2026-12-13）
+# 2026-12-13 交接：B3 信封 / A4 fail-fast / C 回归网 / D3 拆画布
 
-> 对应 `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md`。用户拍板：B3 走「改到位」删 detail；
-> A4 只让必需依赖退出；C 批次把已知坑钉成测试。
+> 对应 `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md`。均经用户拍板后落地，已推 CNB+GitHub。
 
 ## B3：5xx 内部异常不外泄
 
-**动手前核对**：审计说 `detail=str(e)` 82 处，实际带 `str(e)` 的 135 处
-（含 f-string 拼接），其中 500/501 真泄密的是 53 处；400/404 多为参数校验友好文案
-（且有 20+ 测试断言它），不能一刀切。
+审计说 `detail=str(e)` 82 处，实查 135 处（含 f-string），真泄密的 500/501 是 53 处；
+400/404 多为参数校验友好文案（20+ 测试依赖），不一刀切。
+- 新增 `core/error_envelope.py`：`internal_error()` 异常原文只进日志（带 request_id），
+  对外 `{code,message,hint}` 三段式、**无 detail**；4xx 仍走原生 detail。
+- `main.py` 注册 `@app.exception_handler(ApiError)`。7 文件 52 处 → `internal_error(动作,e)`；
+  留 2 处 NotImplementedError 功能说明文案。
+- 前端 `api/index.ts` 适配层把三段式归一化出 detail 镜像，60+ 处读取零改动；
+  agent/novelSource/bookSource 独立封装加 `?? message` 兜底。novel.ts 的 200 业务 detail 未动。
+- 验证：9 新测试 + 79 回归全过；tsc 通过。
 
-方案：
-- 新增 `backend/app/core/error_envelope.py`：`internal_error()` 把异常原文只写日志
-  （带 request id），对外 `{code, message, hint}` 三段式、**无 detail**；4xx 仍走原生
-  `HTTPException.detail`。复用 `book_sources._server_error` 已验证的模式。
-- `main.py` 注册 `@app.exception_handler(ApiError)` → JSONResponse 渲染三段式。
-- 7 个文件 52 处 `raise HTTPException(500/501, detail=f"...{str(e)}")` → `internal_error(动作, e)`。
-  剩 2 处 501 是 `NotImplementedError` 的功能说明文案，属可外显，保留。
-- 前端适配层 `api/index.ts`：把三段式信封归一化出 `detail` 镜像，让 60+ 处
-  `e.response.data.detail` 零改动拿到安全文案；另修 agent/novelSource/bookSource 的
-  独立 fetch 封装加 `?? message` 兜底。`novel.ts` 的 `res.detail` 是 200 业务响应里的
-  错误标记，未动。
+## A4：启动 fail-fast
 
-**验证**：新增 `test_error_envelope.py`（5 例）+ `test_startup_failfast.py`（4 例）；
-回归 79 例全过；前端 `tsc --noEmit` 通过。
+- `main._CORE_ROUTES`（12 基础设施路由）+ `_route_load_failed()`：核心 import 失败 → RuntimeError
+  拒绝带病启动；周边路由降级告警。66 处 except 全改造。逃生口 `STRICT_STARTUP=0`。
+- 日志落盘失败 warning→ERROR（不阻止启动）。
+- 验证：759 条路由全加载、app 正常创建；4 单测。
 
-## A4：启动期 fail-fast
+## C 批次：防事故网（补 C3/C4）
 
-- 新增 `main._CORE_ROUTES`（12 个基础设施路由）+ `_route_load_failed()` 统一出口：
-  核心路由 import 失败 → `RuntimeError` 拒绝带病启动；周边平台路由降级告警。
-- 66 处 `except: logger.warning(...)` 全部改为调用该 helper。
-- 逃生口 `STRICT_STARTUP=0` 恢复全降级（离线缺依赖环境用）。默认开启。
-- 日志落盘失败从 warning 升级为 ERROR（不阻止启动，但可观测）。
+C1 假空态 / C2 深分页 / C5 健康翻转已在 B1/B2/B5 落地时钉好。本轮补：
+- **C3 真实像素**：新增 `tests/test_asset_pitfall_regressions.py`，先写测试复现（红）——
+  造 1024×1536 真图 + metadata 写 1024×1024，`create_imported_file` 落库竟是 1024×1024。
+  修 `facade.py`：图片走 `_image_dimensions` 真实像素，非图片保留上报尺寸。
+- **C4 相对路径删除**：project_root 换 tmp 验证相对路径按项目根解析后物理删除（12-09 坑），
+  另测白名单外不得删。真实临时文件+PIL，不 mock 关键路径。
+- 验证：新测试先红后绿；C 完整集 43 例全过。
 
-**验证**：`STRICT_STARTUP=True` 时 759 条路由全部加载、app 正常创建；4 个单测
-覆盖核心抛错/可选告警/逃生口/核心集完整性。
+## D3：拆 canvas/index.tsx（10,837 → 4,940 行，砍 54.5%）
 
-## C 批次：防事故回归网（本轮补 C3/C4）
+用户"继续"后启动。分 4 批，前三批为**纯搬迁**（使用处零改动、逐个画面验证无回归）：
+- D3-1 `46dd36d6`：148 个样式常量 → `canvasStyles.ts`（-1276 行）
+- D3-2 `4718c1ba`：64 个辅助组件 → `canvasParts.tsx`（-2996 行）
+- D3-3 `b912441a`：103 个工具函数/类型 → `canvasHelpers.tsx`（-1625 行）
+  （修 2 个 async function 漏 export；outputPreview 从组件区提到 helpers 破反向依赖）
+- 每批：tsc --noEmit 通过 + bsk 开画布页 `?nc=` 实页截图，50 元素全渲染、无报错。
 
-审计第 8 条 5 个坑，摸底发现 C1/C2/C5 已在 B1/B2/B5 落地时钉好：
-- C1 假空态 → `test_assets_asset_hub_compat.py::test_asset_hub_list_failure_returns_502_not_empty_success`
-- C2 深分页 → 同文件 `test_multi_type_deep_page_candidates_are_capped`
-- C5 健康翻转 → `test_connector_health.py`（先失败后成功 / 先成功后失败 5 例）
+**D3-4 未做（主动停手）**：剩 4,469 行是 CanvasPage 强耦合状态机（69 hooks / 67 handler，
+runNode 单块 689 行依赖 patchNodeMetadata 等 11 个 handler）。硬拆 hook 需连锁拆依赖链，
+而生图/连线/历史交互难以逐一画面验证——风险大于收益，违背"小步可验证"。
+如后续要做，须先给这些交互补端到端画面用例，再按状态机整体重构，别为凑行数硬拆。
 
-**本轮真正缺口 C3/C4**，新增 `tests/test_asset_pitfall_regressions.py`：
-- **C3 真实像素**：先写测试复现（红）——造 1024×1536 真图 + metadata 写 1024×1024，
-  `create_imported_file` 落库竟是错的 1024×1024。修 `facade.py`：图片走 `_image_dimensions`
-  真实像素（与 create_generated_image 等一致），非图片（PIL 读不出）保留调用方上报尺寸。
-- **C4 相对路径删除**：把 `project_root` 换到 tmp 验证 `resolve_storage_path` 对相对路径
-  按项目根解析后物理删除（12-09 坑，旧实现按 CWD 会拼成 backend/backend）；另测白名单外
-  文件不得删。
-- 测试纪律：真实临时文件 + PIL 造真图，不 mock 掉尺寸/路径解析这条关键路径。
+## 未做
 
-**验证**：新测试先红后绿（C3 复现 1024×1024）；C 批次完整集 43 例全过。
-
-## 未做（本轮范围外）
-
-D2（旧表迁移后删双轨）、D3（拆 10,822 行 canvas，C 网已就位可做）、
-E（数据模型收口）评估后再动。GitHub 推送曾因 TLS/代理失败两次，用户开梯子后已补推成功。
+D2（旧表迁移后删双轨）、E（数据模型收口）、提示词模板/比例/ComfyUI。
