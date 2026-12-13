@@ -11,20 +11,18 @@ import {
 } from './canvasHelpers'
 import { launchCanvasImageEditor } from './bridge'
 import type { CanvasImageEditState } from './canvasNodeEditOps'
-import type { CanvasRunMessage } from './canvasRunNode'
+import type {
+  CanvasDocumentDep, CanvasMessageDep, CanvasPatchActiveDep, CanvasSelectionDep,
+} from './canvasDeps'
 import type { CanvasConnection, CanvasDocument, CanvasNode, CanvasNodeType } from './types'
 
-export interface CanvasNodeOpsContext {
-  activeDocument: CanvasDocument | undefined
-  activeDocumentRef: MutableRefObject<CanvasDocument | undefined>
+export interface CanvasNodeOpsContext
+  extends CanvasMessageDep, CanvasDocumentDep, CanvasPatchActiveDep, CanvasSelectionDep {
   selectedNodeIds: string[]
-  patchActiveDocument: (patch: Partial<CanvasDocument>, options?: { history?: boolean }) => void
   commitNodesAndConnections: (doc: CanvasDocument, nodes: CanvasNode[], connections: CanvasConnection[]) => CanvasDocument
-  setSelectedNodeIds: (ids: string[]) => void
   setSelectedConnectionId: (id: string | null) => void
   setImageEditState: (state: CanvasImageEditState | null) => void
   navigate: (path: string) => void
-  message: CanvasRunMessage
 }
 
 export function addNodeOp(ctx: CanvasNodeOpsContext, type: CanvasNodeType, at?: { x: number; y: number }, connectFrom?: { nodeId: string; portId: string }) {

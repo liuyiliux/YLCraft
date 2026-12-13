@@ -12,12 +12,13 @@ import {
 } from './imageReferences'
 import type { AiShot } from './CanvasNodeAiSplitDialog'
 import type { PromptReferenceAction } from '../prompt-library/PromptReferencePicker'
-import type { CanvasRunMessage } from './canvasRunNode'
+import type {
+  CanvasDocumentDep, CanvasMessageDep, CanvasPatchActiveDep, CanvasPatchMetadataDep, CanvasSelectionDep,
+} from './canvasDeps'
 import type { CanvasDocument, CanvasNode } from './types'
 
-export interface CanvasAssetOpsContext {
-  activeDocument: CanvasDocument | undefined
-  activeDocumentRef: MutableRefObject<CanvasDocument | undefined>
+export interface CanvasAssetOpsContext
+  extends CanvasMessageDep, CanvasDocumentDep, CanvasPatchActiveDep, CanvasPatchMetadataDep, CanvasSelectionDep {
   selectedNodeIds: string[]
   editingNode: CanvasNode | null
   promptReferenceTargetNodeId: string | null
@@ -25,13 +26,9 @@ export interface CanvasAssetOpsContext {
   imageUploadInputRef: MutableRefObject<HTMLInputElement | null>
   mediaUploadTargetRef: MutableRefObject<{ nodeId: string; kind: 'video' | 'audio' | 'reference' } | null>
   mediaUploadInputRef: MutableRefObject<HTMLInputElement | null>
-  patchActiveDocument: (patch: Partial<CanvasDocument>, options?: { history?: boolean }) => void
-  patchNodeMetadata: (nodeId: string, patch: Record<string, unknown>, options?: { history?: boolean }) => void
-  setSelectedNodeIds: (ids: string[]) => void
   setAiSplitNodeId: (id: string | null) => void
   setPromptReferencePickerOpen: (open: boolean) => void
   setPromptReferenceTargetNodeId: (id: string | null) => void
-  message: CanvasRunMessage
 }
 
 export function createStoryboardNodesOp(ctx: CanvasAssetOpsContext, sourceNode: CanvasNode, shots: AiShot[]) {

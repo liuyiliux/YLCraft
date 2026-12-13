@@ -8,21 +8,19 @@ import {
   mediaPickerSelections, NODE_TEMPLATES, nowIso, suggestMediaSelectionPosition,
   type AssetOption,
 } from './canvasHelpers'
-import type { CanvasRunMessage } from './canvasRunNode'
+import type {
+  CanvasDocumentDep, CanvasMessageDep, CanvasPatchActiveDep, CanvasSelectionDep,
+} from './canvasDeps'
 import type { CanvasConnection, CanvasDocument, CanvasNode, CanvasNodeType } from './types'
 
-export interface CanvasMediaImportContext {
-  activeDocument: CanvasDocument | undefined
+export interface CanvasMediaImportContext
+  extends CanvasMessageDep, CanvasDocumentDep, CanvasPatchActiveDep, CanvasSelectionDep {
   selectedNode: CanvasNode | null
-  activeDocumentRef: MutableRefObject<CanvasDocument | undefined>
   documentsRef: MutableRefObject<CanvasDocument[]>
   setHistoryPast: Dispatch<SetStateAction<CanvasDocument[]>>
   setHistoryFuture: Dispatch<SetStateAction<CanvasDocument[]>>
   setDocuments: Dispatch<SetStateAction<CanvasDocument[]>>
-  patchActiveDocument: (patch: Partial<CanvasDocument>, options?: { history?: boolean }) => void
-  setSelectedNodeIds: (ids: string[]) => void
   setAssetPickerOpen: (open: boolean) => void
-  message: CanvasRunMessage
 }
 
 export function insertAssetNodeOp(ctx: CanvasMediaImportContext, asset: AssetOption) {

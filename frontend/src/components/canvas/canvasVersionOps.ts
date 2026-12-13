@@ -7,17 +7,15 @@ import {
   CANVAS_AUTO_VERSION_PREFIX, dropLegacyLocalVersions, loadCanvasVersions,
   readVersionDocument, saveCanvasVersion, type CanvasVersion,
 } from './canvasVersions'
-import type { CanvasRunMessage } from './canvasRunNode'
+import type { CanvasDocumentDep, CanvasMessageDep, CanvasSelectionDep } from './canvasDeps'
 import type { CanvasDocument } from './types'
 
-export interface CanvasVersionContext {
-  activeDocument: CanvasDocument | undefined
-  activeDocumentRef: MutableRefObject<CanvasDocument | undefined>
+export interface CanvasVersionContext
+  extends CanvasMessageDep, CanvasDocumentDep, CanvasSelectionDep {
   historyPast: CanvasDocument[]
   historyFuture: CanvasDocument[]
   setDocuments: Dispatch<SetStateAction<CanvasDocument[]>>
   setActiveId: (id: string) => void
-  setSelectedNodeIds: (ids: string[]) => void
   setSelectedConnectionId: (id: string | null) => void
   setHistoryPast: Dispatch<SetStateAction<CanvasDocument[]>>
   setHistoryFuture: Dispatch<SetStateAction<CanvasDocument[]>>
@@ -25,7 +23,6 @@ export interface CanvasVersionContext {
   fileInputRef: MutableRefObject<HTMLInputElement | null>
   setVersionOpen: (open: boolean) => void
   autoSnapshotAtRef: MutableRefObject<number>
-  message: CanvasRunMessage
 }
 
 export async function exportJsonOp(ctx: CanvasVersionContext) {

@@ -7,16 +7,14 @@ import {
   type WorkflowResumeRequest, type WorkflowTrace, type WorkflowTraceStep,
 } from './canvasHelpers'
 import { parseDateMs } from './canvasParts'
-import type { CanvasRunMessage } from './canvasRunNode'
+import type { CanvasMessageDep, CanvasPatchMetadataDep } from './canvasDeps'
 import type { CanvasDocument, CanvasNode } from './types'
 
-export interface CanvasWorkflowContext {
+export interface CanvasWorkflowContext extends CanvasMessageDep, CanvasPatchMetadataDep {
   activeDocumentRef: MutableRefObject<CanvasDocument | undefined>
   workflowRunningTargetRef: MutableRefObject<string>
   setWorkflowRunningNodeId: (id: string) => void
-  patchNodeMetadata: (nodeId: string, patch: Record<string, unknown>, options?: { history?: boolean }) => void
   runNode: (node: CanvasNode) => Promise<boolean>
-  message: CanvasRunMessage
 }
 
 export async function runWorkflowToNodeOp(ctx: CanvasWorkflowContext, node: CanvasNode) {

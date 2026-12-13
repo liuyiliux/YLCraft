@@ -9,7 +9,7 @@ import {
 import { canvasNodeImageUrl } from './imageReferences'
 import { connectorQuarantineReason } from './generationError'
 import { clonePorts, createCanvasConnection, NODE_TEMPLATES, type ConnectorOption, type TextRunMode } from './canvasHelpers'
-import type { CanvasRunMessage } from './canvasRunNode'
+import type { CanvasDocumentDep, CanvasMessageDep, CanvasSelectionDep } from './canvasDeps'
 import type { CanvasConnection, CanvasDocument, CanvasNode } from './types'
 import type { CanvasImageCropRect } from './CanvasNodeCropDialog'
 import type { CanvasImageMaskEditPayload } from './CanvasNodeMaskEditDialog'
@@ -24,16 +24,13 @@ export interface CanvasImageEditState {
   dataUrl: string
 }
 
-export interface CanvasNodeEditContext {
+export interface CanvasNodeEditContext
+  extends CanvasMessageDep, CanvasDocumentDep, CanvasSelectionDep {
   imageEditState: CanvasImageEditState | null
-  activeDocumentRef: MutableRefObject<CanvasDocument | undefined>
-  activeDocument: CanvasDocument | undefined
   setImageEditState: (next: CanvasImageEditState | null) => void
   commitNodesAndConnections: (doc: CanvasDocument, nodes: CanvasNode[], connections: CanvasConnection[]) => CanvasDocument
-  setSelectedNodeIds: (ids: string[]) => void
   runNode: (node: CanvasNode, runMode?: TextRunMode) => Promise<boolean>
   imageConnectors: ConnectorOption[]
-  message: CanvasRunMessage
 }
 
 export async function applyCropToNodeOp(ctx: CanvasNodeEditContext, crop: CanvasImageCropRect): Promise<void> {

@@ -39,18 +39,15 @@ import {
 import { compositeMaskedResult, pickImageSizeForAspect, readImageMeta } from './canvasImageEdit'
 import { describeGenerationError } from './generationError'
 import { materializeGenerationResult, videoResultMetadataPatch } from './canvasGenerationOps'
+import type {
+  CanvasMessageDep, CanvasPatchActiveDep, CanvasPatchMetadataDep, CanvasSelectionDep,
+} from './canvasDeps'
 import type { CanvasConnection, CanvasDocument, CanvasNode, CanvasResourceInput } from './types'
 
-export interface CanvasRunMessage {
-  success: (content: any) => void
-  warning: (content: any) => void
-  error: (content: any) => void
-  info: (content: any) => void
-  loading: (content: any) => void
-  destroy: (key: string) => void
-}
+export type { CanvasRunMessage } from './canvasDeps'
 
-export interface CanvasRunContext {
+export interface CanvasRunContext
+  extends CanvasMessageDep, CanvasPatchMetadataDep, CanvasPatchActiveDep, CanvasSelectionDep {
   node: CanvasNode
   runtimeNode: CanvasNode
   runtimeDocument: CanvasDocument
@@ -65,12 +62,8 @@ export interface CanvasRunContext {
   llmConnectors: ConnectorOption[]
   videoConnectors: ConnectorOption[]
   platformConns: any[]
-  patchNodeMetadata: (nodeId: string, patch: Record<string, unknown>, options?: { history?: boolean }) => void
-  patchActiveDocument: (patch: Partial<CanvasDocument>, options?: { history?: boolean }) => void
   autoSnapshotCanvas: (label: string) => void
   reversePromptFromImage: (node: CanvasNode, mode: TextRunMode) => Promise<void>
-  setSelectedNodeIds: (ids: string[]) => void
-  message: CanvasRunMessage
 }
 
 export async function runImageNode(ctx: CanvasRunContext): Promise<boolean> {
