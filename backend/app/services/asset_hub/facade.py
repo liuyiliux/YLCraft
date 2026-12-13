@@ -479,6 +479,11 @@ class AssetHubFacade:
         mime_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         file_size = path.stat().st_size if path.exists() else 0
         node_type = AssetType(asset_type) if isinstance(asset_type, str) else asset_type
+        # 审计第 8 条第 3 项（已知坑）：调用方 metadata 里的 width/height 可能过时
+        # 或写死（如上报 1024x1024 实际是 1024x1536）。图片真实像素以文件为准，
+        # 与 create_generated_image / create_derived_version 保持一致；
+        # 非图片（视频/3D/文档，PIL 读不出）仍保留调用方上报的尺寸。
+        real_width, real_height = _image_dimensions(path)
         meta = {
             "source": source,
             "source_url": source_url,
@@ -520,8 +525,8 @@ class AssetHubFacade:
             file_path=to_storage_path(path),
             mime_type=mime_type,
             file_size=file_size,
-            width=_optional_int(meta.get("width")),
-            height=_optional_int(meta.get("height")),
+            width=real_width or _optional_int(meta.get("width")),
+            height=real_height or _optional_int(meta.get("height")),
             duration=_optional_float(meta.get("duration")),
             format=path.suffix.lstrip(".").lower() or None,
             extra={
