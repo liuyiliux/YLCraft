@@ -5,6 +5,7 @@
 import io
 import logging
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from app.core.error_envelope import internal_error
 from fastapi.responses import Response
 
 from app.services.image_editor import add_text_watermark, add_image_watermark
@@ -73,7 +74,7 @@ async def add_text_watermark_api(
         raise
     except Exception as e:
         logger.error(f"添加文字水印失败: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"水印处理失败: {str(e)}")
+        raise internal_error("水印处理", e)
 
 @router.post("/watermark/image")
 async def add_image_watermark_api(
@@ -138,4 +139,4 @@ async def add_image_watermark_api(
         raise
     except Exception as e:
         logger.error(f"添加图片水印失败: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"水印处理失败: {str(e)}")
+        raise internal_error("水印处理", e)

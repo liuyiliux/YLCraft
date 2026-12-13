@@ -15,7 +15,9 @@ async function parseJsonResponse(response: Response) {
     }
   }
   if (!response.ok) {
-    const detail = data?.detail
+    // 后端 5xx 统一信封 {code,message,hint} 无 detail：优先读 detail（4xx 友好文案），
+    // 回退 message（5xx 安全文案），再回退结构化 detail.message。
+    const detail = data?.detail ?? data?.message
     const message =
       typeof detail === 'string'
         ? detail
@@ -52,7 +54,8 @@ export function chatWithAgent(
       const text = await response.text()
       let detail = text || 'Network error'
       try {
-        detail = JSON.parse(text)?.detail || detail
+        const parsed = JSON.parse(text)
+        detail = parsed?.detail ?? parsed?.message ?? detail
       } catch {
         // keep raw text when server returns a plain 500 page
       }

@@ -40,7 +40,16 @@ async function request(path: string, init?: RequestInit) {
       console.error(`[api] 404 ${url} — 若该端点刚新增，请重启后端服务使其加载`)
       ;(error as any).message = `${message}（${url}；若接口为新加，请重启后端）`
     }
-    ;(error as any).response = { status: r.status, data }
+    // 后端 5xx 走统一信封 {code,message,hint}（无 detail，内部异常原文不外泄）。
+    // 这里在**前端适配层**补一个 detail 镜像：既保持后端响应契约干净，
+    // 又让全站 60+ 处 `e.response.data.detail` 读取零改动拿到安全文案。
+    // 读取优先级仍是原生 detail > message，不影响 4xx 的友好文案。
+    const responseData =
+      data && typeof data === 'object' && !(data as any).detail && (data as any).message
+        ? { ...data, detail: (data as any).message }
+        : data
+    ;(error as any).data = responseData
+    ;(error as any).response = { status: r.status, data: responseData }
     throw error
   }
 
@@ -2977,7 +2986,8 @@ export const exportPrevisFrames = async (sceneId: string, params: PrevisExportOp
     const text = await response.text()
     let detail = text
     try {
-      detail = JSON.parse(text)?.detail || text
+      const parsed = JSON.parse(text)
+      detail = parsed?.detail ?? parsed?.message ?? text
     } catch {
       // 非 JSON 错误体：原样当详情用，不要吞成"未知错误"
     }

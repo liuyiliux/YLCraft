@@ -23,6 +23,7 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Depends, Query
+from app.core.error_envelope import internal_error
 from sqlalchemy import select
 from sqlmodel import Session, SQLModel
 
@@ -210,7 +211,7 @@ async def reload_connectors():
         logger.error(f"[AI Connectors] 重新加载配置失败: {e}")
         import traceback
         logger.error(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=f"重新加载失败: {str(e)}")
+        raise internal_error("重新加载", e)
 
 
 @router.get("/export", summary="导出所有 AI 连接为 JSON")
@@ -279,7 +280,7 @@ async def export_connectors(
         }
     except Exception as e:
         logger.exception(f"[AIConnector] 导出失败: {e}")
-        raise HTTPException(status_code=500, detail=f"导出失败: {str(e)}")
+        raise internal_error("导出", e)
 
 
 class ImportRequest(SQLModel):
@@ -1098,7 +1099,7 @@ async def create_connector(
         }
     except Exception as e:
         logger.exception(f"[AIConnector] 创建连接失败: {e}")
-        raise HTTPException(status_code=500, detail=f"创建失败: {str(e)}")
+        raise internal_error("创建", e)
 
 
 @router.put("/{conn_id}", summary="更新 AI 连接")

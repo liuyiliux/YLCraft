@@ -15,6 +15,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from app.core.error_envelope import internal_error
 from pydantic import BaseModel
 from sqlmodel import Session
 
@@ -129,7 +130,7 @@ async def generate_story(
 
     except Exception as e:
         logger.error(f"Story generation failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"故事生成失败: {str(e)}")
+        raise internal_error("故事生成", e)
 
 
 @router.post("/characters", response_model=dict, summary="保存角色到角色库")
@@ -186,7 +187,7 @@ async def save_characters(
 
     except Exception as e:
         logger.error(f"Save characters failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"保存角色失败: {str(e)}")
+        raise internal_error("保存角色", e)
 
 
 @router.post("/portrait", response_model=dict, summary="生成角色肖像")
@@ -254,7 +255,7 @@ async def generate_portrait(
 
     except Exception as e:
         logger.error(f"Portrait generation failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"肖像生成失败: {str(e)}")
+        raise internal_error("肖像生成", e)
 
 
 @router.get("/{story_id}", response_model=dict, summary="获取故事详情")

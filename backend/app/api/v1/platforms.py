@@ -19,6 +19,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Depends, Query
+from app.core.error_envelope import internal_error
 from pydantic import BaseModel
 from sqlmodel import Session
 
@@ -185,7 +186,7 @@ async def create_connection(
             "message": f"平台连接 {conn.name} 创建成功",
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"创建失败: {str(e)}")
+        raise internal_error("创建", e)
 
 
 @router.put("/{conn_id}", summary="更新平台连接")
@@ -483,7 +484,7 @@ async def save_cookie_content(
         raise
     except Exception as e:
         logger.error(f"[PlatformsAPI] save_cookie_content failed: {e}")
-        raise HTTPException(status_code=500, detail=f"保存失败: {str(e)}")
+        raise internal_error("保存", e)
 
 
 # =============================================================================

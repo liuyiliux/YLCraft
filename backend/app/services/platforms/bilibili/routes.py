@@ -17,6 +17,7 @@ import uuid
 from typing import List, Dict, Optional, Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Path
+from app.core.error_envelope import internal_error
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
@@ -549,7 +550,7 @@ async def get_danmaku(
             )
     except Exception as e:
         logger.error(f"[bili/danmaku] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"获取弹幕失败: {str(e)}")
+        raise internal_error("获取弹幕", e)
 
 
 @router.get("/stats", summary="获取B站作品数据", response_model=BilibiliStatsResponse)
@@ -577,8 +578,7 @@ async def get_stats(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[bili/stats] Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("获取B站统计", e) from e
 
 
 @router.get("/comments", summary="获取B站评论", response_model=BilibiliCommentsResponse)
@@ -604,8 +604,7 @@ async def get_comments(
                 message=f"共 {result.get('total', 0)} 条评论",
             )
     except Exception as e:
-        logger.error(f"[bili/comments] Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("获取B站评论", e) from e
 
 
 class BilibiliSubtitleDownloadResponse(BaseModel):
@@ -634,7 +633,7 @@ async def get_subtitles(
             )
     except Exception as e:
         logger.error(f"[bili/subtitles] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"获取字幕失败: {str(e)}")
+        raise internal_error("获取字幕", e)
 
 
 @router.get("/subtitle/download", summary="下载B站字幕文件")
@@ -686,7 +685,7 @@ async def download_subtitle(
         raise
     except Exception as e:
         logger.error(f"[bili/subtitle/download] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"下载字幕失败: {str(e)}")
+        raise internal_error("下载字幕", e)
 
 
 @router.get("/video/info", summary="获取B站视频信息", response_model=BilibiliVideoInfoResponse)
@@ -709,7 +708,7 @@ async def get_video_info(
             )
     except Exception as e:
         logger.error(f"[bili/video/info] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"获取视频信息失败: {str(e)}")
+        raise internal_error("获取视频信息", e)
 
 
 @router.post("/comment/send", summary="发送B站评论", response_model=BilibiliSendCommentResponse)
@@ -746,8 +745,7 @@ async def send_comment(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"[bili/comment/send] Error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise internal_error("发送B站评论", e) from e
 
 
 # =============================================================================
@@ -805,7 +803,7 @@ async def get_up_profile(
 
         except Exception as e:
             logger.error(f"[up_profile] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取UP主信息失败: {str(e)}")
+            raise internal_error("获取UP主信息", e)
 
 
 @router.get("/up/videos", summary="获取UP主视频列表", response_model=UpVideosResponse)
@@ -864,7 +862,7 @@ async def get_up_videos(
 
         except Exception as e:
             logger.error(f"[up_videos] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取UP主视频失败: {str(e)}")
+            raise internal_error("获取UP主视频", e)
 
 
 @router.get("/up/series", summary="获取UP主合集列表", response_model=SeriesListResponse)
@@ -960,7 +958,7 @@ async def get_up_ranking(
 
         except Exception as e:
             logger.error(f"[up_ranking] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取热门视频失败: {str(e)}")
+            raise internal_error("获取热门视频", e)
 
 
 @router.get("/favorites", summary="获取我的收藏夹列表", response_model=FavoriteListResponse)
@@ -991,7 +989,7 @@ async def get_favorite_list(
 
         except Exception as e:
             logger.error(f"[favorites] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取收藏夹失败: {str(e)}")
+            raise internal_error("获取收藏夹", e)
 
 
 @router.get("/up/{uid}/favorites", summary="获取UP主公开收藏夹列表", response_model=FavoriteListResponse)
@@ -1017,7 +1015,7 @@ async def get_up_favorite_list(
 
         except Exception as e:
             logger.error(f"[up_favorites] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取收藏夹失败: {str(e)}")
+            raise internal_error("获取收藏夹", e)
 
 
 @router.get("/favorites/{media_id}", summary="获取收藏夹详情", response_model=FavoriteDetailResponse)
@@ -1046,7 +1044,7 @@ async def get_favorite_detail(
 
         except Exception as e:
             logger.error(f"[favorite_detail] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取收藏夹详情失败: {str(e)}")
+            raise internal_error("获取收藏夹详情", e)
 
 
 @router.get("/series/{series_id}", summary="获取合集详情", response_model=SeriesListResponse)
@@ -1106,7 +1104,7 @@ async def get_series_detail(
 
         except Exception as e:
             logger.error(f"[series_detail] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取合集详情失败: {str(e)}")
+            raise internal_error("获取合集详情", e)
 
 
 # =============================================================================
@@ -1152,7 +1150,7 @@ async def get_watch_history(
 
         except Exception as e:
             logger.error(f"[history] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取历史记录失败: {str(e)}")
+            raise internal_error("获取历史记录", e)
 
 
 @router.get("/history/search", summary="搜索历史观看记录（时间筛选）", response_model=WatchHistoryResponse)
@@ -1198,7 +1196,7 @@ async def search_watch_history(
 
         except Exception as e:
             logger.error(f"[history_search] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"搜索历史记录失败: {str(e)}")
+            raise internal_error("搜索历史记录", e)
 
 
 # =============================================================================
@@ -1244,7 +1242,7 @@ async def get_followings(
 
         except Exception as e:
             logger.error(f"[followings] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取关注列表失败: {str(e)}")
+            raise internal_error("获取关注列表", e)
 
 
 # =============================================================================
@@ -1511,7 +1509,7 @@ async def get_paid_courses(
 
         except Exception as e:
             logger.error(f"[paid_courses] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取付费课程失败: {str(e)}")
+            raise internal_error("获取付费课程", e)
 
 
 @router.get("/paid-course/detail", summary="获取付费课程详情和章节列表", response_model=PaidCourseDetailResponse)
@@ -1550,7 +1548,7 @@ async def get_paid_course_detail(
 
         except Exception as e:
             logger.error(f"[paid_course_detail] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取课程详情失败: {str(e)}")
+            raise internal_error("获取课程详情", e)
 
 
 @router.get("/paid-course/playurl", summary="获取付费课程视频播放地址", response_model=PaidCoursePlayurlResponse)
@@ -1584,7 +1582,7 @@ async def get_paid_course_playurl(
 
         except Exception as e:
             logger.error(f"[paid_course_playurl] Error: {e}")
-            raise HTTPException(status_code=500, detail=f"获取播放地址失败: {str(e)}")
+            raise internal_error("获取播放地址", e)
 
 
 @router.post("/paid-course/download-task", summary="创建付费课程章节下载任务")
@@ -1688,4 +1686,4 @@ async def download_paid_course_episode(
             raise
         except Exception as e:
             logger.error(f"[paid_course_download] Error: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=f"下载付费课程失败: {str(e)}")
+            raise internal_error("下载付费课程", e)

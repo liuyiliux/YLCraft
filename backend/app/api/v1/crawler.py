@@ -21,6 +21,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from app.core.error_envelope import internal_error
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict
 
@@ -377,7 +378,7 @@ async def search_materials(req: SearchRequest):
         )
     except Exception as e:
         logger.error(f"[search] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"搜索失败: {str(e)}")
+        raise internal_error("搜索", e)
 
 
 @router.post("/import", summary="导入到素材库", response_model=ImportResponse)
@@ -423,7 +424,7 @@ async def import_to_assets(
         )
     except Exception as e:
         logger.error(f"[import] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"导入失败: {str(e)}")
+        raise internal_error("导入", e)
 
 
 @router.get("/tasks/{task_id}", summary="查询采集任务状态")
@@ -722,7 +723,7 @@ async def search_enhanced(req: SearchEnhancedRequest):
                 detail=f"{msg}\n\n（这是**平台侧无法完成该操作**（不是「没搜到」，也不是服务端故障）。）",
             )
         logger.error(f"[search_enhanced] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"搜索失败: {str(e)}")
+        raise internal_error("搜索", e)
 
 
 @router.get("/note-detail", summary="获取笔记详情（无水印）", response_model=NoteDetailResponse)
@@ -831,7 +832,7 @@ async def get_note_detail(platform: str, note_id: str, conn_id: str = "",
         )
     except Exception as e:
         logger.error(f"[get_note_detail] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"获取笔记详情失败: {str(e)}")
+        raise internal_error("获取笔记详情", e)
 
 
 @router.post("/fetch-no-watermark", summary="批量获取无水印资源")
@@ -869,7 +870,7 @@ async def fetch_no_watermark(req: FetchNoWatermarkRequest):
         }
     except Exception as e:
         logger.error(f"[fetch_no_watermark] Error: {e}")
-        raise HTTPException(status_code=500, detail=f"批量获取失败: {str(e)}")
+        raise internal_error("批量获取", e)
 
 
 # =============================================================================

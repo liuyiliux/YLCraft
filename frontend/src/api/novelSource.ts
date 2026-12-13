@@ -13,7 +13,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ? await response.json()
     : ((await response.text()) as unknown)
   if (!response.ok) {
-    const detail = typeof body === 'object' && body !== null ? (body as { detail?: string }).detail : undefined
+    const b = body as { detail?: string; message?: string } | null
+    const detail = typeof body === 'object' && body !== null ? (b?.detail ?? b?.message) : undefined
     throw new Error(detail || `请求失败（${response.status}）`)
   }
   const payload = body as { success?: boolean; data?: T }
@@ -1097,7 +1098,8 @@ export async function listWorldMapImageBackends(): Promise<WorldMapImageBackend[
   })
   const body = await response.json()
   if (!response.ok) {
-    throw new Error((body as { detail?: string }).detail || `请求失败（${response.status}）`)
+    const b = body as { detail?: string; message?: string }
+    throw new Error((b.detail ?? b.message) || `请求失败（${response.status}）`)
   }
   return (body as { backends?: WorldMapImageBackend[] }).backends ?? []
 }

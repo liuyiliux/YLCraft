@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Optional, List
 
 from fastapi import APIRouter, HTTPException, Query, UploadFile, File, Form
+from app.core.error_envelope import internal_error
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import select, func, col
@@ -999,7 +1000,7 @@ async def rembg_model(
             model.updated_at = datetime.now()
             session.add(model)
             await session.commit()
-            raise HTTPException(status_code=500, detail=f"抠图失败: {str(e)}")
+            raise internal_error("抠图", e)
 
 
 @router.post("/{model_id}/style-transfer", summary="风格转换（真人转二次元）")
@@ -1145,7 +1146,7 @@ async def style_transfer_model(
             model.updated_at = datetime.now()
             session.add(model)
             await session.commit()
-            raise HTTPException(status_code=500, detail=f"风格转换失败: {str(e)}")
+            raise internal_error("风格转换", e)
 
 
 @router.post("/{model_id}/segment", summary="AI 图像分割（自动分层）")
@@ -1293,7 +1294,7 @@ async def segment_model(
             model.updated_at = datetime.now()
             session.add(model)
             await session.commit()
-            raise HTTPException(status_code=500, detail=f"分层失败: {str(e)}")
+            raise internal_error("分层", e)
 
 
 @router.post("/{model_id}/inpaint", summary="AI 遮挡补全")
@@ -1425,7 +1426,7 @@ async def rig_model(model_id: str):
             model.updated_at = datetime.now()
             session.add(model)
             await session.commit()
-            raise HTTPException(status_code=500, detail=f"绑骨失败: {str(e)}")
+            raise internal_error("绑骨", e)
 
 
 # ---- 五官控制端点 ----
@@ -1732,7 +1733,7 @@ async def export_model(model_id: str):
                 step="export",
                 status="failed",
             )
-            raise HTTPException(status_code=500, detail=f"导出失败: {str(e)}")
+            raise internal_error("导出", e)
 
 
 @router.get("/{model_id}/download", summary="下载模型文件")
@@ -1786,7 +1787,7 @@ async def download_model(model_id: str):
             )
 
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"导出失败: {str(e)}")
+            raise internal_error("导出", e)
 
 # ---- 一键生成流水线 ----
 
@@ -1900,7 +1901,7 @@ async def run_pipeline(model_id: str, body: Optional[PipelineRequest] = None):
                     step="pipeline_rembg",
                     status="failed",
                 )
-                raise HTTPException(status_code=500, detail=f"抠图失败: {str(e)}")
+                raise internal_error("抠图", e)
 
         # 步骤2: 风格转换（如果需要）
         if model.style_mode == Live2DStyleMode.COSER_ANIME.value and not "anime_style" in str(model.processed_image_path or ""):
@@ -1939,7 +1940,7 @@ async def run_pipeline(model_id: str, body: Optional[PipelineRequest] = None):
                     step="pipeline_style",
                     status="failed",
                 )
-                raise HTTPException(status_code=500, detail=f"风格转换失败: {str(e)}")
+                raise internal_error("风格转换", e)
 
         # 步骤3: 图像分割
         await push_live2d_progress(
@@ -1979,7 +1980,7 @@ async def run_pipeline(model_id: str, body: Optional[PipelineRequest] = None):
                 step="pipeline_segment",
                 status="failed",
             )
-            raise HTTPException(status_code=500, detail=f"分割失败: {str(e)}")
+            raise internal_error("分割", e)
 
         # 步骤4: 骨骼绑定
         await push_live2d_progress(
@@ -2014,7 +2015,7 @@ async def run_pipeline(model_id: str, body: Optional[PipelineRequest] = None):
                 step="pipeline_rig",
                 status="failed",
             )
-            raise HTTPException(status_code=500, detail=f"骨骼绑定失败: {str(e)}")
+            raise internal_error("骨骼绑定", e)
 
         # 步骤5: 生成待机动作
         await push_live2d_progress(
@@ -2041,7 +2042,7 @@ async def run_pipeline(model_id: str, body: Optional[PipelineRequest] = None):
                 step="pipeline_motion",
                 status="failed",
             )
-            raise HTTPException(status_code=500, detail=f"动作生成失败: {str(e)}")
+            raise internal_error("动作生成", e)
 
         # 步骤6: 导出配置包。它不是官方 Cubism moc3 成品，但必须真正写入
         # 配置归档后才允许标记为完成。
@@ -2080,7 +2081,7 @@ async def run_pipeline(model_id: str, body: Optional[PipelineRequest] = None):
                 step="pipeline_export",
                 status="failed",
             )
-            raise HTTPException(status_code=500, detail=f"配置包导出失败: {str(e)}") from e
+            raise internal_error("配置包导出", e) from e
 
         model.status = Live2DModelStatus.COMPLETED.value
         model.completed_at = datetime.now()
@@ -2190,7 +2191,7 @@ async def generate_lip_sync(
             }
 
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"口型动画生成失败: {str(e)}")
+            raise internal_error("口型动画生成", e)
 
 
 @router.get("/{model_id}/lip-sync", summary="获取口型动画")
@@ -2492,7 +2493,7 @@ async def create_from_character(
                 else:
                     raise Exception(f"下载失败: {response.status_code}")
             except Exception as e:
-                raise HTTPException(status_code=500, detail=f"下载角色立绘失败: {str(e)}")
+                raise internal_error("下载角色立绘", e)
 
             # 创建模型记录
             model = Live2DModel(
@@ -2523,7 +2524,7 @@ async def create_from_character(
         except HTTPException:
             raise
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"创建模型失败: {str(e)}")
+            raise internal_error("创建模型", e)
 
 
 # =============================================================================

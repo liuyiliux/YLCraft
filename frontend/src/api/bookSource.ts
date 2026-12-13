@@ -13,7 +13,7 @@ function request(path: string, init?: RequestInit) {
     const ct = r.headers.get('content-type') || ''
     const payload = ct.includes('application/json') ? await r.json() : await r.text()
     if (!r.ok) {
-      const detail = typeof payload === 'object' && payload ? (payload.detail || payload.error) : payload
+      const detail = typeof payload === 'object' && payload ? (payload.detail || payload.message || payload.error) : payload
       throw new Error(detail || `HTTP ${r.status}`)
     }
     return payload

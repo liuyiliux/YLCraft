@@ -87,6 +87,18 @@ Agent 页面与 3D 导演台助手的结构决策见 `docs/prototypes/AGENT_PAGE
 6. 注册 `/api/v1/...` 路由。
 7. 挂载 `/uploads` 静态文件。
 
+**启动期 fail-fast（2026-12-13）**：核心路由（`_CORE_ROUTES`：llm/images/canvas/
+assets/settings/tasks/auth/agent/models/ai_connectors/logs/asset_hub）import 失败会
+`RuntimeError` 拒绝启动，不再带病起来让前端点到 404；周边平台路由缺依赖仍降级告警。
+逃生口 `STRICT_STARTUP=0` 恢复旧的全降级行为。DB 初始化失败本就抛异常阻止启动。
+统一出口是 `main._route_load_failed()`。
+
+**5xx 错误信封（2026-12-13）**：`app/core/error_envelope.py` 的 `internal_error()`
+把内部异常原文（路径/SQL/密钥）只写日志（带 request id），对外响应是
+`{code, message, hint}`（无 `detail`），由 `main._api_error_handler` 渲染。
+4xx 的参数校验文案仍走原生 `HTTPException.detail`（可外显、测试依赖）。
+前端适配层 `api/index.ts` 把三段式信封归一化出 `detail` 镜像，60+ 处既有读取零改动。
+
 **Windows 部署约束（`--loop` 必填）**：Windows 上启动后端时必须追加
 `--loop app.core.win_loop:new_loop`：
 
