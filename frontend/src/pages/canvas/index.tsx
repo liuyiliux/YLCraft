@@ -170,6 +170,20 @@ import {
   undoOp,
   type CanvasVersionContext,
 } from '../../components/canvas/canvasVersionOps'
+import {
+  addNodeOp,
+  connectCanvasPortsOp,
+  connectSelectionToOp,
+  createGenerationNodeFromSourceOp,
+  createImageTransformNodeFromSourceOp,
+  deleteConnectionOp,
+  deleteSelectedNodeOp,
+  duplicateCanvasNodeOp,
+  openImageEditDialogOp,
+  openImageEditorFromCanvasNodeOp,
+  readNodeImageForDialogOp,
+  type CanvasNodeOpsContext,
+} from '../../components/canvas/canvasNodeOps'
 import PromptReferencePicker, { type PromptReferenceAction } from '../../components/prompt-library/PromptReferencePicker'
 import { resolveModelCandidates } from '../../utils/modelSelection'
 import { buildImageSizeOptions } from '../../utils/size'
@@ -1299,53 +1313,22 @@ export default function CanvasPage() {
   }
 
   /* connectFrom：拖线松开在空白处「引用该节点生成」——新节点就地创建并自动连线 */
-  const addNode = (type: CanvasNodeType, at?: { x: number; y: number }, connectFrom?: { nodeId: string; portId: string }): string | null => {
-    if (!activeDocument) return null
-    const template = NODE_TEMPLATES.find((item) => item.type === type) || NODE_TEMPLATES[0]
-    const count = activeDocument.nodes.filter((node) => node.type === type).length
-    const node: CanvasNode = {
-      id: `node-${type}-${Date.now()}`,
-      type,
-      title: count ? `${template.title} ${count + 1}` : template.title,
-      position: at
-        ? /* 双击创建：节点中心对准双击点（翻译参考项目行为） */
-          { x: Math.round(at.x - template.width / 2), y: Math.round(at.y - template.height / 2) }
-        : suggestCanvasNodePosition(
-          activeDocument.nodes,
-          template,
-          {
-            x: Math.round((180 - activeDocument.viewport.x) / activeDocument.viewport.k + count * 32),
-            y: Math.round((140 - activeDocument.viewport.y) / activeDocument.viewport.k + count * 32),
-          },
-        ),
-      width: template.width,
-      height: template.height,
-      inputs: template.inputs ? clonePorts(template.inputs) : undefined,
-      outputs: template.outputs ? clonePorts(template.outputs) : undefined,
-      metadata: { ...template.metadata },
-    }
-    const nextConnections = [...activeDocument.connections]
-    if (connectFrom) {
-      const sourceNode = activeDocument.nodes.find((item) => item.id === connectFrom.nodeId)
-      const targetPort = (node.inputs || [])[0]
-      if (sourceNode && targetPort) {
-        /* 「引用该节点生成」允许跨类型连线（image→text 等引用语义），不走严格 dataType 校验 */
-        nextConnections.push({
-          id: `conn-${node.id}-${targetPort.id}-${Date.now()}`,
-          fromNodeId: sourceNode.id,
-          fromPortId: connectFrom.portId,
-          toNodeId: node.id,
-          toPortId: targetPort.id,
-          relation: 'reference',
-          type: 'references',
-          label: `${sourceNode.title} -> ${node.title}`,
-        })
-      }
-    }
-    patchActiveDocument({ nodes: [...activeDocument.nodes, node], connections: nextConnections }, { history: true })
-    setSelectedNodeIds([node.id])
-    return node.id
-  }
+  /** D3-4：节点增删改/连线/派生/图片编辑入口的依赖装配点。 */
+  const nodeOpsCtx = (): CanvasNodeOpsContext => ({
+    activeDocument,
+    activeDocumentRef,
+    selectedNodeIds,
+    patchActiveDocument,
+    commitNodesAndConnections,
+    setSelectedNodeIds,
+    setSelectedConnectionId,
+    setImageEditState,
+    navigate,
+    message,
+  })
+
+
+  const addNode = (type: CanvasNodeType, at?: { x: number; y: number }, connectFrom?: { nodeId: string; portId: string }) => addNodeOp(nodeOpsCtx(), type, at, connectFrom)
 
   /* AI 拆镜：确认后的分镜 → 3 列镜头卡网格 + 一张分镜表，排在剧本节点右侧并连线。
      镜头卡不新增节点类型，直接复用图片节点（`metadata.shot` 记组/镜号/时长/画幅/景别）：
@@ -1653,246 +1636,37 @@ export default function CanvasPage() {
   const importMediaPickerSelections = (picker: CanvasNode) => importMediaPickerSelectionsOp(mediaImportCtx(), picker)
 
   /* 删除一条连线（点选后 Delete / 中点 × / 右键）。走 history，Ctrl+Z 能撤回。 */
-  const deleteConnection = (connectionId: string) => {
-    const document = activeDocumentRef.current
-    if (!document) return
-    if (!document.connections.some((connection) => connection.id === connectionId)) return
-    patchActiveDocument(
-      { connections: document.connections.filter((connection) => connection.id !== connectionId) },
-      { history: true },
-    )
-    setSelectedConnectionId(null)
-    message.success('已删除连线，Ctrl+Z 可撤销')
-  }
+  const deleteConnection = (connectionId: string) => deleteConnectionOp(nodeOpsCtx(), connectionId)
 
-  const deleteSelectedNode = (ids?: string[]) => {    const target = ids && ids.length ? ids : selectedNodeIds
-    if (!activeDocument || !target.length) return
-    patchActiveDocument({
-      nodes: activeDocument.nodes.filter((node) => !target.includes(node.id)),
-      connections: activeDocument.connections.filter(
-        (connection) => !target.includes(connection.fromNodeId) && !target.includes(connection.toNodeId),
-      ),
-    }, { history: true })
-    setSelectedNodeIds([])
-  }
+  const deleteSelectedNode = (ids?: string[]) => deleteSelectedNodeOp(nodeOpsCtx(), ids)
 
-  const connectSelectionTo = (targetId: string) => {
-    if (!activeDocument || selectedNodeIds.length !== 1 || selectedNodeIds[0] === targetId) return
-    const fromNodeId = selectedNodeIds[0]
-    const existing = activeDocument.connections.some((item) => item.fromNodeId === fromNodeId && item.toNodeId === targetId)
-    if (existing) {
-      message.info('这两个节点已经连接')
-      return
-    }
-    const sourceNode = activeDocument.nodes.find((node) => node.id === fromNodeId)
-    const targetNode = activeDocument.nodes.find((node) => node.id === targetId)
-    if (!sourceNode || !targetNode) return
-    const connection = createCanvasConnection(`conn-${Date.now()}`, sourceNode, targetNode, {
-      relation: 'context',
-      type: 'feeds',
-      label: '连接',
-    })
-    if (!connection) {
-      message.warning('节点没有可匹配的输入或输出端口，无法建立运行连线')
-      return
-    }
-    patchActiveDocument({ connections: [...activeDocument.connections, connection] }, { history: true })
-  }
+  const connectSelectionTo = (targetId: string) => connectSelectionToOp(nodeOpsCtx(), targetId)
 
-  const connectCanvasPorts = (connectionRequest: Pick<CanvasConnection, 'fromNodeId' | 'fromPortId' | 'toNodeId' | 'toPortId'>) => {
-    const document = activeDocumentRef.current
-    if (!document) return
-    const sourceNode = document.nodes.find((node) => node.id === connectionRequest.fromNodeId)
-    const targetNode = document.nodes.find((node) => node.id === connectionRequest.toNodeId)
-    if (!sourceNode || !targetNode) return
-    const exists = document.connections.some((connection) => (
-      connection.fromNodeId === connectionRequest.fromNodeId
-      && connection.fromPortId === connectionRequest.fromPortId
-      && connection.toNodeId === connectionRequest.toNodeId
-      && connection.toPortId === connectionRequest.toPortId
-    ))
-    if (exists) {
-      message.info('这两个变量端口已经连线')
-      return
-    }
-    const connection = createCanvasPortConnection(
-      `conn-${Date.now()}`,
-      sourceNode,
-      connectionRequest.fromPortId,
-      targetNode,
-      connectionRequest.toPortId,
-    )
-    if (!connection) {
-      message.warning('端口类型不兼容，无法建立连线')
-      return
-    }
-    patchActiveDocument({ connections: [...document.connections, connection] }, { history: true })
-  }
+  const connectCanvasPorts = (connectionRequest: Pick<CanvasConnection, 'fromNodeId' | 'fromPortId' | 'toNodeId' | 'toPortId'>) => connectCanvasPortsOp(nodeOpsCtx(), connectionRequest)
 
-  const createGenerationNodeFromSource = (sourceNode: CanvasNode) => {
-    if (!activeDocument) return
-    const template = NODE_TEMPLATES.find((item) => item.type === 'image_model')
-    if (!template) return
-    const sourceMeta = sourceNode.metadata || {}
-    const sourceText = String(sourceMeta.content || sourceMeta.prompt || sourceMeta.assetTitle || sourceNode.title || '').trim()
-    const sourceImageUrl = canvasNodeImageUrl(sourceNode)
-    const isImageSource = Boolean(sourceImageUrl) && (isImageLikeCanvasNode(sourceNode) || sourceNode.type === 'image_model')
-    const prompt = isImageSource
-      ? String(sourceMeta.prompt || '基于这张图继续生成或改图。').trim()
-      : sourceText
-    const node: CanvasNode = {
-      id: `node-image_model-${Date.now()}`,
-      type: 'image_model',
-      title: isImageSource ? '图片改图配置' : '文本生图配置',
-      position: {
-        x: sourceNode.position.x + sourceNode.width + 120,
-        y: sourceNode.position.y,
-      },
-      width: template.width,
-      height: template.height,
-      inputs: template.inputs ? clonePorts(template.inputs) : undefined,
-      outputs: template.outputs ? clonePorts(template.outputs) : undefined,
-      metadata: {
-        ...template.metadata,
-        ...pickPromptReferenceMetadata(sourceMeta),
-        prompt,
-        sourceNodeId: sourceNode.id,
-        sourceNodeTitle: sourceNode.title,
-        mode: isImageSource ? 'image_to_image' : 'text_to_image',
-      },
-    }
-    const connection = createCanvasConnection(`conn-generation-${Date.now()}`, sourceNode, node, {
-      relation: isImageSource ? 'reference' : 'generation',
-      type: isImageSource ? 'references' : 'feeds',
-      label: isImageSource ? '参考图' : '生图提示',
-    })
-    if (!connection) {
-      message.warning('来源节点没有可用于生图的输出端口')
-      return
-    }
-    patchActiveDocument({
-      nodes: [...activeDocument.nodes, node],
-      connections: [...activeDocument.connections, connection],
-    }, { history: true })
-    setSelectedNodeIds([node.id])
-    message.success(isImageSource ? '已创建图片改图配置节点' : '已创建文本生图配置节点')
-  }
+  const createGenerationNodeFromSource = (sourceNode: CanvasNode) => createGenerationNodeFromSourceOp(nodeOpsCtx(), sourceNode)
 
   /**
    * 送进完整图片编辑器。
    * `tool` 是落地 tab（加文字 / 水印 / 画图 / 字符画 / Base64 / 压缩）——
    * 这 6 项本体早就做完了，只是画布上没入口；不带 tab 等于让用户进去自己找。
    */
-  const openImageEditorFromCanvasNode = (sourceNode: CanvasNode, tool?: string) => {
-    if (!activeDocument) return
-    const imageUrl = canvasNodeImageUrl(sourceNode)
-    if (!imageUrl) {
-      message.warning('Choose or generate an image before opening the full editor.')
-      return
-    }
-    launchCanvasImageEditor({
-      documentId: activeDocument.id,
-      sourceNodeId: sourceNode.id,
-      sourceAssetId: String(sourceNode.metadata?.assetId || ''),
-      sourceTitle: sourceNode.title,
-      imageUrl,
-      tool,
-      createdAt: nowIso(),
-    })
-    navigate('/image-editor')
-  }
+  const openImageEditorFromCanvasNode = (sourceNode: CanvasNode, tool?: string) => openImageEditorFromCanvasNodeOp(nodeOpsCtx(), sourceNode, tool)
 
   /**
    * 复制节点（参考项目「复制一张」/ 输出组）。
    * 只复制节点本身，**不复制连线**：复制一张图是为了再改一版，连到哪儿得用户自己决定；
    * 顺手连上原节点的上下游会在画布上凭空多出两条看起来「本来就该有」的线。
    */
-  const duplicateCanvasNode = (sourceNode: CanvasNode) => {
-    const document = activeDocumentRef.current || activeDocument
-    if (!document) return
-    const offset = 32
-    const copy: CanvasNode = {
-      ...sourceNode,
-      id: `node-copy-${Date.now()}`,
-      title: `${sourceNode.title} 副本`,
-      position: { x: sourceNode.position.x + offset, y: sourceNode.position.y + offset },
-      metadata: structuredClone
-        ? structuredClone(sourceNode.metadata || {})
-        : JSON.parse(JSON.stringify(sourceNode.metadata || {})),
-    }
-    commitNodesAndConnections(document, [...document.nodes, copy], document.connections)
-    setSelectedNodeIds([copy.id])
-    message.success('已复制一份（落在原节点右下方，可拖动挑位置）')
-  }
+  const duplicateCanvasNode = (sourceNode: CanvasNode) => duplicateCanvasNodeOp(nodeOpsCtx(), sourceNode)
 
-  const createImageTransformNodeFromSource = (sourceNode: CanvasNode) => {
-    if (!activeDocument) return
-    if (!isImageLikeCanvasNode(sourceNode) || !canvasNodeImageUrl(sourceNode)) {
-      message.warning('请先选择一张可用图片，再创建处理节点')
-      return
-    }
-    const template = NODE_TEMPLATES.find((item) => item.type === 'image_transform')
-    if (!template) return
-    const node: CanvasNode = {
-      id: `node-image-transform-${Date.now()}`,
-      type: 'image_transform',
-      title: '图片处理',
-      position: {
-        x: sourceNode.position.x + sourceNode.width + 96,
-        y: sourceNode.position.y,
-      },
-      width: template.width,
-      height: template.height,
-      inputs: template.inputs ? clonePorts(template.inputs) : undefined,
-      outputs: template.outputs ? clonePorts(template.outputs) : undefined,
-      metadata: {
-        ...template.metadata,
-        sourceNodeId: sourceNode.id,
-        sourceNodeTitle: sourceNode.title,
-      },
-    }
-    const connection = createCanvasConnection(`conn-image-transform-${Date.now()}`, sourceNode, node, {
-      relation: 'sequence',
-      type: 'feeds',
-      label: '处理图片',
-    })
-    if (!connection) {
-      message.warning('当前图片节点没有可用图片输出端口')
-      return
-    }
-    patchActiveDocument({
-      nodes: [...activeDocument.nodes, node],
-      connections: [...activeDocument.connections, connection],
-    }, { history: true })
-    setSelectedNodeIds([node.id])
-    message.success('已创建图片处理节点')
-  }
+  const createImageTransformNodeFromSource = (sourceNode: CanvasNode) => createImageTransformNodeFromSourceOp(nodeOpsCtx(), sourceNode)
   /* ---------- 编辑弹窗族 · 第一刀：裁剪 / 蒙版（2026-12-05） ---------- */
 
   /** 把节点图读成弹窗可用的 data URL：本机相对地址直取，外部地址走图片代理（代理带 CORS 头）。 */
-  const readNodeImageForDialog = async (url: string): Promise<string> => {
-    const value = String(url || '').trim()
-    if (!value) throw new Error('节点还没有图片')
-    if (value.startsWith('data:')) return value
-    const response = await fetch(canvasReadableImageUrl(value), { credentials: 'include' })
-    if (!response.ok) throw new Error(`图片读取失败 (${response.status})`)
-    const blob = await response.blob()
-    return await readFileAsDataUrl(new File([blob], 'canvas-image', { type: blob.type || 'image/png' }))
-  }
+  const readNodeImageForDialog = (url: string) => readNodeImageForDialogOp(url)
 
-  const openImageEditDialog = async (node: CanvasNode, mode: 'crop' | 'mask' | 'split' | 'upscale' | 'angle' | 'adjust') => {
-    const url = canvasNodeImageUrl(node)
-    if (!url) {
-      message.warning('节点还没有图片')
-      return
-    }
-    try {
-      const dataUrl = await readNodeImageForDialog(url)
-      setImageEditState({ mode, nodeId: node.id, dataUrl })
-    } catch (error) {
-      message.error(error instanceof Error ? `打开失败：${error.message}` : '打开失败：图片读不到')
-    }
-  }
+  const openImageEditDialog = (node: CanvasNode, mode: 'crop' | 'mask' | 'split' | 'upscale' | 'angle' | 'adjust') => openImageEditDialogOp(nodeOpsCtx(), node, mode)
 
   /** 提交一次节点新增（同时同步 ref，runNode 立刻读得到最新文档）。 */
   const commitNodesAndConnections = (document: CanvasDocument, nodes: CanvasNode[], connections: CanvasConnection[]) => {
