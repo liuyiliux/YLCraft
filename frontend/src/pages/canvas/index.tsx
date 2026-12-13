@@ -144,6 +144,156 @@ import type {
   CanvasNodeStatus,
   CanvasViewport,
 } from '../../components/canvas/types'
+import {
+  canvasPageStyle,
+  canvasTopLeftStyle,
+  canvasTopRightStyle,
+  canvasIconButtonStyle,
+  canvasTitleInputStyle,
+  canvasSavedTextStyle,
+  canvasMetricTagStyle,
+  canvasShotStatsTagStyle,
+  canvasPillButtonStyle,
+  canvasTopActionButtonStyle,
+  canvasDockStyle,
+  canvasDockButtonStyle,
+  canvasDockDividerStyle,
+  canvasWorkspaceStyle,
+  canvasSurfacePaneStyle,
+  canvasInspectorRailStyle,
+  canvasSelectionHudStyle,
+  canvasInspectorCollapsedStyle,
+  canvasInspectorRailButtonStyle,
+  canvasInspectorStatusDotStyle,
+  canvasInspectorCollapsedLabelStyle,
+  canvasHudHeaderStyle,
+  canvasHudEyebrowStyle,
+  canvasHudActionRowStyle,
+  canvasHudTitleInputStyle,
+  nodeHeaderIconStyle,
+  nodeRolePillStyle,
+  imageNodeMediaBadgeStyle,
+  imageNodePortOverlayStyle,
+  imageNodeEmptyPortRailStyle,
+  canvasEdgePortStyle,
+  canvasEdgePortInputStyle,
+  canvasEdgePortOutputStyle,
+  canvasEdgePortLabelStyle,
+  canvasEdgePortInputLabelStyle,
+  canvasEdgePortOutputLabelStyle,
+  imageNodeEmptyBodyStyle,
+  imageNodeEmptyContentStyle,
+  nodeCardHeaderStyle,
+  nodeTypeTagStyle,
+  nodeStatusPillStyle,
+  nodeStatusDotMiniStyle,
+  nodeCardTitleStyle,
+  nodeCardSubtitleStyle,
+  nodeCardIdStyle,
+  nodeVariableStripStyle,
+  nodeVariableStripFloatingStyle,
+  nodeVariableRowStyle,
+  nodeVariablePortListStyle,
+  nodeVariableDirectionStyle,
+  nodeVariableChipWrapStyle,
+  nodeVariableChipStyle,
+  nodeVariableDirectionOutputStyle,
+  nodeVariableChipContentStyle,
+  nodeVariableLabelStyle,
+  nodeVariableMetaStyle,
+  nodeVariableInputChipStyle,
+  nodeVariableOutputChipStyle,
+  nodeVariablePortDotStyle,
+  nodeVariablePanelStyle,
+  nodeContractSummaryStyle,
+  nodeContractSummaryCompactStyle,
+  nodeContractCompactLabelStyle,
+  nodeContractCompactMetricStyle,
+  nodeContentSectionStyle,
+  nodeContentResultSectionStyle,
+  nodeContentSectionLabelStyle,
+  nodeContentSectionBodyStyle,
+  nodeContractColumnStyle,
+  nodeContractColumnLabelStyle,
+  nodeContractBadgeStyle,
+  nodeContractKindDotStyle,
+  nodeContractPortLabelStyle,
+  nodeContractTypeLabelStyle,
+  nodeContractStateStyle,
+  workflowPlanPanelStyle,
+  workflowPlanHeaderStyle,
+  workflowPlanListStyle,
+  workflowTracePanelStyle,
+  workflowTraceListStyle,
+  workflowTraceItemStyle,
+  workflowPlanItemStyle,
+  workflowPlanIndexStyle,
+  inputMappingRowStyle,
+  inputMappingControlGridStyle,
+  mediaPickerCardStyle,
+  mediaPickerControlStyle,
+  mediaPickerActionRowStyle,
+  mediaPickerPreviewStyle,
+  mediaPickerImageStyle,
+  mediaPickerKindStyle,
+  mediaPickerMetaStyle,
+  mediaPickerTitleStyle,
+  mediaPickerUrlStyle,
+  generationComposerStyle,
+  generationPromptBoxStyle,
+  generationPromptInputStyle,
+  generationControlGridStyle,
+  generationModelControlStyle,
+  generationSizeSelectStyle,
+  generationPromptLibraryButtonStyle,
+  generationResultRailStyle,
+  generationResultRailHeaderStyle,
+  generationResultGridStyle,
+  generationResultImageWrapStyle,
+  generationResultImageStyle,
+  generationResultOverflowStyle,
+  generationRunActionRowStyle,
+  generationDirectRunButtonStyle,
+  generationRunButtonStyle,
+  imageBackendPickerStyle,
+  imageBackendPickerButtonStyle,
+  imageBackendPickerLabelStyle,
+  imageBackendPickerChevronStyle,
+  imageBackendPickerMenuStyle,
+  imageBackendPickerOptionStyle,
+  imageBackendPickerOptionActiveStyle,
+  imageBackendPickerModelStyle,
+  imageBackendPickerEmptyStyle,
+  inlineNodeEditorShellStyle,
+  inlineNodeTextAreaStyle,
+  inlineNodeInputStyle,
+  inlineNodeControlGridStyle,
+  inlineSearchEditorStyle,
+  nodeActionRowStyle,
+  nodePrimaryActionButtonStyle,
+  generationBatchHintStyle,
+  generationPromptGuideStyle,
+  generationBatchStateStyle,
+  generationBatchModeControlStyle,
+  generationBatchModeSelectStyle,
+  nodeSecondaryActionButtonStyle,
+  nodeOutputInlineStyle,
+  nodeOutputInlineElevatedStyle,
+  nodeOutputStatusDotStyle,
+  nodeOutputTitleStyle,
+  nodeOutputTimeStyle,
+  nodeOutputCopyButtonStyle,
+  nodeOutputTextStyle,
+  imageProvenanceStripStyle,
+  imageProvenanceLeadStyle,
+  imageProvenanceDetailStyle,
+  imageProvenanceAssetStyle,
+  imageProvenanceTransientStyle,
+  imagePromptOverlayStackStyle,
+  imagePromptReferenceBadgeStyle,
+  imagePromptEditorOverlayStyle,
+  imagePromptInlineTextAreaStyle,
+} from '../../components/canvas/canvasStyles'
 
 const { Text } = Typography
 
@@ -9556,1282 +9706,4 @@ function dataTypeHandleColor(type: CanvasResourceInput['type'] | string) {
     any: '#c9c5bd',
   }
   return colors[type] || colors.any
-}
-
-const canvasPageStyle: CSSProperties = {
-  position: 'relative',
-  height: 'calc(100vh - 104px)',
-  minHeight: 700,
-  overflow: 'hidden',
-  borderRadius: 8,
-  background: '#151411',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.035), 0 16px 52px rgba(0,0,0,0.2)',
-}
-
-const canvasTopLeftStyle: CSSProperties = {
-  position: 'absolute',
-  left: 18,
-  top: 16,
-  zIndex: 12,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  minHeight: 32,
-  padding: '4px 7px',
-  border: '1px solid rgba(255,255,255,0.09)',
-  borderRadius: 7,
-  background: 'rgba(25,23,20,0.86)',
-  color: '#f2eee6',
-  boxShadow: '0 12px 30px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.05)',
-  backdropFilter: 'blur(12px)',
-}
-
-const canvasTopRightStyle: CSSProperties = {
-  position: 'absolute',
-  right: 18,
-  top: 16,
-  zIndex: 12,
-  display: 'flex',
-  alignItems: 'center',
-  gap: 8,
-}
-
-const canvasIconButtonStyle: CSSProperties = {
-  color: '#f2eee6',
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(255,255,255,0.04)',
-}
-
-const canvasTitleInputStyle: CSSProperties = {
-  width: 180,
-  color: '#f2eee6',
-  fontWeight: 600,
-  paddingInline: 4,
-}
-
-const canvasSavedTextStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.56)',
-  fontSize: 12,
-  paddingRight: 6,
-}
-
-const canvasMetricTagStyle: CSSProperties = {
-  marginInlineEnd: 0,
-  borderRadius: 6,
-  borderColor: 'rgba(255,255,255,0.1)',
-  background: 'rgba(28,26,23,0.84)',
-  color: 'rgba(242,238,230,0.82)',
-  padding: '4px 10px',
-}
-
-/* 分镜统计（任务 26）：与节点数标签同款底，青色描边区分「这是分镜信息」 */
-const canvasShotStatsTagStyle: CSSProperties = {
-  ...canvasMetricTagStyle,
-  color: '#22d3ee',
-  borderColor: 'rgba(34,211,238,0.35)',
-  background: 'rgba(20,32,34,0.86)',
-}
-
-const canvasPillButtonStyle: CSSProperties = {
-  borderRadius: 7,
-  borderColor: 'rgba(255,255,255,0.12)',
-  background: 'rgba(28,26,23,0.84)',
-  color: '#f2eee6',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-}
-
-const canvasTopActionButtonStyle: CSSProperties = {
-  ...canvasIconButtonStyle,
-  width: 30,
-  height: 30,
-  display: 'inline-grid',
-  placeItems: 'center',
-}
-
-const canvasDockStyle: CSSProperties = {
-  position: 'absolute',
-  left: '50%',
-  bottom: 20,
-  zIndex: 12,
-  transform: 'translateX(-50%)',
-  display: 'flex',
-  alignItems: 'center',
-  gap: 5,
-  padding: '7px 8px',
-  borderRadius: 8,
-  border: '1px solid rgba(255,255,255,0.12)',
-  background: 'rgba(25,23,20,0.9)',
-  boxShadow: '0 14px 34px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.05)',
-  backdropFilter: 'blur(12px)',
-}
-
-const canvasDockButtonStyle: CSSProperties = {
-  width: 32,
-  height: 32,
-  color: '#f2eee6',
-  borderRadius: 6,
-  display: 'inline-grid',
-  placeItems: 'center',
-}
-
-const canvasDockDividerStyle: CSSProperties = {
-  width: 1,
-  height: 22,
-  margin: '0 4px',
-  background: 'rgba(255,255,255,0.14)',
-}
-
-const canvasWorkspaceStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  display: 'flex',
-  minWidth: 0,
-  overflow: 'hidden',
-}
-
-const canvasSurfacePaneStyle: CSSProperties = {
-  position: 'relative',
-  minWidth: 0,
-  flex: '1 1 auto',
-  overflow: 'hidden',
-}
-
-const canvasInspectorRailStyle: CSSProperties = {
-  flex: '0 0 auto',
-  minWidth: 0,
-  alignSelf: 'stretch',
-  margin: '68px 16px 16px 0',
-  overflow: 'hidden',
-  borderRadius: 8,
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(25,23,20,0.9)',
-  color: '#f2eee6',
-  boxShadow: '0 14px 36px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.05)',
-  backdropFilter: 'blur(12px)',
-  transition: 'width 180ms cubic-bezier(0.16, 1, 0.3, 1)',
-}
-
-const canvasSelectionHudStyle: CSSProperties = {
-  height: '100%',
-  overflow: 'auto',
-  padding: 12,
-}
-
-const canvasInspectorCollapsedStyle: CSSProperties = {
-  height: '100%',
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  gap: 10,
-  padding: '8px 4px',
-}
-
-const canvasInspectorRailButtonStyle: CSSProperties = {
-  color: '#f2eee6',
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(255,255,255,0.04)',
-}
-
-const canvasInspectorStatusDotStyle: CSSProperties = {
-  width: 7,
-  height: 7,
-  borderRadius: '50%',
-  boxShadow: '0 0 0 3px rgba(255,255,255,0.05)',
-}
-
-const canvasInspectorCollapsedLabelStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.52)',
-  fontSize: 10,
-  lineHeight: 1,
-  writingMode: 'vertical-rl',
-  textOrientation: 'mixed',
-  userSelect: 'none',
-}
-
-const canvasHudHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 8,
-}
-
-const canvasHudEyebrowStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.46)',
-  fontSize: 11,
-}
-
-const canvasHudActionRowStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  paddingTop: 2,
-}
-
-const canvasHudTitleInputStyle: CSSProperties = {
-  color: '#f2eee6',
-  fontSize: 16,
-  fontWeight: 700,
-  padding: '2px 0',
-}
-
-const nodeHeaderIconStyle: CSSProperties = {
-  width: 26,
-  height: 26,
-  display: 'grid',
-  placeItems: 'center',
-  borderRadius: 6,
-  border: '1px solid rgba(255,255,255,0.11)',
-  background: 'rgba(255,255,255,0.045)',
-  color: 'rgba(242,238,230,0.78)',
-  fontSize: 13,
-}
-
-const nodeRolePillStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  height: 18,
-  padding: '0 6px',
-  borderRadius: 4,
-  border: '1px solid',
-  background: 'rgba(255,255,255,0.035)',
-  fontSize: 9,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  letterSpacing: 0,
-  textTransform: 'uppercase',
-}
-
-const imageNodeMediaBadgeStyle: CSSProperties = {
-  position: 'absolute',
-  left: 8,
-  top: 8,
-  zIndex: 2,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 5,
-  padding: '4px 6px',
-  borderRadius: 4,
-  border: '1px solid rgba(255,255,255,0.17)',
-  background: 'rgba(10,12,12,0.68)',
-  color: 'rgba(245,248,248,0.88)',
-  fontSize: 10,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  backdropFilter: 'blur(10px)',
-}
-
-const imageNodePortOverlayStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  zIndex: 5,
-  pointerEvents: 'none',
-}
-
-const imageNodeEmptyPortRailStyle: CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  zIndex: 3,
-  pointerEvents: 'none',
-}
-
-const canvasEdgePortStyle: CSSProperties = {
-  position: 'absolute',
-  top: '50%',
-  zIndex: 4,
-  width: 14,
-  height: 14,
-  boxSizing: 'border-box',
-  borderRadius: '50%',
-  border: '3px solid',
-  transform: 'translateY(-50%)',
-  cursor: 'crosshair',
-  pointerEvents: 'auto',
-  touchAction: 'none',
-  transition: 'background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease',
-}
-
-const canvasEdgePortInputStyle: CSSProperties = { left: -7 }
-const canvasEdgePortOutputStyle: CSSProperties = { right: -7 }
-
-const canvasEdgePortLabelStyle: CSSProperties = {
-  position: 'absolute',
-  top: '50%',
-  padding: '3px 5px',
-  borderRadius: 4,
-  background: 'rgba(12,13,14,0.78)',
-  border: '1px solid rgba(255,255,255,0.12)',
-  color: 'rgba(245,248,248,0.72)',
-  fontSize: 10,
-  lineHeight: 1.1,
-  whiteSpace: 'nowrap',
-  opacity: 0,
-  pointerEvents: 'none',
-  transition: 'opacity 120ms ease',
-}
-
-const canvasEdgePortInputLabelStyle: CSSProperties = { left: 18, transform: 'translateY(-50%)' }
-const canvasEdgePortOutputLabelStyle: CSSProperties = { right: 18, transform: 'translateY(-50%)' }
-
-const imageNodeEmptyBodyStyle: CSSProperties = {
-  minWidth: 0,
-  width: '100%',
-  display: 'grid',
-  justifyItems: 'stretch',
-  alignItems: 'center',
-  alignSelf: 'stretch',
-  color: 'var(--textSecondary)',
-}
-
-const imageNodeEmptyContentStyle: CSSProperties = {
-  minWidth: 0,
-  width: '100%',
-  display: 'grid',
-  justifyItems: 'stretch',
-  gap: 8,
-}
-
-const nodeCardHeaderStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '26px minmax(0, 1fr)',
-  gap: 8,
-  alignItems: 'start',
-  padding: '1px 0 7px 8px',
-  borderLeft: '2px solid transparent',
-}
-
-const nodeTypeTagStyle: CSSProperties = {
-  marginInlineEnd: 0,
-  borderRadius: 6,
-  fontSize: 11,
-  lineHeight: 1.35,
-}
-
-const nodeStatusPillStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 5,
-  height: 20,
-  padding: '0 7px',
-  borderRadius: 5,
-  border: '1px solid rgba(255,255,255,0.11)',
-  background: 'rgba(255,255,255,0.04)',
-  color: 'rgba(242,238,230,0.72)',
-  fontSize: 11,
-  lineHeight: 1,
-}
-
-const nodeStatusDotMiniStyle: CSSProperties = {
-  width: 6,
-  height: 6,
-  borderRadius: 999,
-}
-
-const nodeCardTitleStyle: CSSProperties = {
-  display: 'block',
-  marginTop: 5,
-  color: '#f2eee6',
-  fontSize: 13,
-  fontWeight: 700,
-  lineHeight: 1.25,
-}
-
-const nodeCardSubtitleStyle: CSSProperties = {
-  display: 'block',
-  marginTop: 3,
-  color: 'rgba(242,238,230,0.48)',
-  fontSize: 11,
-  lineHeight: 1.35,
-}
-
-const nodeCardIdStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.24)',
-  fontSize: 10,
-  lineHeight: 1.4,
-  maxWidth: 88,
-  overflow: 'visible',
-  whiteSpace: 'nowrap',
-}
-
-const nodeVariableStripStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  maxWidth: 'calc(100% + 24px)',
-  justifySelf: 'stretch',
-  alignSelf: 'stretch',
-  width: 'calc(100% + 24px)',
-  minWidth: 0,
-  boxSizing: 'border-box',
-  gap: 4,
-  marginInline: -12,
-  padding: '6px 8px',
-  borderRadius: 6,
-  border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(12,12,11,0.34)',
-}
-
-const nodeVariableStripFloatingStyle: CSSProperties = {
-  ...nodeVariableStripStyle,
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  width: '100%',
-  marginInline: 0,
-  padding: 0,
-  gap: 3,
-  border: 'none',
-  borderRadius: 0,
-  borderTop: '1px solid rgba(255,255,255,0.14)',
-  borderBottom: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(12,13,14,0.72)',
-}
-
-const nodeVariableRowStyle: CSSProperties = {
-  position: 'relative',
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  alignItems: 'center',
-  width: '100%',
-  minWidth: 0,
-  justifySelf: 'stretch',
-}
-
-const nodeVariablePortListStyle: CSSProperties = {
-  display: 'grid',
-  gap: 4,
-  width: '100%',
-  minWidth: 0,
-  justifySelf: 'stretch',
-}
-
-const nodeVariableDirectionStyle: CSSProperties = {
-  position: 'absolute',
-  left: 9,
-  top: '50%',
-  zIndex: 1,
-  transform: 'translateY(-50%)',
-  color: 'rgba(242,238,230,0.44)',
-  fontSize: 9,
-  fontWeight: 700,
-  letterSpacing: 0,
-  fontVariantNumeric: 'tabular-nums',
-  pointerEvents: 'none',
-}
-
-const nodeVariableChipWrapStyle: CSSProperties = {
-  position: 'relative',
-  display: 'block',
-  width: '100%',
-  minWidth: 0,
-}
-
-const nodeVariableChipStyle: CSSProperties = {
-  display: 'block',
-  width: '100%',
-  minWidth: 0,
-  boxSizing: 'border-box',
-  overflow: 'visible',
-  whiteSpace: 'nowrap',
-  padding: '2px 8px',
-  borderRadius: 5,
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(255,255,255,0.035)',
-  fontSize: 11,
-  lineHeight: 1.45,
-}
-
-const nodeVariableDirectionOutputStyle: CSSProperties = {
-  left: 'auto',
-  right: 9,
-}
-
-const nodeVariableChipContentStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  alignItems: 'center',
-  gap: 8,
-  minWidth: 0,
-}
-
-const nodeVariableLabelStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-}
-
-const nodeVariableMetaStyle: CSSProperties = {
-  flex: 'none',
-  color: 'rgba(242,238,230,0.42)',
-  fontSize: 9,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  lineHeight: 1,
-  textTransform: 'uppercase',
-  whiteSpace: 'nowrap',
-}
-
-const nodeVariableInputChipStyle: CSSProperties = {
-  position: 'relative',
-  paddingLeft: 34,
-  cursor: 'default',
-}
-
-const nodeVariableOutputChipStyle: CSSProperties = {
-  position: 'relative',
-  paddingRight: 34,
-  textAlign: 'right',
-  cursor: 'default',
-}
-
-const nodeVariablePortDotStyle: CSSProperties = {
-  position: 'absolute',
-  top: '50%',
-  zIndex: 3,
-  width: 12,
-  height: 12,
-  borderRadius: '50%',
-  border: '3px solid',
-  backgroundClip: 'padding-box',
-  transform: 'translateY(-50%)',
-  boxSizing: 'border-box',
-  cursor: 'crosshair',
-  touchAction: 'none',
-  transition: 'background 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease',
-}
-
-const nodeVariablePanelStyle: CSSProperties = {
-  padding: 10,
-  borderRadius: 12,
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(18,17,15,0.42)',
-}
-
-const nodeContractSummaryStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-  gap: 6,
-  width: '100%',
-  minWidth: 0,
-  padding: 7,
-  borderRadius: 8,
-  border: '1px solid rgba(255,255,255,0.08)',
-  background: 'rgba(11,12,13,0.28)',
-}
-
-const nodeContractSummaryCompactStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: 6,
-  width: '100%',
-  minWidth: 0,
-  padding: '5px 7px',
-  borderRadius: 6,
-  border: '1px solid rgba(255,255,255,0.075)',
-  background: 'rgba(12,12,11,0.24)',
-}
-
-const nodeContractCompactLabelStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.38)',
-  fontSize: 9,
-  fontWeight: 800,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  letterSpacing: 0,
-}
-
-const nodeContractCompactMetricStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.7)',
-  fontSize: 10,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-}
-
-const nodeContentSectionStyle: CSSProperties = {
-  display: 'grid',
-  gap: 6,
-  minWidth: 0,
-  paddingTop: 7,
-  borderTop: '1px solid rgba(255,255,255,0.08)',
-}
-
-const nodeContentResultSectionStyle: CSSProperties = {
-  borderTopColor: 'rgba(116,198,192,0.26)',
-}
-
-const nodeContentSectionLabelStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.4)',
-  fontSize: 9,
-  fontWeight: 800,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  lineHeight: 1,
-  letterSpacing: 0,
-}
-
-const nodeContentSectionBodyStyle: CSSProperties = {
-  display: 'grid',
-  gap: 6,
-  minWidth: 0,
-}
-
-const nodeContractColumnStyle: CSSProperties = {
-  display: 'grid',
-  gap: 4,
-  minWidth: 0,
-}
-
-const nodeContractColumnLabelStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.42)',
-  fontSize: 9,
-  fontWeight: 800,
-  letterSpacing: 0,
-  lineHeight: 1,
-}
-
-const nodeContractBadgeStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '8px minmax(0, 1fr) auto',
-  alignItems: 'center',
-  gap: 5,
-  minWidth: 0,
-  padding: '3px 5px',
-  borderRadius: 5,
-  border: '1px solid',
-  background: 'rgba(255,255,255,0.035)',
-  fontSize: 10,
-  lineHeight: 1.2,
-}
-
-const nodeContractKindDotStyle: CSSProperties = {
-  width: 7,
-  height: 7,
-  borderRadius: 999,
-  boxShadow: '0 0 0 2px rgba(255,255,255,0.06)',
-}
-
-const nodeContractPortLabelStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-}
-
-const nodeContractTypeLabelStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.48)',
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-}
-
-const nodeContractStateStyle: CSSProperties = {
-  gridColumn: '2 / 4',
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  color: 'rgba(242,238,230,0.38)',
-  fontSize: 9,
-}
-
-const workflowPlanPanelStyle: CSSProperties = {
-  padding: 10,
-  borderRadius: 12,
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(18,17,15,0.34)',
-}
-
-const workflowPlanHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 8,
-}
-
-const workflowPlanListStyle: CSSProperties = {
-  display: 'grid',
-  gap: 5,
-}
-
-const workflowTracePanelStyle: CSSProperties = {
-  padding: 10,
-  borderRadius: 12,
-  border: '1px solid rgba(255,255,255,0.1)',
-  background: 'rgba(18,17,15,0.5)',
-}
-
-const workflowTraceListStyle: CSSProperties = {
-  display: 'grid',
-  gap: 6,
-}
-
-const workflowTraceItemStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '20px minmax(0, 1fr) auto',
-  gap: 7,
-  alignItems: 'center',
-  minWidth: 0,
-}
-
-const workflowPlanItemStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '20px auto minmax(0, 1fr) auto',
-  gap: 6,
-  alignItems: 'center',
-  minWidth: 0,
-}
-
-const workflowPlanIndexStyle: CSSProperties = {
-  width: 18,
-  height: 18,
-  display: 'inline-grid',
-  placeItems: 'center',
-  borderRadius: 999,
-  background: 'rgba(255,255,255,0.06)',
-  color: 'rgba(242,238,230,0.58)',
-  fontSize: 11,
-  fontVariantNumeric: 'tabular-nums',
-}
-
-const inputMappingRowStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-  gap: 6,
-  alignItems: 'center',
-  minWidth: 0,
-}
-
-const inputMappingControlGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) minmax(116px, 0.7fr)',
-  gap: 6,
-  alignItems: 'center',
-}
-
-const mediaPickerCardStyle: CSSProperties = {
-  display: 'grid',
-  gap: 8,
-}
-
-const mediaPickerControlStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-}
-
-const mediaPickerActionRowStyle: CSSProperties = {
-  display: 'flex',
-  justifyContent: 'flex-end',
-  gap: 6,
-}
-
-const mediaPickerPreviewStyle: CSSProperties = {
-  minHeight: 68,
-  display: 'grid',
-  gridTemplateColumns: '62px minmax(0, 1fr)',
-  gap: 8,
-  alignItems: 'center',
-  padding: 6,
-  borderRadius: 14,
-  border: '1px solid var(--yl-node-stroke, #44403c)',
-  background: 'var(--yl-node-panel, rgba(12,11,10,0.42))',
-}
-
-const mediaPickerImageStyle: CSSProperties = {
-  width: 62,
-  height: 54,
-  display: 'block',
-  objectFit: 'cover',
-  borderRadius: 4,
-}
-
-const mediaPickerKindStyle: CSSProperties = {
-  width: 62,
-  height: 54,
-  display: 'grid',
-  placeItems: 'center',
-  borderRadius: 10,
-  border: '1px solid var(--yl-node-stroke, #44403c)',
-  background: 'var(--yl-node-fill, rgba(12,11,10,0.42))',
-  color: 'var(--yl-node-muted, #9bc2ff)',
-  fontSize: 10,
-  fontWeight: 700,
-}
-
-const mediaPickerMetaStyle: CSSProperties = {
-  minWidth: 0,
-  display: 'grid',
-  gap: 4,
-}
-
-const mediaPickerTitleStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  color: 'var(--yl-node-text, #f2eee6)',
-  fontSize: 12,
-}
-
-const mediaPickerUrlStyle: CSSProperties = {
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  color: 'var(--yl-node-faint, rgba(242,238,230,0.48))',
-  fontSize: 10,
-}
-const generationComposerStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  width: '100%',
-  minWidth: 0,
-  maxWidth: '100%',
-  boxSizing: 'border-box',
-  gap: 10,
-}
-
-const generationPromptBoxStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  maxWidth: '100%',
-  boxSizing: 'border-box',
-  borderRadius: 12,
-  border: '1px solid rgba(255,255,255,0.12)',
-  background: 'rgba(18,17,15,0.44)',
-  isolation: 'isolate',
-  overflow: 'hidden',
-}
-
-const generationPromptInputStyle: CSSProperties = {
-  display: 'block',
-  border: 0,
-  boxShadow: 'none',
-  resize: 'none',
-  background: 'transparent',
-  color: '#f2eee6',
-  minWidth: 0,
-  width: '100%',
-  maxWidth: '100%',
-  boxSizing: 'border-box',
-  overflow: 'hidden',
-  padding: '10px 12px',
-}
-
-const generationControlGridStyle: CSSProperties = {
-  display: 'grid',
-  width: '100%',
-  minWidth: 0,
-  maxWidth: '100%',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  gap: 6,
-  alignItems: 'center',
-  boxSizing: 'border-box',
-}
-
-const generationModelControlStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) 88px',
-  minWidth: 0,
-  gap: 6,
-}
-
-const generationSizeSelectStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-}
-
-const generationPromptLibraryButtonStyle: CSSProperties = {
-  borderColor: 'rgba(255,255,255,0.12)',
-  background: 'rgba(255,255,255,0.045)',
-  color: 'rgba(242,238,230,0.86)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
-  whiteSpace: 'nowrap',
-}
-
-const generationResultRailStyle: CSSProperties = {
-  display: 'grid',
-  gap: 6,
-  minWidth: 0,
-  paddingTop: 2,
-}
-
-const generationResultRailHeaderStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 8,
-  color: 'rgba(242,238,230,0.52)',
-  fontSize: 10,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-}
-
-const generationResultGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-  gap: 5,
-  minWidth: 0,
-}
-
-const generationResultImageWrapStyle: CSSProperties = {
-  width: '100%',
-  height: 58,
-  overflow: 'hidden',
-  borderRadius: 6,
-  border: '1px solid rgba(255,255,255,0.12)',
-  background: 'rgba(12,11,10,0.44)',
-}
-
-const generationResultImageStyle: CSSProperties = {
-  width: '100%',
-  height: 58,
-  display: 'block',
-  objectFit: 'cover',
-}
-
-const generationResultOverflowStyle: CSSProperties = {
-  minWidth: 0,
-  height: 58,
-  display: 'grid',
-  placeItems: 'center',
-  borderRadius: 6,
-  border: '1px solid rgba(255,255,255,0.12)',
-  background: 'rgba(255,255,255,0.045)',
-  color: 'rgba(242,238,230,0.68)',
-  fontSize: 12,
-  fontVariantNumeric: 'tabular-nums',
-}
-
-const generationRunActionRowStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  gap: 6,
-  minWidth: 0,
-}
-
-const generationDirectRunButtonStyle: CSSProperties = {
-  width: 34,
-  height: 34,
-  borderRadius: 10,
-  borderColor: 'rgba(255,255,255,0.14)',
-  background: 'rgba(255,255,255,0.055)',
-  color: 'rgba(242,238,230,0.84)',
-}
-
-const generationRunButtonStyle: CSSProperties = {
-  width: '100%',
-  height: 34,
-  border: 0,
-  borderRadius: 10,
-  color: '#171512',
-  background: 'linear-gradient(180deg, #fffaf0, #c8c1b5)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.72), 0 10px 24px rgba(0,0,0,0.18)',
-}
-
-const imageBackendPickerStyle: CSSProperties = {
-  position: 'relative',
-  minWidth: 0,
-}
-
-const imageBackendPickerButtonStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  height: 24,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  alignItems: 'center',
-  gap: 6,
-  padding: '0 8px',
-  borderRadius: 7,
-  border: '1px solid rgba(255,255,255,0.12)',
-  background: 'rgba(255,255,255,0.045)',
-  color: 'rgba(242,238,230,0.88)',
-  cursor: 'pointer',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
-}
-
-const imageBackendPickerLabelStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  textAlign: 'left',
-  fontSize: 12,
-  lineHeight: 1,
-}
-
-const imageBackendPickerChevronStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.54)',
-  fontSize: 9,
-  lineHeight: 1,
-}
-
-const imageBackendPickerMenuStyle: CSSProperties = {
-  position: 'absolute',
-  zIndex: 40,
-  left: 0,
-  right: 0,
-  top: 28,
-  display: 'grid',
-  gap: 4,
-  maxHeight: 180,
-  overflowY: 'auto',
-  padding: 5,
-  borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(28,26,23,0.98)',
-  boxShadow: '0 18px 38px rgba(0,0,0,0.36), inset 0 1px 0 rgba(255,255,255,0.06)',
-}
-
-const imageBackendPickerOptionStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: 2,
-  padding: '7px 8px',
-  border: 0,
-  borderRadius: 7,
-  background: 'transparent',
-  color: 'rgba(242,238,230,0.84)',
-  textAlign: 'left',
-  cursor: 'pointer',
-}
-
-const imageBackendPickerOptionActiveStyle: CSSProperties = {
-  background: 'rgba(232,226,216,0.16)',
-  color: '#fff7e8',
-}
-
-const imageBackendPickerModelStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  color: 'rgba(242,238,230,0.48)',
-  fontSize: 11,
-}
-
-const imageBackendPickerEmptyStyle: CSSProperties = {
-  padding: '8px',
-  color: 'rgba(242,238,230,0.48)',
-  fontSize: 12,
-}
-
-const inlineNodeEditorShellStyle: CSSProperties = {
-  borderRadius: 6,
-  border: '1px solid rgba(255,255,255,0.09)',
-  background: 'rgba(12,12,11,0.34)',
-  overflow: 'hidden',
-}
-
-const inlineNodeTextAreaStyle: CSSProperties = {
-  border: 0,
-  boxShadow: 'none',
-  resize: 'none',
-  background: 'transparent',
-  color: '#f2eee6',
-  padding: '10px 11px',
-  fontSize: 12,
-  lineHeight: 1.55,
-}
-
-const inlineNodeInputStyle: CSSProperties = {
-  background: 'var(--yl-node-panel, rgba(255,255,255,0.05))',
-  borderColor: 'var(--yl-node-stroke, rgba(255,255,255,0.12))',
-  color: 'var(--yl-node-text, #f2eee6)',
-}
-
-const inlineNodeControlGridStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto',
-  gap: 8,
-  alignItems: 'center',
-}
-
-const inlineSearchEditorStyle: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: '90px minmax(0, 1fr) auto',
-  gap: 8,
-  alignItems: 'center',
-}
-
-const nodeActionRowStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  flexWrap: 'wrap',
-  gap: 6,
-  paddingTop: 2,
-}
-
-const nodePrimaryActionButtonStyle: CSSProperties = {
-  borderColor: 'rgba(219,205,181,0.72)',
-  color: '#fff9ed',
-  background: 'rgba(184,155,111,0.22)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)',
-}
-
-const generationBatchHintStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.5)',
-  fontSize: 11,
-  lineHeight: 1.45,
-}
-
-const generationPromptGuideStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.54)',
-  fontSize: 11,
-  lineHeight: 1.45,
-}
-
-const generationBatchStateStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.76)',
-  fontSize: 11,
-  fontVariantNumeric: 'tabular-nums',
-}
-
-const generationBatchModeControlStyle: CSSProperties = {
-  minWidth: 0,
-  maxWidth: '100%',
-  overflow: 'hidden',
-}
-
-const generationBatchModeSelectStyle: CSSProperties = {
-  width: '100%',
-  minWidth: 0,
-  maxWidth: '100%',
-}
-
-const nodeSecondaryActionButtonStyle: CSSProperties = {
-  borderColor: 'rgba(255,255,255,0.12)',
-  background: 'rgba(255,255,255,0.045)',
-  color: 'rgba(242,238,230,0.86)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
-}
-
-const nodeOutputInlineStyle: CSSProperties = {
-  display: 'grid',
-  gap: 6,
-  padding: '8px 9px',
-  borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.08)',
-  borderLeft: '2px solid rgba(216,201,179,0.48)',
-  background: 'rgba(18,17,15,0.34)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
-}
-
-const nodeOutputInlineElevatedStyle: CSSProperties = {
-  ...nodeOutputInlineStyle,
-  background: 'rgba(18,17,15,0.5)',
-}
-
-const nodeOutputStatusDotStyle: CSSProperties = {
-  width: 7,
-  height: 7,
-  borderRadius: 999,
-  boxShadow: '0 0 0 2px rgba(255,255,255,0.06)',
-}
-
-const nodeOutputTitleStyle: CSSProperties = {
-  color: '#f2eee6',
-  fontSize: 12,
-  fontWeight: 700,
-}
-
-const nodeOutputTimeStyle: CSSProperties = {
-  color: 'rgba(242,238,230,0.42)',
-  fontSize: 11,
-}
-
-const nodeOutputCopyButtonStyle: CSSProperties = {
-  height: 22,
-  paddingInline: 6,
-  color: 'rgba(242,238,230,0.7)',
-}
-
-const nodeOutputTextStyle: CSSProperties = {
-  margin: 0,
-  maxHeight: 110,
-  overflow: 'auto',
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-  fontSize: 12,
-  lineHeight: 1.55,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-}
-
-const imageProvenanceStripStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  minWidth: 0,
-  width: 'fit-content',
-  maxWidth: '100%',
-  padding: '4px 6px',
-  borderRadius: 4,
-  border: '1px solid rgba(255,255,255,0.14)',
-  background: 'rgba(10,12,12,0.66)',
-  color: 'rgba(245,248,248,0.78)',
-  fontSize: 10,
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  backdropFilter: 'blur(10px)',
-}
-
-const imageProvenanceLeadStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 4,
-  color: '#d6ebe8',
-  whiteSpace: 'nowrap',
-}
-
-const imageProvenanceDetailStyle: CSSProperties = {
-  minWidth: 0,
-  overflow: 'visible',
-  whiteSpace: 'nowrap',
-  color: 'rgba(245,248,248,0.62)',
-}
-
-const imageProvenanceAssetStyle: CSSProperties = {
-  marginLeft: 'auto',
-  color: '#82c99e',
-  whiteSpace: 'nowrap',
-}
-
-const imageProvenanceTransientStyle: CSSProperties = {
-  marginLeft: 'auto',
-  color: 'rgba(245,248,248,0.46)',
-  whiteSpace: 'nowrap',
-}
-
-const imagePromptOverlayStackStyle: CSSProperties = {
-  position: 'absolute',
-  left: 10,
-  right: 10,
-  bottom: 10,
-  display: 'grid',
-  gap: 6,
-}
-
-const imagePromptReferenceBadgeStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  minWidth: 0,
-  width: 'fit-content',
-  maxWidth: '100%',
-  padding: '5px 8px',
-  borderRadius: 999,
-  border: '1px solid rgba(255,255,255,0.16)',
-  background: 'rgba(18,17,15,0.68)',
-  color: '#fff7e8',
-  fontSize: 11,
-  lineHeight: 1.35,
-  overflow: 'visible',
-  whiteSpace: 'nowrap',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
-  backdropFilter: 'blur(12px)',
-}
-
-const imagePromptEditorOverlayStyle: CSSProperties = {
-  borderRadius: 10,
-  border: '1px solid rgba(255,255,255,0.13)',
-  background: 'rgba(18,17,15,0.62)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
-  backdropFilter: 'blur(12px)',
-  overflow: 'hidden',
-}
-
-const imagePromptInlineTextAreaStyle: CSSProperties = {
-  ...inlineNodeTextAreaStyle,
-  padding: '6px 8px',
-  color: '#fff7e8',
-  minHeight: 30,
 }
