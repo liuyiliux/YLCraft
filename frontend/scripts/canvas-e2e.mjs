@@ -29,7 +29,13 @@ function run(args) {
     maxBuffer: 32 * 1024 * 1024,
   })
   if (result.error) throw result.error
-  return `${result.stdout || ''}${result.stderr || ''}`.trim()
+  // bsk 会把「有新版本」之类的提示打到 stderr；下游靠 JSON.parse 消费输出，
+  // 这类横幅混进来就会炸。只剥横幅行，保留 error: 等真正的诊断信息。
+  return `${result.stdout || ''}${result.stderr || ''}`
+    .split('\n')
+    .filter((line) => !line.startsWith('A new bsk version is available:'))
+    .join('\n')
+    .trim()
 }
 
 function sync() {
