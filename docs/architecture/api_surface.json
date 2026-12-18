@@ -6699,7 +6699,7 @@
       "tags": [
         "Download"
       ],
-      "summary": "打开文件夹并选中文件（Windows）",
+      "summary": "打开文件夹并选中文件（容器环境改为返回宿主机路径）",
       "function": "open_folder",
       "file": "backend/app/api/v1/download.py",
       "line": 2114,

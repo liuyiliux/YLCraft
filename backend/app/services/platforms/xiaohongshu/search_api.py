@@ -106,8 +106,19 @@ async def search_via_api(client, params: SearchParams) -> List[SearchResult]:
 
     cookie = getattr(getattr(client, "config", None), "cookie", "") or ""
     if not cookie:
-        raise RuntimeError(
-            "[xhs] 搜索需要登录 Cookie：请先在「账号中心」保存小红书连接。"
+        # ⚠️ `LoginExpiredError`（不是 `RuntimeError`）—— 2026-12-16 修
+        #
+        # 当前端选了「不使用账号（游客态）」、连接被停用、或从未保存连接时，
+        # 这里拿不到 cookie。原来抛裸 `RuntimeError` → `search_enhanced`
+        # 落到兜底 `except Exception` → **HTTP 500「服务器内部错误」**，
+        # 用户以为服务端坏了；实际是「登录态不可用，去账号中心处理」。
+        # 抛 `LoginExpiredError` 后 API 层映射成 401 并给出可操作提示。
+        from app.services.platforms.types import LoginExpiredError
+
+        raise LoginExpiredError(
+            "[xhs] 搜索需要登录 Cookie：当前没有可用的小红书登录态"
+            "（可能选了「不使用账号（游客态）」、连接被停用，或尚未保存连接）。"
+            "请到「账号中心」启用/重新获取小红书登录态后重试。"
         )
 
     keyword = params.keyword or ""

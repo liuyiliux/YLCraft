@@ -978,7 +978,35 @@ export default function DownloadPage() {
 
   const openSavedFolder = async (filePath: string) => {
     if (!filePath) return
-    try { await openFolder(filePath) } catch { message.error('无法打开文件夹') }
+    try {
+      await openFolder(filePath)
+    } catch (e: any) {
+      // ⚠️ Docker 容器后端不能弹出本机资源管理器：后端会返 400 + 宿主机路径，
+      // 不能像原来那样吞成一句「无法打开文件夹」（2026-12-17）。
+      const detail = String(e?.response?.data?.detail || e?.message || '无法打开文件夹')
+      const pathMatch = detail.match(/(?:宿主机|文件位置)：(.+)/)
+      const copyPath = pathMatch?.[1]?.trim() || ''
+      Modal.info({
+        title: detail.includes('Docker') ? '无法直接打开文件夹' : '无法打开文件夹',
+        width: 560,
+        content: (
+          <div>
+            <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all', lineHeight: 1.7 }}>
+              {detail}
+            </div>
+            {copyPath && (
+              <Typography.Paragraph
+                copyable={{ text: copyPath, tooltips: ['复制路径', '已复制'] }}
+                style={{ marginTop: 10, marginBottom: 0, fontSize: 12, wordBreak: 'break-all' }}
+              >
+                {copyPath}
+              </Typography.Paragraph>
+            )}
+          </div>
+        ),
+        okText: '知道了',
+      })
+    }
   }
 
   /** 下载图集里的**单张**图片。 */

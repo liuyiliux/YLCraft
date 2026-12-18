@@ -15,6 +15,7 @@ import mimetypes
 import os
 import re
 import logging
+import shutil
 import subprocess
 import uuid
 import time
@@ -2117,15 +2118,64 @@ async def get_download_task(task_id: str):
     })
 
 
-@router.post("/open-folder", summary="打开文件夹并选中文件（Windows）")
+@router.post("/open-folder", summary="打开文件夹并选中文件（Windows/macOS/桌面 Linux）")
 async def open_folder(req: dict):
-    """调用 Windows explorer /select,<path> 打开文件所在目录并选中文件"""
-    import subprocess
+    """在系统文件管理器里打开文件所在目录。
+
+    ## ⚠️ Docker 容器里没有 explorer / 图形界面（2026-12-17 修）
+
+    原实现直接 `subprocess.Popen(["explorer", "/select,", file_path])`：
+    后端跑在 Linux 容器时没有 `explorer` 可执行文件 → 抛 FileNotFoundError
+    → 路由未捕获 → **HTTP 500**，前端只剩一句「无法打开文件夹」，
+    用户既不知道原因，也看不到宿主机上的真实文件位置。
+
+    现在按平台分流；容器（无图形界面）返回 **400 + 宿主机路径**，
+    前端弹窗显示可复制路径，不再伪装成服务端崩溃。
+    """
+    from app.core.host_paths import resolve_host_path
+
     file_path = req.get("file_path", "")
     if not file_path or not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="文件不存在")
-    subprocess.Popen(["explorer", "/select,", file_path])
-    return JSONResponse({"success": True})
+    target = os.path.realpath(file_path)
+
+    try:
+        if sys.platform.startswith("win"):
+            subprocess.Popen(["explorer", "/select,", target])
+            return JSONResponse({"success": True})
+        if sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", target])
+            return JSONResponse({"success": True})
+        if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+            opener = shutil.which("xdg-open")
+            if opener:
+                subprocess.Popen([opener, os.path.dirname(target)])
+                return JSONResponse({"success": True})
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"调用系统文件管理器失败：{type(exc).__name__}: {exc}",
+        ) from exc
+
+    # 无图形界面（Docker 容器）→ 给出宿主机上可直接打开的路径
+    host_path = resolve_host_path(target)
+    if host_path:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "后端运行在 Docker 容器中，无法直接打开你电脑上的文件夹。\n"
+                f"文件保存在宿主机：{host_path}\n"
+                "请复制上面的路径到 Windows 资源管理器地址栏打开。"
+            ),
+        )
+    raise HTTPException(
+        status_code=400,
+        detail=(
+            "后端运行在无图形界面的环境中，无法直接打开文件夹。\n"
+            f"文件位置：{target}\n"
+            "请在运行后端的机器上手动打开该目录。"
+        ),
+    )
 
 
 @router.get("/cover-proxy", summary="封面图代理（弃用，请使用 /api/v1/proxy/image）")

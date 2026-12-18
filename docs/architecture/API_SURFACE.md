@@ -619,7 +619,7 @@
 | `GET` | `/api/v1/download/cover-proxy` | 封面图代理（弃用，请使用 /api/v1/proxy/image） | `cover_proxy` | `backend/app/api/v1/download.py:2125` |
 | `POST` | `/api/v1/download/download` | 通过 yt-dlp 下载视频（返回文件流） | `download_video` | `backend/app/api/v1/download.py:1552` |
 | `POST` | `/api/v1/download/download-images` | 下载图集图片到本地 | `download_images` | `backend/app/api/v1/download.py:2156` |
-| `POST` | `/api/v1/download/open-folder` | 打开文件夹并选中文件（Windows） | `open_folder` | `backend/app/api/v1/download.py:2114` |
+| `POST` | `/api/v1/download/open-folder` | 打开文件夹并选中文件（容器环境改为返回宿主机路径） | `open_folder` | `backend/app/api/v1/download.py:2114` |
 | `POST` | `/api/v1/download/parse` | 解析视频链接 | `parse_download_url` | `backend/app/api/v1/download.py:519` |
 | `GET` | `/api/v1/download/resumable` | 列出未完成的下载（可续传） | `list_resumable` | `backend/app/api/v1/download.py:1088` |
 | `DELETE` | `/api/v1/download/resumable/{task_id}` | 删除未完成的下载记录 | `delete_resumable_download` | `backend/app/api/v1/download.py:1148` |

@@ -1,8 +1,12 @@
 FROM python:3.10-slim-bookworm
 
+# pip 源可用 build-arg 覆盖（默认仍走清华镜像）；
+# 镜像临时不可达时可 `docker compose build --build-arg PIP_INDEX_URL=https://pypi.org/simple backend`。
+ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+    PIP_INDEX_URL=${PIP_INDEX_URL} \
     PIP_DEFAULT_TIMEOUT=120
 
 WORKDIR /app
@@ -21,6 +25,12 @@ COPY requirements.txt .
 # 注释对 pip 无意义，按字节过滤掉 # 开头的行再安装（不动源文件）。
 RUN grep -v '^#' requirements.txt | grep -v '^$' > requirements-clean.txt \
     && pip install --no-cache-dir -r requirements-clean.txt
+
+# Patchright（账号中心「浏览器」绑定 / 部分平台浏览器兜底）自带的 Chromium
+# **不在 pip 包里**，必须单独下载；不装会在点「启动浏览器」时报：
+#   Executable doesn't exist at /root/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome
+# `--with-deps` 同时装 Chromium 需要的系统库（libnss3 / libatk / libgbm 等）。
+RUN patchright install --with-deps chromium
 
 # requirements 只写了下限，容器会装到比本地 venv 更新的一代。
 # SQLAlchemy 2.0.58 对 naive datetime 的写入做了严格校验，会让所有

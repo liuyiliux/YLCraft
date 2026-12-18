@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import sys
 import time
 import uuid
 from typing import Optional
@@ -93,6 +94,22 @@ class PatchrightAcquisitionManager:
         """
         if not self.is_available():
             raise RuntimeError(PATCHRIGHT_INSTALL_MESSAGE)
+
+        # ⚠️ Linux 容器里没有图形显示（DISPLAY/WAYLAND_DISPLAY 都为空）时，
+        # 有头浏览器（headless=False）起不来，Patchright 只会抛一句英文
+        # "launched a headed browser without having a XServer running"。
+        # 在点「启动浏览器」前先给出能照做的中文说明：
+        # 容器里请改用「Cookie」标签手动导入，或改用宿主机后端。
+        if (
+            not headless
+            and sys.platform.startswith("linux")
+            and not (os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY"))
+        ):
+            raise RuntimeError(
+                "当前后端运行在无图形界面的 Linux/Docker 容器中，无法弹出浏览器窗口。"
+                "请改用本页「Cookie」方式导入登录态（在浏览器登录后复制 Cookie），"
+                "或在宿主机运行后端（start.bat）后再使用「浏览器」方式。"
+            )
 
         session_id = str(uuid.uuid4())
         session = AcquisitionSession(

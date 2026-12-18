@@ -36,6 +36,8 @@ _detector_registry: dict[str, str] = {
 _qrcode_registry: dict[str, str] = {
     "bilibili": "app.services.cookies.platforms.bilibili:BilibiliQrcodeAdapter",
     "wechat_mp": "app.services.cookies.platforms.wechat_mp:WechatMPQrcodeAdapter",
+    # 小红书：纯 HTTP 扫码协议（xhshow 签名），不依赖浏览器/图形界面（2026-12-16）
+    "xhs": "app.services.cookies.platforms.xiaohongshu:XiaohongshuQrcodeAdapter",
 }
 
 # 已加载的实例缓存

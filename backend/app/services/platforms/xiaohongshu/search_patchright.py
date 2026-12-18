@@ -186,7 +186,9 @@ async def _search_on_page(page, params: SearchParams) -> List[SearchResult]:
         ) from exc
 
     if "/login" in (page.url or ""):
-        raise RuntimeError(
+        from app.services.platforms.types import LoginExpiredError
+
+        raise LoginExpiredError(
             "[xhs] 被重定向到登录页：Cookie 已失效或未登录，"
             "请重新获取小红书 Cookie。"
         )
@@ -274,7 +276,11 @@ async def search_with_runtime(client, params: SearchParams) -> List[SearchResult
     """
     cookie = getattr(getattr(client, "config", None), "cookie", "") or ""
     if not cookie:
-        raise RuntimeError(
+        # ⚠️ 与 `search_api.py` 对齐：缺 cookie 是登录态问题（映射 401），
+        # 不是服务端故障（原来抛 RuntimeError 会变成 HTTP 500）。
+        from app.services.platforms.types import LoginExpiredError
+
+        raise LoginExpiredError(
             "[xhs] 小红书搜索需要登录 Cookie：请先在平台连接里用『浏览器』方式"
             "保存小红书（未登录时该站会重定向到 /login，搜不到结果）。"
         )

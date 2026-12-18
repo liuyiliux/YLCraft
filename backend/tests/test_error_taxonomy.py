@@ -292,3 +292,32 @@ def test_exception_types_are_imported_where_used():
         "以下文件用了异常类型但没导入（只会在异常路径炸 NameError）：\n  "
         + "\n  ".join(problems)
     )
+
+
+def test_xhs_missing_cookie_raises_login_expired():
+    """**回归（2026-12-16）**：小红书搜索缺 Cookie 必须抛 `LoginExpiredError`。
+
+    用户选「不使用账号（游客态）」/ 连接被停用 / Cookie 过期时，API 模式
+    拿不到 cookie。原来抛裸 `RuntimeError`，`search_enhanced` 落到兜底
+    `except Exception` → **HTTP 500「服务器内部错误」**，用户以为服务端坏了。
+
+    改成 `LoginExpiredError` 后 API 层映射成 **401** + 「去账号中心」提示。
+    """
+    import asyncio
+
+    from app.services.platforms.types import LoginExpiredError, SearchParams
+    from app.services.platforms.xiaohongshu import search_api
+
+    class _Cfg:
+        cookie = ""
+
+    class _Cli:
+        config = _Cfg()
+
+    try:
+        asyncio.run(search_api.search_via_api(_Cli(), SearchParams(keyword="测试")))
+    except Exception as e:
+        assert isinstance(e, LoginExpiredError), f"应抛 LoginExpiredError，实际 {type(e).__name__}"
+        assert "Cookie" in str(e) or "登录态" in str(e)
+    else:
+        raise AssertionError("缺 cookie 时应抛 LoginExpiredError，不能静默返回空")
