@@ -13,9 +13,8 @@
 ## 验证
 - 等价性：迁出的 effect 与 HEAD 基线逐字比对 IDENTICAL。
 - 画布单测 96 例通过、`tsc --noEmit` 通过、`npm run build` 通过。
-- 实页回归跳过：bsk 浏览器停在 `/login`（Docker 重启后 cookie 失效），`/canvas` 受 `RequireAuth`
-  拦截且 localStorage 无可恢复 token。属测试前置条件缺失，非代码问题；登录后补跑
-  `npm run e2e:canvas` 即可。
+- 实页回归：首次因 bsk 浏览器停在 `/login`（Docker 重启后 cookie 失效）跳过；用户手动登录后补跑
+  `npm run e2e:canvas`，**10/10 通过**（新建→运行回填→撤销重做→主体标记→收尾还原节点数）。
 
 ## 备注
 - 本次顺带补推 GitHub：上一次 `32d921ad` 因网络 502 未推送，本次已成功，两端同步。
