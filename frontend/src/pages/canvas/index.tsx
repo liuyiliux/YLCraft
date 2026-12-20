@@ -411,7 +411,6 @@ import {
   assetFileUrl,
   assetPreviewOf,
   loadDocuments,
-  saveDocuments,
   mergeCanvasPorts,
   portsForType,
   canvasNodeMinimumSize,
@@ -612,11 +611,6 @@ export default function CanvasPage() {
     window.addEventListener('resize', syncCompactMode)
     return () => window.removeEventListener('resize', syncCompactMode)
   }, [])
-
-  useEffect(() => {
-    saveDocuments(documents)
-  }, [documents])
-
 
   useCanvasAsyncGenerationPolling({
     documentsRef,

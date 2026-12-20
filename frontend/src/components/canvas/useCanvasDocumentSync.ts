@@ -1,9 +1,9 @@
-/* 画布远端加载与自动保存：从 pages/canvas/index.tsx 的两个 useEffect 原样迁出。
-   加载失败保留 localStorage 文档；保存防抖 650ms，失败只提示一次。
-   从 D3 第 2 步开始，state 与定时器 ref 都收在 hook 内。 */
+/* 画布远端加载与自动保存：从 pages/canvas/index.tsx 的相关 useEffect 原样迁出。
+   本地文档每次变化同步写 localStorage（保命）；后端同步防抖 650ms，失败只提示一次；
+   远端加载失败保留 localStorage 文档。state 与定时器 ref 都收在 hook 内。 */
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { createCanvasDocument, listCanvasDocuments, saveCanvasDocument } from '../../api'
-import { normalizeCanvasDocumentsResponse } from './canvasHelpers'
+import { normalizeCanvasDocumentsResponse, saveDocuments } from './canvasHelpers'
 import type { CanvasRunMessage } from './canvasDeps'
 import type { CanvasDocument } from './types'
 
@@ -67,6 +67,10 @@ export function useCanvasDocumentSync(options: {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current)
     }
   }, [documents, remoteLoaded])
+
+  useEffect(() => {
+    saveDocuments(documents)
+  }, [documents])
 
   return { remoteLoaded, syncing }
 }
