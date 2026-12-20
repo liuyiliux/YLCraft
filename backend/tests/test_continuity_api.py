@@ -41,7 +41,7 @@ class FakeContinuityService:
         self.calls: list[tuple[str, dict]] = []
 
     def get_project(self, project_id: str):
-        return SimpleNamespace(id=project_id, owner_user_id=None)
+        return SimpleNamespace(id=project_id, owner_user_id="continuity-user")
 
     def check_continuity(self, project_id: str, chapter_number: int, *, candidate_id: str | None = None):
         self.calls.append(("check_continuity", {

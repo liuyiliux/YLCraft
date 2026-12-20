@@ -59,7 +59,7 @@ def _project(project_id: str = "project-1"):
         chapter_plan_json="{}",
         settings_json="{}",
         metadata_json="{}",
-        owner_user_id=None,
+        owner_user_id="writer-room-user",
         created_at=datetime(2026, 7, 4, 9, 0, 0),
         updated_at=datetime(2026, 7, 4, 10, 0, 0),
     )

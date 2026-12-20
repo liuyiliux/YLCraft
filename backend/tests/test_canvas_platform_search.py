@@ -67,6 +67,23 @@ def _strip_line_comments(src: str) -> str:
     )
 
 
+def _canvas_source() -> str:
+    """画布源码合并文本。
+
+    D3 把原 pages/canvas/index.tsx 的加载/运行逻辑拆进了 components/canvas 的
+    hook 与 canvasRunNode —— 这些契约断言看的是「画布这套代码里有没有」，
+    所以按目录合并读取，而不是钉死在主文件上。
+    """
+    candidates = [
+        FRONTEND / "pages" / "canvas" / "index.tsx",
+        *sorted((FRONTEND / "components" / "canvas").glob("*.ts")),
+        *sorted((FRONTEND / "components" / "canvas").glob("*.tsx")),
+    ]
+    return "\n".join(
+        p.read_text(encoding="utf-8", errors="ignore") for p in candidates if p.exists()
+    )
+
+
 # =============================================================================
 # 后端：/crawler/search 必须带登录态
 # =============================================================================
@@ -134,21 +151,21 @@ def test_crawler_router_still_loads():
 
 def test_canvas_passes_conn_id():
     """**回归**：画布 platform_search 运行时要传 conn_id。"""
-    src = _read("pages/canvas/index.tsx")
+    src = _canvas_source()
     code = _strip_line_comments(src)
     assert "conn_id: connId" in code, "画布搜索应传 conn_id"
 
 
 def test_canvas_loads_platform_connections():
     """画布要拿到连接列表（否则没得选）。"""
-    src = _read("pages/canvas/index.tsx")
+    src = _canvas_source()
     assert "listPlatformConnections" in src, "应拉取连接列表"
     assert "platformConns" in src, "应有连接 state"
 
 
 def test_canvas_reads_connections_not_data():
     """**回归**：从 res.connections 读（不是 res.data）。"""
-    src = _read("pages/canvas/index.tsx")
+    src = _canvas_source()
     i = src.find("listPlatformConnections()")
     assert i != -1
     seg = _strip_line_comments(src[i:i + 700])
@@ -158,13 +175,13 @@ def test_canvas_reads_connections_not_data():
 
 def test_canvas_has_conn_selector_ui():
     """平台搜索节点要能显式选连接。"""
-    src = _read("pages/canvas/index.tsx")
+    src = _canvas_source()
     assert "平台连接（不填则自动选）" in src, "应有连接选择器"
 
 
 def test_canvas_falls_back_to_first_conn():
     """没显式选时，自动用该平台第一个活跃连接（降低使用门槛）。"""
-    src = _read("pages/canvas/index.tsx")
+    src = _canvas_source()
     assert "platformConns.find" in src, "应有兜底选择"
 
 
@@ -178,5 +195,5 @@ def test_search_crawler_type_has_conn_id():
 
 def test_canvas_warns_when_no_conn():
     """没有连接时要明确提示，而不是静默返回空。"""
-    src = _read("pages/canvas/index.tsx")
+    src = _canvas_source()
     assert "没有可用的" in src and "连接" in src, "应提示缺少连接"

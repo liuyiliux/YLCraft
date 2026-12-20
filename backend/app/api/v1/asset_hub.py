@@ -22,7 +22,7 @@ from app.db.database import get_async_session
 from sqlalchemy import select
 
 from app.db.models.asset_hub import AssetNode, AssetRepresentation, AssetType, AssetVersion, RelationType
-from app.core.resource_auth import principal_owner_user_id, require_owned_or_legacy
+from app.core.resource_auth import principal_owner_user_id, require_resource_owner
 from app.core.user_auth import AuthenticatedPrincipal, get_authenticated_principal, get_authenticated_principal_optional
 from app.services.asset_hub import (
     AssetNodeService,
@@ -56,6 +56,19 @@ async def get_rep_service():
         yield AssetRepresentationService(session)
 
 
+def _require_readable_owner(
+    owner_user_id: str | None,
+    principal: AuthenticatedPrincipal | None,
+) -> None:
+    """读接口的归属校验：匿名一律 401；登录用户必须与归属者一致。
+
+    D2（2026-12-20）：无主行已回填，不再有「匿名可读无主资源」的兜底。
+    """
+    if principal is None:
+        raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
+    require_resource_owner(owner_user_id=owner_user_id, principal=principal)
+
+
 async def _require_node_access(
     node_id: str,
     *,
@@ -65,7 +78,7 @@ async def _require_node_access(
     node = await service.get(node_id)
     if node is None:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    require_resource_owner(owner_user_id=node.owner_user_id, principal=principal)
     return node
 
 
@@ -81,7 +94,7 @@ async def _require_version_access(
     node = await session.get(AssetNode, str(version.asset_node_id))
     if node is None:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    require_resource_owner(owner_user_id=node.owner_user_id, principal=principal)
     return version
 
 
@@ -305,16 +318,23 @@ async def list_nodes(
 
         # External Agent keys remain globally readable until a dedicated change
         # gives them a User subject; their scope checks already ran at the auth
-        # boundary. Anonymous callers and human sessions are owner-filtered.
-        filter_by_owner = principal is None or principal.user is not None
-        owner_user_id = principal.user.id if filter_by_owner and principal is not None else None
+        # boundary. Anonymous callers see nothing, human sessions are strictly
+        # scoped to their own rows (D2: no NULL-legacy fallback any more).
+        if principal is None:
+            return {
+                "success": True,
+                "data": [],
+                "total": 0,
+                "page": page,
+                "page_size": page_size,
+            }
+        owner_user_id = principal.user.id if principal.user is not None else None
         nodes, total = await service.list_nodes(
             asset_type=asset_type,
             parent_id=parent_id,
             tag_ids=tag_id_list,
             keyword=keyword,
-            owner_user_id=owner_user_id if filter_by_owner else None,
-            include_legacy_owner=principal is None if filter_by_owner else True,
+            owner_user_id=owner_user_id,
             page=page,
             page_size=page_size,
         )
@@ -372,11 +392,7 @@ async def get_node(
     node = await service.get(node_id)
     if not node:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    if principal is None:
-        if node.owner_user_id is not None:
-            raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-    else:
-        require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    _require_readable_owner(node.owner_user_id, principal)
     tags = await service.get_tags(node_id)
     return {"success": True, "data": _node_to_response(node, tags).model_dump()}
 
@@ -434,11 +450,7 @@ async def list_node_children(
     node = await service.get(node_id)
     if node is None:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    if principal is None:
-        if node.owner_user_id is not None:
-            raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-    else:
-        require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    _require_readable_owner(node.owner_user_id, principal)
     children = await service.list_children(node_id)
     data = []
     for node in children:
@@ -484,11 +496,7 @@ async def list_versions(
     node = await service.session.get(AssetNode, node_id)
     if node is None:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    if principal is None:
-        if node.owner_user_id is not None:
-            raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-    else:
-        require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    _require_readable_owner(node.owner_user_id, principal)
     versions, total = await service.list_versions(
         asset_node_id=node_id,
         page=page,
@@ -539,7 +547,7 @@ async def create_version(
     node = await service.session.get(AssetNode, node_id)
     if node is None:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    require_resource_owner(owner_user_id=node.owner_user_id, principal=principal)
     try:
         version = await service.create(
             asset_node_id=node_id,
@@ -570,11 +578,7 @@ async def get_version(
     node = await service.session.get(AssetNode, str(version.asset_node_id))
     if node is None:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    if principal is None:
-        if node.owner_user_id is not None:
-            raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-    else:
-        require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    _require_readable_owner(node.owner_user_id, principal)
     return {"success": True, "data": _version_to_response(version).model_dump()}
 
 
@@ -620,11 +624,7 @@ async def list_representations(
     node = await service.session.get(AssetNode, str(version.asset_node_id))
     if node is None:
         raise HTTPException(status_code=404, detail="资产节点不存在")
-    if principal is None:
-        if node.owner_user_id is not None:
-            raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-    else:
-        require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+    _require_readable_owner(node.owner_user_id, principal)
     reps = await service.list_by_version(version_id)
     return {
         "success": True,

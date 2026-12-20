@@ -260,7 +260,6 @@ class AssetNodeService:
         require_metadata_keys: Optional[List[str]] = None,
         require_renderable: bool = False,
         owner_user_id: Optional[str] = None,
-        include_legacy_owner: bool = True,
         include_children: bool = True,
         page: int = 1,
         page_size: int = 20,
@@ -324,17 +323,11 @@ class AssetNodeService:
             where_parts.append("name ILIKE :keyword")
             params["keyword"] = f"%{keyword}%"
 
-        if owner_user_id is not None or not include_legacy_owner:
-            if owner_user_id is None:
-                # Anonymous callers are scoped to legacy NULL rows.  Using
-                # ``owner_user_id = NULL`` would never match in SQL.
-                where_parts.append("owner_user_id IS NULL")
-            elif include_legacy_owner:
-                where_parts.append("(owner_user_id = :owner_user_id OR owner_user_id IS NULL)")
-                params["owner_user_id"] = owner_user_id
-            else:
-                where_parts.append("owner_user_id = :owner_user_id")
-                params["owner_user_id"] = owner_user_id
+        # 归属过滤：传了 owner_user_id 就严格按归属匹配（D2 起不再并入无主行）。
+        # 不传（None）= 不做归属过滤，仅供外部 Agent Key / 内部调用方使用。
+        if owner_user_id is not None:
+            where_parts.append("owner_user_id = :owner_user_id")
+            params["owner_user_id"] = owner_user_id
 
         # 要求 metadata_json 至少存在某些非空键（如小说要求 book_url/chapters）。
         # 用于区分"真小说"与素材库里的普通文本：count 与分页查询共用本条件，
@@ -580,7 +573,6 @@ class AssetNodeService:
         require_metadata_keys: Optional[List[str]] = None,
         require_renderable: bool = False,
         owner_user_id: Optional[str] = None,
-        include_legacy_owner: bool = True,
         page: int = 1,
         page_size: int = 20,
     ) -> tuple[List[AssetNode], int]:
@@ -597,7 +589,6 @@ class AssetNodeService:
             require_metadata_keys=require_metadata_keys,
             require_renderable=require_renderable,
             owner_user_id=owner_user_id,
-            include_legacy_owner=include_legacy_owner,
             page=page,
             page_size=page_size,
         )

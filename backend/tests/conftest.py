@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 import pytest_asyncio
 from sqlalchemy import JSON, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -49,6 +50,24 @@ class _LegacyQuery:
 class _AssetHubTestSession(AsyncSession):
     def query(self, model):
         return _LegacyQuery(self, model)
+
+
+@pytest.fixture(autouse=True)
+def isolate_task_persistence(monkeypatch):
+    """测试不得把内存队列里的假任务写进真实 PostgreSQL。
+
+    2026-12-20（D2）：清理历史无主行时发现 backend 测试每跑一次就会往
+    ``project_task_records`` 漏写一批 owner=NULL 的假任务（project-1 /
+    project-2 / fixture 等），D2 后这些假行会污染 root 的任务中心。
+    统一在这里把落库函数置空；需要验证落库行为的用例在用例内自行 monkeypatch。
+    """
+    from app.services import task_persistence
+
+    async def _noop(_task) -> None:
+        return None
+
+    monkeypatch.setattr(task_persistence, "upsert_task", _noop)
+    yield
 
 
 @pytest_asyncio.fixture(autouse=True)

@@ -204,10 +204,15 @@ def test_frontend_sends_credentials():
 # 素材库列表按 owner 过滤（记录这个契约）
 # =============================================================================
 
-def test_asset_list_filters_by_owner():
-    """记录：素材库列表按 owner 过滤 —— 这是"无主素材看不见"的原因。"""
+def test_asset_list_filters_by_owner_strictly():
+    """素材库列表按 owner 严格过滤；D2（2026-12-20）已删掉无主行兜底。"""
     from app.api.v1 import asset_hub
+    from app.services.asset_hub import node_service
 
     src = inspect.getsource(asset_hub.list_nodes)
     assert "owner_user_id" in src, "列表按 owner 过滤"
-    assert "include_legacy_owner" in src, "有 legacy 兜底"
+    assert "include_legacy_owner" not in src, "不再有 legacy 兜底"
+
+    query_src = inspect.getsource(node_service.AssetNodeService.list_nodes)
+    assert "owner_user_id = :owner_user_id" in query_src
+    assert "owner_user_id IS NULL" not in query_src, "不再并入无主行"

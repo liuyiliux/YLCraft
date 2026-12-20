@@ -43,7 +43,7 @@ from app.db.database import get_async_session
 from app.db.models.asset_hub import AssetNode, AssetVersion, AssetRepresentation, AssetType, Tag, RelationType
 from app.core.ffmpeg import get_ffmpeg_service
 from app.core.external_api_auth import optional_external_api_key
-from app.core.resource_auth import principal_owner_user_id, require_owned_or_legacy
+from app.core.resource_auth import principal_owner_user_id, require_resource_owner
 from app.core.user_auth import AuthenticatedPrincipal, get_authenticated_principal, get_authenticated_principal_optional
 from app.db.models.external_api_key import ExternalApiKey
 from app.services.asset_hub import AssetHubFacade
@@ -514,7 +514,6 @@ async def _list_asset_hub_cards(
     asset_role: Optional[str] = None,
     source_stage: Optional[str] = None,
     owner_user_id: Optional[str] = None,
-    include_legacy: bool = True,
     apply_owner_filter: bool = False,
     page: int = 1,
     page_size: int = 20,
@@ -543,14 +542,12 @@ async def _list_asset_hub_cards(
     # Ownership filtering happens in SQL before LIMIT/OFFSET.  A post-query
     # filter would make a page contain fewer cards than requested (or skip a
     # page entirely) whenever another user's rows were mixed into the page.
-    # - human session: own rows + legacy NULL rows;
-    # - anonymous: legacy NULL rows only;
-    # - internal callers that explicitly opt out: no owner predicate.
-    if apply_owner_filter:
-        include_legacy_for_query = owner_user_id is not None
-    else:
+    # D2（2026-12-20）起只有两种口径：
+    # - 登录用户：严格只看自己名下的素材（不再并入无主行）；
+    # - 外部 Agent Key / 内部调用方（apply_owner_filter=False）：不过滤归属。
+    # 匿名调用方在路由入口直接返回空列表，不会走到这里。
+    if not apply_owner_filter:
         owner_user_id = None
-        include_legacy_for_query = True
 
     # 真正的数据库分页：不再一次性拉 1000 条再 Python 过滤。
     # - 无类型筛选直接跨类型统一分页，避免按 13 个 AssetType 各查一页；
@@ -574,7 +571,6 @@ async def _list_asset_hub_cards(
             require_metadata_keys=require_metadata_keys,
             require_renderable=True,
             owner_user_id=owner_user_id,
-            include_legacy_owner=include_legacy_for_query,
             page=page,
             page_size=page_size,
         )
@@ -609,7 +605,6 @@ async def _list_asset_hub_cards(
             require_metadata_keys=require_metadata_keys,
             require_renderable=True,
             owner_user_id=owner_user_id,
-            include_legacy_owner=include_legacy_for_query,
             page=candidate_page,
             page_size=candidate_size,
             # 2026-12-12：把能逐字等价的三项筛选下沉到 SQL（平台 / 项目 / 来源阶段），
@@ -748,7 +743,7 @@ def _require_asset_write_access(
     """
     if node is None:
         return
-    require_owned_or_legacy(owner_user_id=getattr(node, "owner_user_id", None), principal=principal)
+    require_resource_owner(owner_user_id=getattr(node, "owner_user_id", None), principal=principal)
 
 
 def _asset_hub_file_response(rep, *, inline: bool = False) -> FileResponse:
@@ -855,6 +850,11 @@ async def list_assets(
     """
     多条件分页查询资产列表。
     """
+    if principal is None:
+        # D2 后不存在「无主素材」；匿名调用方没有可读素材。
+        return AssetListResponse(
+            success=True, data=[], total=0, page=page, page_size=page_size
+        )
     tag_list = [t.strip() for t in tags.split(",")] if tags else None
 
     try:
@@ -870,8 +870,7 @@ async def list_assets(
             asset_role=asset_role,
             source_stage=source_stage,
             owner_user_id=principal.user.id if principal and principal.user else None,
-            include_legacy=True,
-            apply_owner_filter=principal is None or (principal.user is not None),
+            apply_owner_filter=principal.user is not None,
             page=page,
             page_size=page_size,
         )
@@ -2004,10 +2003,10 @@ async def get_asset(
     # requests always receive a real session, where this owner lookup applies.
     node = await session.get(AssetNode, asset_id) if hasattr(session, "get") else None
     if node is not None:
-        if principal is None and node.owner_user_id is not None:
+        # D2：匿名不能读任何素材；登录用户必须与归属者一致（无主行不再放行）
+        if principal is None:
             raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-        if principal is not None:
-            require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+        require_resource_owner(owner_user_id=node.owner_user_id, principal=principal)
     hub_asset = await _get_asset_hub_card(session, asset_id, include_metadata=True)
     if hub_asset:
         return AssetResponse(success=True, data=hub_asset)
@@ -2137,7 +2136,7 @@ async def delete_asset(
         raise HTTPException(status_code=400, detail="不支持的删除模式")
     node = await session.get(AssetNode, asset_id)
     if node is not None:
-        require_owned_or_legacy(owner_user_id=node.owner_user_id, principal=principal)
+        require_resource_owner(owner_user_id=node.owner_user_id, principal=principal)
 
     hub_deleted = await _soft_delete_asset_hub_node(session, asset_id, mode=mode)
     if hub_deleted:

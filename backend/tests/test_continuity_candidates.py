@@ -54,7 +54,7 @@ class FakeContinuityService:
     def get_project(self, project_id: str):
         if project_id not in self.candidates:
             return None
-        return SimpleNamespace(id=project_id, owner_user_id=None)
+        return SimpleNamespace(id=project_id, owner_user_id="continuity-user")
 
     def list_continuity_candidates(self, project_id, **kwargs):
         self._require(project_id)

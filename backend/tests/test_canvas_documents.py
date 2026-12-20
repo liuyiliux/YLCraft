@@ -242,7 +242,8 @@ def test_canvas_image_asset_save_accepts_image_payload(canvas_client, monkeypatc
     monkeypatch.setattr(
         canvas_api,
         "_persist_canvas_image_asset",
-        lambda req: captured.update({"request": req}) or {"success": True, "data": {"asset_id": "asset-1"}},
+        lambda req, **kwargs: captured.update({"request": req, "kwargs": kwargs})
+        or {"success": True, "data": {"asset_id": "asset-1"}},
     )
     data_url = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL6mQAAAABJRU5ErkJggg=="
 
@@ -261,6 +262,8 @@ def test_canvas_image_asset_save_accepts_image_payload(canvas_client, monkeypatc
     assert response.status_code == 200
     assert response.json()["data"]["asset_id"] == "asset-1"
     assert captured["request"].operation == "crop_square"
+    # 路由必须把当前登录用户的 owner 传给落库函数（D2：画布产出不能变成无主素材）
+    assert "owner_user_id" in captured["kwargs"]
 
 
 def test_canvas_image_asset_save_rejects_non_image_data(canvas_client):

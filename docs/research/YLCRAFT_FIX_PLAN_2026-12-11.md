@@ -54,8 +54,8 @@
 | # | 动作 | 落点 | 前置条件 |
 | --- | --- | --- | --- |
 | D1 | 删转发型包装函数 | `assets.py:886-900` 三个只做 import 转发的函数，调用点直接 import `asset_file_resolver` | 无（纯重构） |
-| D2 | 删 `include_legacy` 双轨分支 | `assets.py` 多处 | ⚠️ 必须先完成旧表数据迁移，**不能裸删** |
-| D3 | 拆 `canvas/index.tsx`（10,822 行） | 抽状态机 / 副作用 / 子组件，主文件目标 < 2,000 行 | 需先有回归网（C 批次），否则重构无安全垫 |
+| D2 | 删 `include_legacy` 双轨分支 | ~~`assets.py` 多处~~ 实际涉及 `resource_auth.py` / `node_service.py` / `assets.py` / `asset_hub.py` / `creative_projects.py` / `creative_fanqie.py` / `tasks.py` 7 个文件 | ⚠️ 必须先完成旧表数据迁移，**不能裸删** —— ✅ **2026-12-20 已完成**：备份→清 147 孤儿任务→回填 96 行 owner→补两条写入路径→删 `include_legacy_owner` 全部分支；见 `docs/devlog/2026-12-20_d2-remove-legacy-owner-fallback.md` |
+| D3 | 拆 `canvas/index.tsx`（10,822 行） | 抽状态机 / 副作用 / 子组件，主文件目标 < 2,000 行 | 需先有回归网（C 批次），否则重构无安全垫 —— ✅ **2026-12-20 已完成**：10,837 → 1,973 行 |
 | D4 | 文档瘦身 | 架构文档 240 KB → 主文件（索引+规则）+ reference 子文件；24 份 devlog 归档到只留最新 | 拆分必须可证明（关键词集合前后一致） |
 
 **不可删清单**：路径白名单（`asset_file_resolver`）、鉴权（bcrypt / external_api_auth）、尺寸与比例一致性校验、连线端口合法性。删这些等于拆最后一道防线。

@@ -102,7 +102,7 @@ def _post(client: TestClient, path: str, payload: dict | None = None) -> dict:
     return body
 
 
-def test_project_routes_write_owner_reject_other_user_and_keep_legacy_visible(
+def test_project_routes_write_owner_and_reject_other_users_including_orphans(
     workflow_session: Session,
 ):
     with _client(workflow_session, "owner-a") as owner_client:
@@ -118,10 +118,10 @@ def test_project_routes_write_owner_reject_other_user_and_keep_legacy_visible(
     workflow_session.add(legacy)
     workflow_session.commit()
 
+    # D2：无主项目不再对任意登录用户可见（历史无主行已回填 root）
     with _client(workflow_session, "owner-b") as other_client:
-        visible = other_client.get(f"/api/v1/creative-projects/{legacy.id}")
-    assert visible.status_code == 200
-    assert visible.json()["data"]["id"] == legacy.id
+        hidden = other_client.get(f"/api/v1/creative-projects/{legacy.id}")
+    assert hidden.status_code == 403
 
 
 async def test_idea_api_chain_reaches_comic_pages(workflow_session: Session):
@@ -818,7 +818,7 @@ def test_narrative_health_route_is_present_in_creative_project_api_contract():
 
 
 def test_narrative_context_preview_api_is_read_only(workflow_session: Session):
-    project = CreativeProject(title="Context preview", chapter_plan_json='{"chapters": [{"chapter_number": 2, "goal": "A decision"}]}')
+    project = CreativeProject(title="Context preview", chapter_plan_json='{"chapters": [{"chapter_number": 2, "goal": "A decision"}]}', owner_user_id="workflow-user")
     workflow_session.add(project)
     workflow_session.commit()
 
@@ -837,7 +837,7 @@ def test_narrative_context_preview_api_is_read_only(workflow_session: Session):
 
 
 def test_foreshadowing_ledger_and_narrative_graph_api(workflow_session: Session):
-    project = CreativeProject(title="Ledger API")
+    project = CreativeProject(title="Ledger API", owner_user_id="workflow-user")
     workflow_session.add(project)
     workflow_session.flush()
     body = ProjectContent(project_id=project.id, content_type="novel_body", chapter_number=1, text_content="A clue")
@@ -942,7 +942,7 @@ def test_narrative_runs_api_exposes_durable_aftermath_trace(workflow_session: Se
 
 
 def test_narrative_batch_run_controls_use_non_terminal_state_transitions(workflow_session: Session):
-    project = CreativeProject(title="Controlled narrative run")
+    project = CreativeProject(title="Controlled narrative run", owner_user_id="workflow-user")
     workflow_session.add(project)
     workflow_session.flush()
     run = ProjectNarrativeRun(
@@ -966,7 +966,7 @@ def test_narrative_batch_run_controls_use_non_terminal_state_transitions(workflo
 
 
 def test_narrative_retry_resumes_from_first_failed_chapter_and_keeps_budget(workflow_session: Session):
-    project = CreativeProject(title="Retryable narrative run")
+    project = CreativeProject(title="Retryable narrative run", owner_user_id="workflow-user")
     workflow_session.add(project)
     workflow_session.flush()
     run = ProjectNarrativeRun(
@@ -1001,7 +1001,7 @@ def test_narrative_retry_resumes_from_first_failed_chapter_and_keeps_budget(work
 
 
 def test_narrative_retry_rejects_terminal_success_and_missing_failure_trace(workflow_session: Session):
-    project = CreativeProject(title="Non retryable narrative run")
+    project = CreativeProject(title="Non retryable narrative run", owner_user_id="workflow-user")
     workflow_session.add(project)
     workflow_session.flush()
     success = ProjectNarrativeRun(project_id=project.id, mode="batch", status=NarrativeRunStatus.SUCCESS.value)
@@ -1070,7 +1070,7 @@ def _previs_project(session: Session, panel_numbers: list[int], title: str = "Pr
     """造一个含分镜面板的项目，返回 (project_id, storyboard_content_id)。"""
     project_id = uuid.uuid4().hex
     storyboard_id = uuid.uuid4().hex
-    session.add(CreativeProject(id=project_id, title=title))
+    session.add(CreativeProject(id=project_id, title=title, owner_user_id="workflow-user"))
     session.add(
       ProjectContent(
           id=storyboard_id,
@@ -1190,7 +1190,7 @@ def test_context_pack_previs_without_storyboard_reports_no_gap(
     ):
     """没有分镜时不该报「0 个分镜面板还没有预演场景」——那是噪音，不是缺口。"""
     project_id = uuid.uuid4().hex
-    workflow_session.add(CreativeProject(id=project_id, title="没有分镜"))
+    workflow_session.add(CreativeProject(id=project_id, title="没有分镜", owner_user_id="workflow-user"))
     workflow_session.commit()
 
     monkeypatch.setattr(agent_context_pack, "SessionLocal", lambda: workflow_session)

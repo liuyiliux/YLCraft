@@ -166,8 +166,8 @@ def _owner_of(principal: "AuthenticatedPrincipal | None") -> str | None:
 
     用户反馈"x 下载的视频为什么在素材库没记录"就是这个。
 
-    未登录（本地单机模式）时返回 None —— 不报错，
-    列表那边有 `include_legacy_owner` 兜底。
+    未登录（本地单机模式）时返回 None —— 不报错；但 D2 后列表按严格归属
+    过滤，未登录创建的素材不会有归属、登录后看不到（前端已强制登录）。
     """
     user = getattr(principal, "user", None)
     return getattr(user, "id", None) or None

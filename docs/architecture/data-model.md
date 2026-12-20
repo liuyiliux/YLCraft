@@ -831,7 +831,7 @@ bbox 把主体**平移**到画布中心（只平移不缩放，缩放会引入�
 
 `get_current_user_optional` / `get_current_user` 负责会话读取；`get_authenticated_principal` 接受有效人类会话或 `ylk_` 外部 Agent Key，并保持显式无效 Bearer Key 返回 401 的既有语义。登录失败限流按用户名 + IP 在进程内滑动窗口中记录，审计只记录用户名与 IP，不记录密码或 token。
 
-`creative_projects`、`asset_nodes` 与可恢复任务账本 `project_task_records` / `video_generation_tasks` / `model3d_generation_tasks` 均有可空 `owner_user_id -> users.id` 和查询索引。核心写入路径已将会话用户写入新建项目、图片/视频/图转 3D 资产与三类任务账本；客户端不能提交 owner 字段。项目、素材列表/详情和持久视频/图转 3D 任务读取会过滤其他人资源，`NULL` 始终代表迁移前遗留数据且仍可访问。删除项目/素材与取消、重试、删除任务要求会话或有效外部 Key；用户主体会被逐项比对。
+`creative_projects`、`asset_nodes` 与可恢复任务账本 `project_task_records` / `video_generation_tasks` / `model3d_generation_tasks` 均有可空 `owner_user_id -> users.id` 和查询索引。核心写入路径已将会话用户写入新建项目、图片/视频/图转 3D 资产与三类任务账本；客户端不能提交 owner 字段。**2026-12-20（D2）**：历史 `owner_user_id IS NULL` 数据已全部回填到 `root`（`asset_nodes` 96 条；147 条指向不存在项目的测试残留任务记录已清理），`include_legacy` / `require_owned_or_legacy` 的「NULL 归属对所有人可读可写」兜底分支已删除。项目、素材列表/详情与持久任务读取现在严格按归属过滤：登录用户只看自己名下资源，匿名调用方看不到任何资源（读接口 401 / 列表为空）。画布处理图落库与创作任务记录两条漏写归属的写入路径已补齐 owner。删除项目/素材与取消、重试、删除任务要求会话或有效外部 Key；用户主体会被逐项比对。
 
-外部 Agent Key 当前没有 `user_id` 映射：它能通过受保护操作的凭据门槛与既有 scope/quota 校验，但不会写入伪造的用户 owner，也不会被当作某个用户进行归属过滤。为外部 Key 引入可审计用户主体需要独立迁移与 OpenSpec change。前端已由 `AuthProvider` 在加载时通过 `/auth/me` 恢复服务端会话，未登录用户会跳转 `/login`；公共 API 封装和已认证生成请求均携带 Cookie，浏览器不保存 token。其余历史业务写路径和全量消耗型操作仍在 `user-authentication` 后续任务中；平台事件日志继续是跨主体只读审计流，本期不添加所有权字段。
+外部 Agent Key 当前没有 `user_id` 映射：它能通过受保护操作的凭据门槛与既有 scope/quota 校验，但不会写入伪造的用户 owner，也不会被当作某个用户进行归属过滤（读接口维持不过滤归属）。为外部 Key 引入可审计用户主体需要独立迁移与 OpenSpec change。前端已由 `AuthProvider` 在加载时通过 `/auth/me` 恢复服务端会话，未登录用户会跳转 `/login`；公共 API 封装和已认证生成请求均携带 Cookie，浏览器不保存 token。其余历史业务写路径和全量消耗型操作仍在 `user-authentication` 后续任务中；平台事件日志继续是跨主体只读审计流，本期不添加所有权字段。
 

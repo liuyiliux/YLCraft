@@ -1,7 +1,8 @@
 """Route-level ownership contract tests for asset mutations.
 
 These exercise the FastAPI asset routes so cross-owner writes are rejected at
-the boundary clients actually call, while NULL-legacy assets stay writable.
+the boundary clients actually call.  D2（2026-12-20）起 NULL 归属资产不再放行：
+无主数据已回填，遗留的无主行对任何登录用户都是 403。
 A lightweight session double is used because the real AssetNode table uses
 PostgreSQL JSONB columns that SQLite cannot render.
 """
@@ -67,7 +68,7 @@ def _build_client(nodes: dict[str, _FakeNode], principal: AuthenticatedPrincipal
     return TestClient(app)
 
 
-def test_asset_update_rejects_other_users_and_keeps_legacy_writable(monkeypatch):
+def test_asset_update_rejects_other_users_and_orphan_rows(monkeypatch):
     nodes = {
         "asset-a": _FakeNode("asset-a", "user-a"),
         "asset-legacy": _FakeNode("asset-legacy", None),
@@ -89,7 +90,8 @@ def test_asset_update_rejects_other_users_and_keeps_legacy_writable(monkeypatch)
 
     with _build_client(nodes, _user_principal("user-b")) as other:
         assert other.put("/api/v1/assets/asset-a", json={"title": "hacked"}).status_code == 403
-        assert other.put("/api/v1/assets/asset-legacy", json={"title": "legacy-name"}).status_code == 200
+        # D2：无主行不再放行给任意登录用户
+        assert other.put("/api/v1/assets/asset-legacy", json={"title": "legacy-name"}).status_code == 403
 
     with _build_client(nodes, None) as anonymous:
         assert anonymous.put("/api/v1/assets/asset-a", json={"title": "x"}).status_code == 401
@@ -116,7 +118,8 @@ def test_asset_restore_requires_credential_and_rejects_other_users(monkeypatch):
 
     with _build_client(nodes, _user_principal("user-b")) as other:
         assert other.post("/api/v1/assets/asset-a/restore").status_code == 403
-        assert other.post("/api/v1/assets/asset-legacy/restore").status_code == 200
+        # D2：无主行同样拒绝
+        assert other.post("/api/v1/assets/asset-legacy/restore").status_code == 403
 
 
 def test_asset_upload_requires_credential_and_writes_session_owner(monkeypatch):

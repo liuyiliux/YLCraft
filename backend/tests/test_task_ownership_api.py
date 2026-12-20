@@ -109,7 +109,9 @@ def test_task_list_detail_and_mutations_are_owner_scoped(task_ledger_client):
     with build_client(_user_principal("user-a")) as owner:
         listed = owner.get("/api/v1/tasks").json()["tasks"]
         ids = {item["task_id"] for item in listed}
-        assert {"video-a", "video-legacy", "model3d-a"} <= ids
+        assert {"video-a", "model3d-a"} <= ids
+        # D2：无主任务不再并入任何人的可见列表
+        assert "video-legacy" not in ids
         assert owner.get("/api/v1/tasks/video-a").status_code == 200
 
     with build_client(_user_principal("user-b")) as other:
@@ -117,10 +119,10 @@ def test_task_list_detail_and_mutations_are_owner_scoped(task_ledger_client):
         ids = {item["task_id"] for item in listed}
         assert "video-a" not in ids
         assert "model3d-a" not in ids
-        assert "video-legacy" in ids
+        assert "video-legacy" not in ids
         assert other.get("/api/v1/tasks/video-a").status_code == 403
         assert other.get("/api/v1/tasks/model3d-a").status_code == 403
-        assert other.get("/api/v1/tasks/video-legacy").status_code == 200
+        assert other.get("/api/v1/tasks/video-legacy").status_code == 403
         assert other.post("/api/v1/tasks/video-a/cancel").status_code == 403
         assert other.post("/api/v1/tasks/video-a/retry").status_code == 403
         assert other.delete("/api/v1/tasks/video-a").status_code == 403
@@ -130,9 +132,9 @@ def test_task_list_detail_and_mutations_are_owner_scoped(task_ledger_client):
         ids = {item["task_id"] for item in listed}
         assert "video-a" not in ids
         assert "model3d-a" not in ids
-        assert "video-legacy" in ids
+        assert "video-legacy" not in ids
         assert anonymous.get("/api/v1/tasks/video-a").status_code == 403
-        assert anonymous.get("/api/v1/tasks/video-legacy").status_code == 200
+        assert anonymous.get("/api/v1/tasks/video-legacy").status_code == 403
         assert anonymous.post("/api/v1/tasks/video-a/cancel").status_code == 401
 
     with build_client(_user_principal("user-a")) as owner:

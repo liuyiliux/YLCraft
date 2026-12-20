@@ -16,10 +16,10 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import or_, select, text
+from sqlalchemy import select, text
 
 from app.core.external_api_auth import optional_external_api_key
-from app.core.resource_auth import require_owned_or_legacy
+from app.core.resource_auth import require_resource_owner
 from app.core.user_auth import (
     AuthenticatedPrincipal,
     get_authenticated_principal,
@@ -542,7 +542,7 @@ async def _require_persistent_task_access(task_id: str, principal: Authenticated
         for model in (VideoGenerationTask, Model3DGenerationTask):
             row = await session.get(model, task_id)
             if row is not None:
-                require_owned_or_legacy(owner_user_id=row.owner_user_id, principal=principal)
+                require_resource_owner(owner_user_id=row.owner_user_id, principal=principal)
                 return
 
 
@@ -553,28 +553,23 @@ async def _visible_persistent_task_ids(
 
     ``None`` means an external Agent key, whose subject mapping is intentionally
     deferred to a separate migration and which remains governed by its key
-    scope. Anonymous callers only receive pre-account legacy records.
+    scope. Anonymous callers get nothing (D2: no NULL-legacy task rows).
     """
-    # An explicit ``None`` is an anonymous HTTP caller and may only see legacy
-    # NULL-owner records. A non-principal sentinel (direct Python call without
+    # An explicit ``None`` is an anonymous HTTP caller and may not read any
+    # durable media task. A non-principal sentinel (direct Python call without
     # dependency resolution, i.e. the Depends default) keeps the historical
     # unfiltered internal behavior.
     if principal is None:
-        owner_user_id = None
-    elif not isinstance(principal, AuthenticatedPrincipal):
+        return set()
+    if not isinstance(principal, AuthenticatedPrincipal):
         return None
-    elif principal.external_api_key is not None:
+    if principal.external_api_key is not None:
         return None
-    else:
-        owner_user_id = principal.user.id if principal.user else None
+    owner_user_id = principal.user.id if principal.user else ""
     async with get_async_session() as session:
         ids: set[str] = set()
         for model in (VideoGenerationTask, Model3DGenerationTask):
-            statement = select(model.task_id).where(model.owner_user_id.is_(None))
-            if owner_user_id is not None:
-                statement = select(model.task_id).where(
-                    or_(model.owner_user_id == owner_user_id, model.owner_user_id.is_(None))
-                )
+            statement = select(model.task_id).where(model.owner_user_id == owner_user_id)
             ids.update((await session.execute(statement)).scalars().all())
         return ids
 

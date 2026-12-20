@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.db.database import get_async_session_dependency
-from app.core.resource_auth import require_owned_or_legacy
+from app.core.resource_auth import require_resource_owner
 from app.core.user_auth import AuthenticatedPrincipal, get_authenticated_principal, get_authenticated_principal_optional
 from app.services.platforms.fanqie.publish_service import FanqiePublishService
 from app.services.platforms.fanqie.utils import (
@@ -78,7 +78,8 @@ async def require_fanqie_project_access(
 
     This router shares ``/api/v1/creative-projects`` but owns a separate
     service/session layer, so it cannot inherit the main router dependency.
-    Reads keep the NULL-legacy allowance; writes require a credential.
+    Reads and writes both require a credential whose account owns the project
+    (D2: the NULL-legacy read allowance was removed after backfill).
     """
     from app.db.models.creative_project import CreativeProject
 
@@ -87,10 +88,8 @@ async def require_fanqie_project_access(
         raise HTTPException(status_code=404, detail="创作项目不存在")
     owner_user_id = getattr(project, "owner_user_id", None)
     if principal is None:
-        if owner_user_id is not None:
-            raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-        return None
-    require_owned_or_legacy(owner_user_id=owner_user_id, principal=principal)
+        raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
+    require_resource_owner(owner_user_id=owner_user_id, principal=principal)
     return principal
 
 

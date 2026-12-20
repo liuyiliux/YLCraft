@@ -1,9 +1,11 @@
 # Legacy Owner Backfill
 
 This guide covers the local maintenance command that assigns historical
-`owner_user_id IS NULL` rows to an existing, active account. The current local
-historical dataset has already been assigned to `root`; this command remains
-for audit, repeat checks, and future explicitly approved maintenance.
+`owner_user_id IS NULL` rows to an existing, active account. The local
+historical dataset was assigned to `root` in two passes (2026-09-25 and the
+D2 cleanup on 2026-12-20: 96 `asset_nodes` rows backfilled, 147 orphan test
+`project_task_records` removed before backfill); this command remains for
+audit, repeat checks, and future explicitly approved maintenance.
 
 ## Scope
 
@@ -83,9 +85,14 @@ command and inspect the affected table and records. A NULL can mean either:
   add a focused regression test. Blindly assigning it to `root` would hide the
   bug and create an incorrect owner.
 
-The local policy is `NULL` remains readable for legacy compatibility. This
-command does not change that policy, does not enable automatic startup
-backfill, and does not make new unowned rows valid.
+**Policy after D2 (2026-12-20)**: the code no longer honours
+``owner_user_id IS NULL`` as “legacy readable by everyone”. Backend reads are
+strictly owner-scoped for logged-in users, and anonymous callers see nothing.
+So a new NULL row is **invisible** to the UI until backfilled, and the rule is:
+fix the write path first, then backfill only the remaining historical rows.
+`backend/tests/conftest.py` blocks test runs from persisting in-memory queue
+tasks into PostgreSQL, which was the source of the 147 orphan task records
+cleaned on 2026-12-20.
 
 ## Implementation and tests
 

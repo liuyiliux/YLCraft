@@ -10,12 +10,14 @@ from pathlib import Path
 from typing import Annotated, Any, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import select
 
+from app.core.resource_auth import principal_owner_user_id
+from app.core.user_auth import AuthenticatedPrincipal, get_authenticated_principal_optional
 from app.db.database import SessionLocal
 from app.services.asset_file_resolver import to_storage_path
 from app.db.models.canvas import CanvasDocument as CanvasDocumentModel
@@ -85,7 +87,11 @@ def _canvas_image_storage_root() -> Path:
     return root
 
 
-def _persist_canvas_image_asset(req: CanvasImageAssetSaveRequest) -> dict[str, Any]:
+def _persist_canvas_image_asset(
+    req: CanvasImageAssetSaveRequest,
+    *,
+    owner_user_id: str | None = None,
+) -> dict[str, Any]:
     mime_type, extension, binary = _decode_canvas_image_data_url(req.image_data_url)
     stored_path = _canvas_image_storage_root() / f"{uuid4()}.{extension}"
     stored_path.write_bytes(binary)
@@ -110,6 +116,9 @@ def _persist_canvas_image_asset(req: CanvasImageAssetSaveRequest) -> dict[str, A
                     "parameters": req.parameters,
                 },
                 tags_json=["canvas", "processed-image", *( [req.operation] if req.operation else [] )],
+                # 归属：素材库列表按 owner 过滤，这里漏写会让画布产出变成「无主素材」，
+                # 登录用户在素材库里看不到（2026-12-20 D2 修）。
+                owner_user_id=owner_user_id,
             )
             session.add(asset_node)
             session.flush()
@@ -358,6 +367,12 @@ def delete_canvas_document(document_id: str):
         return {"success": True, "deleted_id": document_id}
 
 @router.post("/assets/image", summary="Save processed canvas image to Asset Hub")
-def save_canvas_image_asset(req: CanvasImageAssetSaveRequest):
+def save_canvas_image_asset(
+    req: CanvasImageAssetSaveRequest,
+    principal: AuthenticatedPrincipal | None = Depends(get_authenticated_principal_optional),
+):
     """Store an explicit canvas image result and its transform provenance in Asset Hub."""
-    return _persist_canvas_image_asset(req)
+    return _persist_canvas_image_asset(
+        req,
+        owner_user_id=principal_owner_user_id(principal),
+    )

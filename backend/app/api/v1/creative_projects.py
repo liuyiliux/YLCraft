@@ -42,7 +42,7 @@ from app.services.creative_project.visual_baseline import (
     serialize_visual_baseline,
 )
 from app.core.task_queue import TaskStatus, get_task_queue
-from app.core.resource_auth import principal_owner_user_id, require_owned_or_legacy
+from app.core.resource_auth import principal_owner_user_id, require_resource_owner
 from app.core.user_auth import AuthenticatedPrincipal, get_authenticated_principal, get_authenticated_principal_optional
 from app.services.platform_log import service as platform_log
 
@@ -97,8 +97,32 @@ def _build_llm_event_extra(generation_log_id: str | None) -> dict[str, Any]:
         return {"generation_lookup_error": str(e)}
 
 
-async def _run_creative_task(task_type: str, payload: dict[str, Any], operation):
+def _project_owner_user_id(svc: CreativeProjectService | None, project_id: Any) -> str:
+    """取任务记录应归属的账号：跟项目 owner 走。
+
+    任务记录落库时从 ``payload["_owner_user_id"]`` 取归属（见 task_persistence）。
+    创作类路由原来没写这个字段 → 任务记录全是无主行（2026-12-20 实测 124 条）。
+    从项目本身取 owner，不必让 10 多个路由逐个再声明 principal 依赖。
+    """
+    if svc is None or not project_id:
+        return ""
+    try:
+        project = svc.get_project(str(project_id))
+    except Exception:  # noqa: BLE001 - 查不到项目时退回无归属，不让任务本身失败
+        return ""
+    return str(getattr(project, "owner_user_id", None) or "")
+
+
+async def _run_creative_task(
+    task_type: str,
+    payload: dict[str, Any],
+    operation,
+    *,
+    owner_user_id: str | None = None,
+):
     """Record synchronous creative generation in the shared task center."""
+    if owner_user_id:
+        payload = {**payload, "_owner_user_id": owner_user_id}
     queue = get_task_queue()
     task = await queue.create_task(task_type, payload)
     await queue.update_progress(task.task_id, 5, f"开始{payload.get('stage_label') or '创作请求'}")
@@ -466,25 +490,16 @@ def require_project_access(
 ) -> AuthenticatedPrincipal | None:
     """Authenticate and scope every route that addresses one project.
 
-    Reads follow the documented NULL-legacy rule: anonymous callers may read
-    projects that predate accounts, while owned projects require a credential.
-    Mutations always require a credential, but NULL-legacy rows stay writable
-    so local history does not become read-only after enabling accounts.
+    D2（2026-12-20）：历史无主项目已回填到 root，不再有「匿名可读/可写
+    NULL 归属项目」的兜底。所有方法都要求有效凭据，且资源必须归当前用户。
     """
     project = svc.get_project(project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="创作项目不存在")
-    owner_user_id = getattr(project, "owner_user_id", None)
-    if request.method in {"GET", "HEAD", "OPTIONS"}:
-        if principal is None:
-            if owner_user_id is not None:
-                raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-            return None
-        require_owned_or_legacy(owner_user_id=owner_user_id, principal=principal)
-        return principal
     if principal is None:
         raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-    require_owned_or_legacy(owner_user_id=owner_user_id, principal=principal)
+    owner_user_id = getattr(project, "owner_user_id", None)
+    require_resource_owner(owner_user_id=owner_user_id, principal=principal)
     return principal
 
 
@@ -694,10 +709,14 @@ def list_projects(
     if principal is not None and principal.user is not None:
         projects = [
             project for project in projects
-            if project.owner_user_id is None or project.owner_user_id == principal.user.id
+            if project.owner_user_id == principal.user.id
         ]
+        # 过滤后重算，避免把别人项目的数量经 total 漏出去
+        total = len(projects)
     elif principal is None:
-        projects = [project for project in projects if project.owner_user_id is None]
+        # D2 后项目都有归属，匿名调用方看不到任何项目。
+        projects = []
+        total = 0
     return {
         "success": True,
         "data": [serialize_project(p) for p in projects],
@@ -800,10 +819,8 @@ def get_project(
     if not project:
         raise HTTPException(status_code=404, detail="创作项目不存在")
     if principal is None:
-        if project.owner_user_id is not None:
-            raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
-    else:
-        require_owned_or_legacy(owner_user_id=project.owner_user_id, principal=principal)
+        raise HTTPException(status_code=401, detail="需要登录会话或有效的外部 API Key")
+    require_resource_owner(owner_user_id=project.owner_user_id, principal=principal)
     return {"success": True, "data": serialize_project(project)}
 
 
@@ -1100,7 +1117,7 @@ def delete_project(
         project = svc.get_project(project_id)
         if project is None:
             raise ValueError("创作项目不存在")
-        require_owned_or_legacy(owner_user_id=project.owner_user_id, principal=principal)
+        require_resource_owner(owner_user_id=project.owner_user_id, principal=principal)
         stats = svc.delete_project(project_id)
         return {"success": True, "data": stats}
     except ValueError as e:
@@ -1161,6 +1178,7 @@ async def generate_outline(
             "creative_writing",
             {"project_id": project_id, "stage": "outline", "stage_label": "生成故事大纲"},
             lambda: svc.generate_outline(project_id, idea=req.idea, provider=req.provider, model=req.model, template_id=req.template_id),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         project = svc.get_project(project_id)
         return {"success": True, "data": data, "project": serialize_project(project) if project else None}
@@ -1179,6 +1197,7 @@ async def generate_chapter_plan(
             "creative_writing",
             {"project_id": project_id, "stage": "chapter_plan", "stage_label": "生成章节规划", "chapter_count": req.chapter_count},
             lambda: svc.generate_chapter_plan(project_id, chapter_count=req.chapter_count, append_existing=req.append_existing, provider=req.provider, model=req.model, template_id=req.template_id),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         project = svc.get_project(project_id)
         return {"success": True, "data": data, "project": serialize_project(project) if project else None}
@@ -1224,6 +1243,7 @@ async def generate_script(
             "creative_writing",
             {"project_id": project_id, "stage": "script", "stage_label": "生成短剧脚本", "chapter_number": req.chapter_number},
             lambda: svc.generate_script(project_id, chapter_number=req.chapter_number, provider=req.provider, model=req.model, template_id=req.template_id),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         return {"success": True, "data": data}
     except ValueError as e:
@@ -1241,6 +1261,7 @@ async def generate_chapter_outline(
             "creative_writing",
             {"project_id": project_id, "stage": "chapter_outline", "stage_label": "生成单话细纲", "chapter_number": req.chapter_number},
             lambda: svc.generate_chapter_outline(project_id, chapter_number=req.chapter_number, provider=req.provider, model=req.model, template_id=req.template_id),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         project = svc.get_project(project_id)
         return {"success": True, "data": data, "project": serialize_project(project) if project else None}
@@ -1259,6 +1280,7 @@ async def generate_novel_body(
             "creative_writing",
             {"project_id": project_id, "stage": "novel_body", "stage_label": "生成正文", "chapter_number": req.chapter_number, "content_id": req.content_id or ""},
             lambda: svc.generate_novel_body(project_id, chapter_number=req.chapter_number, content_id=req.content_id, provider=req.provider, model=req.model, template_id=req.template_id),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         project = svc.get_project(project_id)
         return {"success": True, "data": data, "project": serialize_project(project) if project else None}
@@ -1277,6 +1299,7 @@ async def refine_novel_body(
             "creative_writing",
             {"project_id": project_id, "stage": "novel_body_refine", "stage_label": "正文润色", "content_id": req.content_id},
             lambda: svc.refine_novel_body(project_id=project_id, content_id=req.content_id, instruction=req.instruction, provider=req.provider, model=req.model, template_id=req.template_id),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         return {"success": True, "data": serialize_content(content)}
     except ValueError as e:
@@ -1295,6 +1318,7 @@ async def run_writer_room_step(
             "creative_writing",
             {"project_id": project_id, "stage": f"writer_room:{step}", "stage_label": f"Writer Room · {step}", "chapter_number": req.chapter_number, "content_id": req.content_id or ""},
             lambda: svc.run_writer_room_step(project_id, step=step, chapter_number=req.chapter_number, content_id=req.content_id, instruction=req.instruction, selected_text=req.selected_text, provider=req.provider, model=req.model, template_id=req.template_id, rehearsal_mode=req.rehearsal_mode),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         return {"success": True, "data": serialize_content(content)}
     except ValueError as e:
@@ -1312,6 +1336,7 @@ async def run_writer_room(
             "creative_writing",
             {"project_id": project_id, "stage": "writer_room_run", "stage_label": "Writer Room 批量运行", "chapter_number": req.chapter_number, "steps": req.steps},
             lambda: svc.run_writer_room(project_id, steps=req.steps, chapter_number=req.chapter_number, content_id=req.content_id, instruction=req.instruction, selected_text=req.selected_text, provider=req.provider, model=req.model, template_id=req.template_id, rehearsal_mode=req.rehearsal_mode, continue_on_error=req.continue_on_error),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         generated_ids = [
             str(item.get("content_id"))
@@ -1522,6 +1547,7 @@ async def retry_content_package_item(
                 provider=req.provider,
                 model=req.model,
             ),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         return {"success": True, "data": serialize_content(content)}
     except ValueError as e:
@@ -1567,6 +1593,7 @@ async def plan_content_package(
                 project_id, topic=req.topic, brief=req.brief, item_count=req.item_count,
                 prompt_only=req.prompt_only, provider=req.provider, model=req.model,
             ),
+            owner_user_id=_project_owner_user_id(svc, project_id),
         )
         return {"success": True, "data": serialize_content(content)}
     except ValueError as e:

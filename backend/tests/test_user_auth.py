@@ -14,7 +14,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.api.v1 import auth
 from app.core import user_auth
-from app.core.resource_auth import principal_owner_user_id, require_owned_or_legacy
+from app.core.resource_auth import principal_owner_user_id, require_resource_owner
 from app.core.external_api_auth import hash_external_key
 from app.db.models.external_api_key import ExternalApiKey
 from app.db.database import get_async_session_dependency
@@ -57,18 +57,22 @@ def test_password_hash_never_round_trips_plaintext():
     assert not user_auth.verify_password("wrong password", password_hash)
 
 
-def test_owner_policy_allows_legacy_and_rejects_another_human_user():
+def test_owner_policy_is_strict_and_rejects_another_human_user():
+    """D2：无主资源不再对任意登录用户放行，必须归属当前账号。"""
     first = User(id="first", username="first_user", password_hash="hash")
     second = User(id="second", username="second_user", password_hash="hash")
     first_principal = user_auth.AuthenticatedPrincipal(user=first)
 
     assert principal_owner_user_id(first_principal) == "first"
-    require_owned_or_legacy(owner_user_id=None, principal=first_principal)
-    require_owned_or_legacy(owner_user_id="first", principal=first_principal)
+    require_resource_owner(owner_user_id="first", principal=first_principal)
     from fastapi import HTTPException
 
     with pytest.raises(HTTPException) as exc:
-        require_owned_or_legacy(
+        require_resource_owner(owner_user_id=None, principal=first_principal)
+    assert exc.value.status_code == 403
+
+    with pytest.raises(HTTPException) as exc:
+        require_resource_owner(
             owner_user_id=first.id,
             principal=user_auth.AuthenticatedPrincipal(user=second),
         )

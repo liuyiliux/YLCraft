@@ -577,7 +577,9 @@ async def test_asset_hub_list_failure_returns_502_not_empty_success(monkeypatch)
             sort_order="desc",
             page=1,
             page_size=20,
-            principal=None,
+            # D2：匿名请求在入口直接返回空列表，不到查询层；这里要走到爆炸点，
+            # 所以带上登录主体。
+            principal=AuthenticatedPrincipal(user=SimpleNamespace(id="test-user")),
         )
 
     assert exc_info.value.status_code == 502
