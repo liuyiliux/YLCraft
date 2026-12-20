@@ -69,16 +69,11 @@ import {
   generateVideo as generateVideoApi,
   getAsset,
   getImageTask,
-  getCrawlerPlatforms,
-  getImageBackends,
-  getVideoBackends,
   getVideoTask,
   importAssetFromUrl,
   importCrawler,
   listAssets,
   listCanvasDocuments,
-  listConnectors,
-  listPlatformConnections,
   saveCanvasDocument,
   saveCanvasImageAsset,
   searchCrawler,
@@ -202,6 +197,7 @@ import { useCanvasAsyncGenerationPolling } from '../../components/canvas/useCanv
 import { useCanvasDocumentSync } from '../../components/canvas/useCanvasDocumentSync'
 import { useCanvasInboundQueues } from '../../components/canvas/useCanvasInboundQueues'
 import { useCanvasMediaNodeWidths } from '../../components/canvas/useCanvasMediaNodeWidths'
+import { useCanvasRemoteOptions } from '../../components/canvas/useCanvasRemoteOptions'
 import PromptReferencePicker, { type PromptReferenceAction } from '../../components/prompt-library/PromptReferencePicker'
 import { resolveModelCandidates } from '../../utils/modelSelection'
 import { buildImageSizeOptions } from '../../utils/size'
@@ -380,7 +376,6 @@ import {
   SHOT_RERUN_MESSAGE_KEY,
   TextRunMode,
   CONFIG_REFERENCE_PATTERN,
-  ConnectorOption,
   WorkflowPlanItem,
   WorkflowExecutionPlan,
   WorkflowTraceStepStatus,
@@ -389,7 +384,6 @@ import {
   WorkflowResumeRequest,
   CanvasImageTaskResult,
   CanvasVideoTaskResult,
-  PlatformOption,
   AssetOption,
   CanvasAssetKind,
   NodeTemplate,
@@ -404,10 +398,6 @@ import {
   stripLocalImagePayloads,
   createCanvasStarterDocument,
   createDemoDocument,
-  normalizeConnectors,
-  normalizeImageBackends,
-  normalizeVideoBackends,
-  normalizePlatforms,
   normalizeAssets,
   assetIdOf,
   assetTitleOf,
@@ -572,26 +562,7 @@ export default function CanvasPage() {
   const [compareOpen, setCompareOpen] = useState(false)
   /* 版本记录（任务 27）：存版 / 回到这版 / 删 */
   const [versionOpen, setVersionOpen] = useState(false)
-  const [llmConnectors, setLlmConnectors] = useState<ConnectorOption[]>([])
-  const [imageConnectors, setImageConnectors] = useState<ConnectorOption[]>([])
-  const [videoConnectors, setVideoConnectors] = useState<ConnectorOption[]>([])
-  const [platforms, setPlatforms] = useState<PlatformOption[]>([])
-  // 平台连接（供 platform_search 节点带登录态搜索用）
-  //
-  // ⚠️ 之前画布没有连接态，platform_search 不传 conn_id，
-  //    抖音会退化成游客态（status_code=2483）→ 结果恒为 0。
-  const [platformConns, setPlatformConns] = useState<any[]>([])
-
-  useEffect(() => {
-    listPlatformConnections()
-      .then((res: any) => {
-        // 接口返回 {success, connections:[...]}（不是 data）
-        setPlatformConns(
-          (res?.connections || []).filter((c: any) => c.status === 'active'),
-        )
-      })
-      .catch(() => setPlatformConns([]))
-  }, [])
+  const { llmConnectors, imageConnectors, videoConnectors, platforms, platformConns } = useCanvasRemoteOptions()
   const [assetPickerOpen, setAssetPickerOpen] = useState(false)
   const [promptReferencePickerOpen, setPromptReferencePickerOpen] = useState(false)
   /* Prompt 参考选择器专用目标节点：不要复用 editingNodeId，否则选参考会连带打开右侧「节点配置」抽屉 */
@@ -668,29 +639,6 @@ export default function CanvasPage() {
       break
     }
   }, [activeDocument?.id, activeDocument?.updatedAt])
-
-  useEffect(() => {
-    const loadOptions = async () => {
-      try {
-        const [llmRes, imageRes, videoRes, platformRes] = await Promise.all([
-          listConnectors({ provider_type: 'llm', active_only: true }),
-          getImageBackends(),
-          getVideoBackends(),
-          getCrawlerPlatforms(),
-        ])
-        setLlmConnectors(normalizeConnectors(llmRes))
-        setImageConnectors(normalizeImageBackends(imageRes))
-        setVideoConnectors(normalizeVideoBackends(videoRes))
-        setPlatforms(normalizePlatforms(platformRes))
-      } catch {
-        setLlmConnectors([])
-        setImageConnectors([])
-        setVideoConnectors([])
-        setPlatforms([])
-      }
-    }
-    loadOptions()
-  }, [])
 
   const loadAssetOptions = async (nextSearch = assetSearch, nextType = assetType) => {
     setAssetLoading(true)
