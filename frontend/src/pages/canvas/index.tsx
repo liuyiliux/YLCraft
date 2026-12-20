@@ -72,7 +72,6 @@ import {
   getVideoTask,
   importAssetFromUrl,
   importCrawler,
-  listAssets,
   listCanvasDocuments,
   saveCanvasDocument,
   saveCanvasImageAsset,
@@ -193,6 +192,7 @@ import {
   updateEditingNodeOp,
   type CanvasAssetOpsContext,
 } from '../../components/canvas/canvasAssetOps'
+import { useCanvasAssetPicker } from '../../components/canvas/useCanvasAssetPicker'
 import { useCanvasAsyncGenerationPolling } from '../../components/canvas/useCanvasAsyncGenerationPolling'
 import { useCanvasDocumentSync } from '../../components/canvas/useCanvasDocumentSync'
 import { useCanvasInboundQueues } from '../../components/canvas/useCanvasInboundQueues'
@@ -398,7 +398,6 @@ import {
   stripLocalImagePayloads,
   createCanvasStarterDocument,
   createDemoDocument,
-  normalizeAssets,
   assetIdOf,
   assetTitleOf,
   assetTypeOf,
@@ -563,14 +562,20 @@ export default function CanvasPage() {
   /* 版本记录（任务 27）：存版 / 回到这版 / 删 */
   const [versionOpen, setVersionOpen] = useState(false)
   const { llmConnectors, imageConnectors, videoConnectors, platforms, platformConns } = useCanvasRemoteOptions()
-  const [assetPickerOpen, setAssetPickerOpen] = useState(false)
+  const {
+    assetPickerOpen,
+    setAssetPickerOpen,
+    assetSearch,
+    setAssetSearch,
+    assetType,
+    setAssetType,
+    assetLoading,
+    assets,
+    loadAssetOptions,
+  } = useCanvasAssetPicker(message)
   const [promptReferencePickerOpen, setPromptReferencePickerOpen] = useState(false)
   /* Prompt 参考选择器专用目标节点：不要复用 editingNodeId，否则选参考会连带打开右侧「节点配置」抽屉 */
   const [promptReferenceTargetNodeId, setPromptReferenceTargetNodeId] = useState<string | null>(null)
-  const [assetSearch, setAssetSearch] = useState('')
-  const [assetType, setAssetType] = useState<string>('image')
-  const [assetLoading, setAssetLoading] = useState(false)
-  const [assets, setAssets] = useState<AssetOption[]>([])
   const [historyPast, setHistoryPast] = useState<CanvasDocument[]>([])
   const [historyFuture, setHistoryFuture] = useState<CanvasDocument[]>([])
   const [workflowRunningNodeId, setWorkflowRunningNodeId] = useState('')
@@ -639,27 +644,6 @@ export default function CanvasPage() {
       break
     }
   }, [activeDocument?.id, activeDocument?.updatedAt])
-
-  const loadAssetOptions = async (nextSearch = assetSearch, nextType = assetType) => {
-    setAssetLoading(true)
-    try {
-      const res = await listAssets({
-        asset_type: nextType || undefined,
-        search: nextSearch || undefined,
-        page_size: 40,
-      })
-      setAssets(normalizeAssets(res))
-    } catch (error: any) {
-      setAssets([])
-      message.error(error?.message || '加载素材失败')
-    } finally {
-      setAssetLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    if (assetPickerOpen) loadAssetOptions()
-  }, [assetPickerOpen])
 
   useCanvasInboundQueues({
     remoteLoaded,
