@@ -84,7 +84,7 @@ import {
 import InfiniteCanvasSurface, { type CanvasConnectionDragState } from '../../components/canvas/InfiniteCanvasSurface'
 import type { CanvasColorTheme } from '../../components/canvas/canvas-theme'
 import { useTheme } from '../../constants/theme'
-import CanvasImageCompareDialog, { type CanvasCompareImage } from '../../components/canvas/CanvasImageCompareDialog'
+import CanvasImageCompareDialog from '../../components/canvas/CanvasImageCompareDialog'
 import CanvasImageModelPicker from '../../components/canvas/CanvasImageModelPicker'
 import CanvasImageReferenceBar from '../../components/canvas/CanvasImageReferenceBar'
 import CanvasNodeAdjustDialog, { type CanvasImageAdjustParams } from '../../components/canvas/CanvasNodeAdjustDialog'
@@ -195,7 +195,11 @@ import {
 import { useCanvasAssetPicker } from '../../components/canvas/useCanvasAssetPicker'
 import { useCanvasAsyncGenerationPolling } from '../../components/canvas/useCanvasAsyncGenerationPolling'
 import { useCanvasDocumentSync } from '../../components/canvas/useCanvasDocumentSync'
+import { useCanvasCompactMode } from '../../components/canvas/useCanvasCompactMode'
+import { useCanvasCompareImages } from '../../components/canvas/useCanvasCompareImages'
 import { useCanvasInboundQueues } from '../../components/canvas/useCanvasInboundQueues'
+import { useCanvasNodeVisibility } from '../../components/canvas/useCanvasNodeVisibility'
+import { useCanvasShotStats } from '../../components/canvas/useCanvasShotStats'
 import { useCanvasWorkflowResume } from '../../components/canvas/useCanvasWorkflowResume'
 import { useCanvasMediaNodeWidths } from '../../components/canvas/useCanvasMediaNodeWidths'
 import { useCanvasRemoteOptions } from '../../components/canvas/useCanvasRemoteOptions'
@@ -470,8 +474,6 @@ import {
   CanvasEdgePort,
   CanvasEdgePortsRail,
   CanvasShotBadges,
-  CanvasShotMeta,
-  readCanvasShotMeta,
   isCanvasNodeLocked,
   CanvasNodeCard,
   MediaPickerCard,
@@ -582,7 +584,7 @@ export default function CanvasPage() {
   const workflowRunningTargetRef = useRef('')
   const resumeWorkflowRef = useRef<(request: WorkflowResumeRequest) => Promise<void>>(async () => {})
   const [inspectorExpanded, setInspectorExpanded] = useState(false)
-  const [canvasCompact, setCanvasCompact] = useState(() => typeof window !== 'undefined' && window.innerWidth < 1180)
+  const canvasCompact = useCanvasCompactMode()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const imageUploadInputRef = useRef<HTMLInputElement | null>(null)
   const imageUploadTargetRef = useRef<string>('')
@@ -606,12 +608,6 @@ export default function CanvasPage() {
     documentsRef.current = documents
     activeDocumentRef.current = activeDocument
   }, [documents, activeDocument])
-  useEffect(() => {
-    const syncCompactMode = () => setCanvasCompact(window.innerWidth < 1180)
-    syncCompactMode()
-    window.addEventListener('resize', syncCompactMode)
-    return () => window.removeEventListener('resize', syncCompactMode)
-  }, [])
 
   useCanvasAsyncGenerationPolling({
     documentsRef,
@@ -646,73 +642,17 @@ export default function CanvasPage() {
   /* 对比查看（任务 10）：画布上有 ≥2 张图就能打开，弹窗里自己挑 A / B。
      不在画布做多选依赖——画布只支持单选，要求「选中两个节点」等于这功能默认不可用。
      默认 A = 当前选中的图（没选就取第一张），B = 它的上游图，没有上游就取画布上另一张。 */
-  const compareImages = useMemo<CanvasCompareImage[]>(() => {
-    if (!activeDocument) return []
-    return activeDocument.nodes
-      .map((node) => ({
-        id: node.id,
-        url: canvasNodeImageUrl(node) || '',
-        title: node.title || node.type,
-      }))
-      .filter((item) => Boolean(item.url))
-  }, [activeDocument])
-
-  const compareDefaults = useMemo<{ beforeId?: string; afterId?: string }>(() => {
-    if (!compareImages.length) return {}
-    const anchor = compareImages.find((item) => item.id === selectedNodeIds[0]) || compareImages[0]
-    const inImages = new Set(compareImages.map((item) => item.id))
-    const upstream = activeDocument?.connections.find(
-      (connection) => connection.toNodeId === anchor.id && inImages.has(connection.fromNodeId),
-    )
-    const afterId = upstream?.fromNodeId || compareImages.find((item) => item.id !== anchor.id)?.id
-    return { beforeId: anchor.id, afterId }
-  }, [activeDocument, compareImages, selectedNodeIds])
+  const { compareImages, compareDefaults } = useCanvasCompareImages({ activeDocument, selectedNodeIds })
   const selectedWorkflowPlan = useMemo(
     () => selectedNode ? buildWorkflowExecutionPlan(activeDocument, selectedNode.id) : { items: [], hasCycle: false, missingNodeIds: [] },
     [activeDocument, selectedNode],
   )
   /* 分镜组统计（任务 26）：顶栏显示「N 镜 · 合计 Xs」，数值来源与卡片角标同一份
      `metadata.shot`。多个组时优先看「当前选中的镜头卡」所在的组，其次手动选过的组。 */
-  const shotGroups = useMemo(() => {
-    const groups = new Map<string, { groupId: string; shots: Array<{ node: CanvasNode; index: number }> }>()
-    ;(activeDocument?.nodes || []).forEach((node) => {
-      const shot = readCanvasShotMeta(node)
-      if (!shot) return
-      const entry = groups.get(shot.groupId) || { groupId: shot.groupId, shots: [] }
-      entry.shots.push({ node, index: shot.index })
-      groups.set(shot.groupId, entry)
-    })
-    return Array.from(groups.values())
-      .map((group) => ({ ...group, shots: group.shots.sort((a, b) => a.index - b.index) }))
-      .sort((a, b) => a.groupId.localeCompare(b.groupId))
-  }, [activeDocument])
-  const [shotGroupId, setShotGroupId] = useState('')
-  const activeShotGroup = useMemo(() => {
-    if (!shotGroups.length) return null
-    const selectedGroupId = selectedNode ? readCanvasShotMeta(selectedNode)?.groupId : ''
-    const preferred = [selectedGroupId, shotGroupId].find(
-      (candidate) => candidate && shotGroups.some((group) => group.groupId === candidate),
-    )
-    return shotGroups.find((group) => group.groupId === preferred) || shotGroups[shotGroups.length - 1]
-  }, [shotGroups, shotGroupId, selectedNode])
-  const shotStats = useMemo(() => {
-    if (!activeShotGroup) return null
-    let seconds = 0
-    let ready = 0
-    let locked = 0
-    activeShotGroup.shots.forEach(({ node }) => {
-      const shot = readCanvasShotMeta(node)
-      if (shot?.duration) seconds += shot.duration
-      if (canvasNodeImageUrl(node)) ready += 1
-      if (isCanvasNodeLocked(node)) locked += 1
-    })
-    return {
-      count: activeShotGroup.shots.length,
-      seconds: Math.round(seconds * 10) / 10,
-      ready,
-      locked,
-    }
-  }, [activeShotGroup])
+  const { shotGroups, shotGroupId, setShotGroupId, activeShotGroup, shotStats } = useCanvasShotStats({
+    activeDocument,
+    selectedNode,
+  })
   const editingImageCapability = useMemo<'text_to_image' | 'image_to_image'>(() => {
     if (!activeDocument || !editingNode || editingNode.type !== 'image_model') return 'text_to_image'
     return buildCanvasNodeInputs(editingNode.id, activeDocument).some((input) => input.type === 'image')
@@ -745,36 +685,14 @@ export default function CanvasPage() {
     commitActiveDocument({ ...activeDocument, nodes: nextNodes }, { ...activeDocument, nodes: previousNodes })
   }
   const updateViewport = (viewport: CanvasViewport) => patchActiveDocument({ viewport })
-  const keepCanvasNodeVisible = (nodeId: string) => {
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        const document = activeDocumentRef.current
-        const node = document?.nodes.find((item) => item.id === nodeId)
-        const surface = window.document.querySelector<HTMLElement>('[data-canvas-surface]')
-        if (!document || !node || !surface) return
-        const viewport = document.viewport
-        const left = viewport.x + node.position.x * viewport.k
-        const right = left + node.width * viewport.k
-        const leftEdge = 28
-        const rightEdge = surface.clientWidth - 28
-        let deltaX = 0
-        if (right > rightEdge) deltaX = rightEdge - right
-        if (left + deltaX < leftEdge) deltaX = leftEdge - left
-        if (Math.abs(deltaX) <= 1) return
-        const nextDocument = { ...document, viewport: { ...viewport, x: viewport.x + Math.round(deltaX) }, updatedAt: nowIso() }
-        setDocuments((documents) => {
-          const next = documents.map((item) => (item.id === document.id ? nextDocument : item))
-          documentsRef.current = next
-          activeDocumentRef.current = nextDocument
-          return next
-        })
-      })
-    })
-  }
-
-  useEffect(() => {
-    if (selectedNode && inspectorExpanded && !canvasCompact) keepCanvasNodeVisible(selectedNode.id)
-  }, [canvasCompact, inspectorExpanded, selectedNode?.id])
+  useCanvasNodeVisibility({
+    documentsRef,
+    activeDocumentRef,
+    setDocuments,
+    selectedNodeId: selectedNode?.id,
+    inspectorExpanded,
+    canvasCompact,
+  })
 
   /* 切画布时连线选中跟着失效（连线 id 属于旧文档） */
   useEffect(() => {
