@@ -30,6 +30,15 @@
 > 注入块由纯函数 `build_style_prompt_block` 生成（可单测）。**约束**：T6 层总预算仅 1200
 > 字符且与项目 Skill 包共用，因此强度标签只占两个字、不额外占行——写长会把风格规则挤出
 > 预算，表现为"绑定了风格却没注入规则"。
+>
+> 2026-12-20：**12-11 修复方案收口**（A/B/C/D 全部完成，E 战略选项按用户口径先不动；进度表见
+> `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md`）。本轮两刀：
+> ① **D2 资源归属转严格**——删掉 `include_legacy_owner` / `require_owned_or_legacy` 的
+> 「`owner_user_id IS NULL` 对所有人放行」双轨；历史无主数据已回填 `root`。登录用户只看自己名下
+> 资源，匿名无可见数据（列表空 / 详情 401），外部 API Key 仍按 Key 鉴权访问。**新查询不要写
+> `owner_user_id IS NULL` 分支**，新增写入路径必须带 owner（见 §2「资源归属」与 §4.7）。
+> ② **D3 画布主文件拆分达成**——`pages/canvas/index.tsx` 10,837 → **1,973 行**（-81.8%），
+> 副作用/handlers 收口为 `components/canvas/` 下的 hooks（见 §2「画布前端结构」）。
 
 本文是 YLCraft 的深度架构入口，目标是让人和 AI 都能快速理解当前系统，而不是依赖聊天历史。接口变化、模块边界变化、数据库主模型变化后，都要同步更新本文和 `docs/architecture/API_SURFACE.md`。`tools/generate_api_surface.py` 只负责路由事实，架构影响、模块边界和工作流语义必须由开发 AI 人工判断并写进本文或领域文档。
 
@@ -98,6 +107,13 @@ assets/settings/tasks/auth/agent/models/ai_connectors/logs/asset_hub）import �
 `{code, message, hint}`（无 `detail`），由 `main._api_error_handler` 渲染。
 4xx 的参数校验文案仍走原生 `HTTPException.detail`（可外显、测试依赖）。
 前端适配层 `api/index.ts` 把三段式信封归一化出 `detail` 镜像，60+ 处既有读取零改动。
+
+**资源归属（2026-12-20 D2 后）**：项目 / 素材 / 持久任务严格按 `owner_user_id` 判定，
+唯一校验入口是 `core/resource_auth.py:require_resource_owner`——登录用户必须
+`owner_user_id == principal.user.id`，匿名列表为空、详情 401，外部 API Key
+（`principal.external_api_key is not None`）放行且不过滤归属。`include_legacy_owner` 参数已删除，
+NULL 归属一律拒绝；本地按单用户（`root`）使用，不再保留匿名/多用户兜底。
+细节与边界见 `data-model.md` §4.7 与 `docs/devlog/2026-12-20_d2-remove-legacy-owner-fallback.md`。
 
 **Windows 部署约束（`--loop` 必填）**：Windows 上启动后端时必须追加
 `--loop app.core.win_loop:new_loop`：
@@ -184,6 +200,12 @@ Live2D 的抠图、风格转换与 AI 分层用 `ai_task("live2d_processing")` �
 | 类型 | `frontend/src/types` | 前端共享类型。 |
 | 状态/上下文 | `frontend/src/context`、`hooks` | 主题、上下文、WebSocket 等。 |
 
+**画布前端结构（2026-12-20 D3 后）**：`pages/canvas/index.tsx` 已拆到 <2,000 行，只剩 JSX 编排与
+少量 handler；副作用与业务操作收口在 `components/canvas/useCanvas*.ts`（文档同步、轮询、续跑、
+补丁操作、入站队列、选素材、派生状态等），图片编辑弹窗为 `CanvasNode*Dialog.tsx`
+（裁剪/蒙版/切分/放大/角度/调整）+ `useImageEditorViewport`，纯工具在 `canvasHelpers.tsx`。
+**新增画布副作用先落 hook，不要再堆回主文件。**
+
 ## 3. 后端分层
 
 | 层 | 目录 | 说明 |
@@ -199,7 +221,7 @@ API 层不要承载复杂业务。新增功能优先放到 `services/<domain>`�
 
 ## 4. 核心数据模型
 
-> **明细已拆到 [`data-model.md`](./data-model.md)**（831 行）。这里是导读，
+> **明细已拆到 [`data-model.md`](./data-model.md)**（约 170 KB，查询表，按需 grep，不要整篇读）。这里是导读，
 > 改数据模型之前到子文件查具体字段、约束与踩坑记录。
 
 | 小节 | 内容 | 什么时候看 |

@@ -8,13 +8,13 @@
 
 ## 7. OpenSpec 当前状态
 
-状态更新时间：2026-12-05。当前活跃 6 个 change、已归档 42 个、主 specs 34 个；下表活跃行按实测勾选数统计（`- [x]` / `- [ ]`），归档行保留历史说明。完整列表见 `openspec/changes/`。
+状态更新时间：2026-12-20。当前活跃 6 个 change、已归档 42 个、主 specs 32 个；下表活跃行按实测勾选数统计（`- [x]` / `- [ ]`），归档行保留历史说明。完整列表见 `openspec/changes/`。
 
-### 活跃 change（2026-12-05 实测勾选数）
+### 活跃 change（2026-12-20 实测勾选数）
 
 | Change | Done | Pending | 说明 |
 | --- | ---: | ---: | --- |
-| `canvas-to-ylcraft` | 8 | 24 | 本体画布形态迁移主战场。Phase 0 / Phase 1 完成（10 批 16 commit，全本地未推）；Phase 2 Agent 双运行时、Phase 4 收口未开工；Phase 3 分镜流已落拆分端点 + 镜头卡网格 + 分镜表（任务 23/24/25），整组重跑与镜头统计（26）、Phase 3 画面验收（29）未做。待办：编辑弹窗族（蒙版/切分/多角度/裁剪/放大）、角标、对比查看、版本记录、连线可选中删除、starter 模板迁移、音频生成（需先补 TTS backend）。2026-12-05 的「按 8901 原型换皮」已整批回退，只保留三处真 bug 修复。 |
+| `canvas-to-ylcraft` | 15 | 17 | 本体画布形态迁移主战场。Phase 0 / Phase 1 完成；Phase 3 分镜流（拆分端点 + 镜头卡网格 + 分镜表 + 整组重跑 + 镜头统计）已落地；编辑弹窗族（裁剪/蒙版/切分/放大/多角度/本地调整）、对比查看、版本记录、连线可选中删除已实现（tasks 第 9 项等未勾，待统一勾选）。**2026-12-20：D3 主文件拆分完成，`pages/canvas/index.tsx` 10,837 → 1,973 行，副作用收口到 `components/canvas/` hooks**。剩余：Phase 2 Agent 双运行时（13–22）、阶段验收与收口（29–32）、类型对齐（降级为按需）、starter 模板迁移、音频生成（需先补 TTS backend）。2026-12-05 的「按 8901 原型换皮」已整批回退。 |
 | `canvas-media-input` | 8 | 21 | 参考图/首帧图统一走 `services/media_inputs.py`（transport=auto/base64/url）。已完成：解析器 1.1 / 1.3、反推 skill 全链（Phase 7，whole/style/layout + 12 维框架，容器内三模式回归通过）。未做：生图链路接入（Phase 2）、视频链路接入（Phase 3）、结果落地 preview_url（Phase 4）、画布引用收口（Phase 5）、设置页三选一（Phase 6）、两供应商×两来源×四入口验收（Phase 8）。 |
 | `3d-rigging-digital-human` | 14 | 3 | 绑骨蒙皮方向，主体已落地，剩收尾验收。 |
 | `unirig-local-rigging-service` | 3 | 10 | 本地绑骨服务，刚起步。 |

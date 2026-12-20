@@ -7,7 +7,12 @@
 
 ---
 
-> **2026-10-18 update（最新）:** X「我的数据」补齐 **点赞列表** 与 **正在关注作品流**，并完成前端公共化重构。
+> **2026-12-20 update（最新）:** 12-11 修复方案收口（详情见 `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md` 进度表）。
+> - **D2 资源归属转严格**：删 `include_legacy` 双轨；无主素材 96 行回填 `root`，清 147 条测试残留任务；匿名无可见数据，登录用户只看自己的，外部 API Key 照旧。
+> - **D3 画布拆分达成**：`pages/canvas/index.tsx` 10,837 → 1,973 行，副作用/handlers 进 `components/canvas/` hooks。
+> - 另有 A1–A4 可观测性地基、B3 三段式 5xx 错误信封、C 回归网、D1/D4；余 E 战略选项不做。
+
+> **2026-10-18 update:** X「我的数据」补齐 **点赞列表** 与 **正在关注作品流**，并完成前端公共化重构。
 > - **新增接口** `GET /api/v1/users/likes`、`GET /api/v1/users/home-feed`（游标翻页，如实返回 `has_more`）。`Likes` 与 `HomeLatestTimeline` 的 queryId 均**实测抓取**（后者 bundle 里搜不到，靠抓真实网络请求，同时拿到 POST 方式与完整 features）。
 > - **公共组件**：`components/platform-detail/`（详情抽屉 + 媒体 + 评论）与 `components/content-columns/`（列库）—— 「我的数据」与「内容搜索」页**同源**。⚠️ **B站仍是单独一套**（弹幕/字幕/数据为专属能力）。
 > - **列的显示「看数据」而非按类型猜**：实测 B站 `live`/`user` 解析器**没有** `create_time`、公众号「账号」没有而「文章」有 ⇒ `rowsHave(results,'create_time')`。

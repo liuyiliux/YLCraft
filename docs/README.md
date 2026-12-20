@@ -12,9 +12,9 @@
 | 文档 | 用途 |
 | --- | --- |
 | `AGENTS.md` | 仓库级 AI 入口规则，短规则优先级最高。 |
-| `docs/architecture/YLCRAFT_SYSTEM_ARCHITECTURE.md` | 总架构入口（**导读索引**，约 21 KB）。明细拆在同目录：`product-mainline.md`（产品主线）、`module-boundaries.md`（模块边界）、`data-model.md`（核心数据模型）、`openspec-status.md`（OpenSpec 状态）。 |
+| `docs/architecture/YLCRAFT_SYSTEM_ARCHITECTURE.md` | 总架构入口（**导读索引**，约 25 KB）。明细拆在同目录：`product-mainline.md`（产品主线）、`module-boundaries.md`（模块边界）、`data-model.md`（核心数据模型）、`openspec-status.md`（OpenSpec 状态）。 |
 | `docs/architecture/API_SURFACE.md` | 后端接口清单，接口变更后必须同步。 |
-| `docs/DESIGN.md` | 产品定位、总体架构、模块状态的单一事实来源。 |
+| `docs/DESIGN.md` | 产品定位、总体架构、模块状态的早期设计稿（2026-08-13，**已陈旧**；现行架构/进度以总架构入口与 `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md` 进度表为准）。 |
 | `docs/AI_HANDOFF_PROTOCOL.md` | 多 AI / 多电脑协作协议：接手、开发、交接、提交前检查。 |
 | `openspec/changes/*/tasks.md` | 正在推进的规格任务和完成状态。 |
 
@@ -66,16 +66,21 @@
 
 ## 阶段性交接
 
-最近的跨会话交接见 `docs/devlog/2026-11-01_prototype-redesign-handoff.md`（3KB）。
+最近的跨会话交接见 `docs/devlog/2026-12-20_d2-remove-legacy-owner-fallback.md`。
 
 ## 当前主线状态
 
-> **最近更新：2026-10-18** —— X「我的数据」补齐点赞列表与「正在关注作品流」，
-> 并完成前端公共化重构（`components/platform-detail/` 与 `components/content-columns/`
-> 被「我的数据」和「内容搜索」共用；B站仍保留独立一套弹幕/字幕能力）。
+> **最近更新：2026-12-20** —— 12-11 修复方案（批次 A/B/C/D）全部收口，仅 E 战略选项按口径不做
+> （进度总表见 [`research/YLCRAFT_FIX_PLAN_2026-12-11.md`](./research/YLCRAFT_FIX_PLAN_2026-12-11.md)）：
+> - **D2 资源归属转严格**：删 `include_legacy` 双轨（7 个文件）；历史无主素材 96 行回填 `root`、
+>   清 147 条测试残留任务；匿名无可见数据（列表空 / 详情 401），登录用户只看自己的，外部 API Key 照旧。
+>   口径与边界见 [`architecture/data-model.md`](./architecture/data-model.md) §4.7。
+> - **D3 画布主文件拆分达成**：`pages/canvas/index.tsx` 10,837 → **1,973 行**（-81.8%），
+>   副作用 / handlers 收口为 `components/canvas/` 下的 hooks；单测 / tsc / build / e2e 全通过。
+> - 此前：A1–A4 request_id / 日志五要素 / 清静默失败 / 启动 fail-fast；B3 统一三段式 5xx 错误信封，
+>   内部异常不再外露。
 >
-> 更早的六轮状态演进（2026-09-05 ~ 2026-10-18，含快手打通、内容包链路、
-> Agent 运行时收口、平台 Cookie 规范化等）已移到
+> 更早的状态演进（2026-09-05 ~ 2026-10-18）已移到
 > [`status/STATUS_HISTORY.md`](./status/STATUS_HISTORY.md)，避免接手必读文档被过期日志撑大。
 
 ## 每次开发后必须更新什么

@@ -2,6 +2,11 @@
 
 > 本文是 YLCraft 的单一事实来源：产品定位、技术栈、系统架构、模块现状与文档导航。
 > 最后更新：2026-08-13。详细子领域设计见 `docs/architecture/`，Agent 与平台接入见 `docs/agent/`、`docs/platform/`，必要交接记录见 `docs/devlog/`。
+>
+> ⚠️ **2026-12-20 注**：本文最后更新 2026-08-13，模块现状与部分架构描述已陈旧，
+> **仅保留作产品定位与早期设计参考**。现行总架构以
+> `docs/architecture/YLCRAFT_SYSTEM_ARCHITECTURE.md` 为准，进度以
+> `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md` 进度表与 `docs/architecture/openspec-status.md` 为准。
 
 当前交付快照：Agent/Skill Runtime、Asset Hub、独立 Canvas、提示词参考库、叙事运行时和 Story Production Desk 已进入可用主线；`/story` 已恢复为“项目总览 + 单章工作室”的显式双工作面，项目资料与章节生产分层展示。`/video-gen` 已具备文生/图生视频、素材库首帧、提示词模板、持久任务恢复和 Asset Hub 回流；`/model-3d` 已具备配置驱动的提交、轮询、下载与资产血缘。剩余工作主要是外部供应商/平台凭证下的真实验收、番茄接口补抓、健康 Agent 后端下的多轮恢复验收，以及 Story UI 的后续分组件收束。
 
