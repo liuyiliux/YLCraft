@@ -196,6 +196,7 @@ import { useCanvasAssetPicker } from '../../components/canvas/useCanvasAssetPick
 import { useCanvasAsyncGenerationPolling } from '../../components/canvas/useCanvasAsyncGenerationPolling'
 import { useCanvasDocumentSync } from '../../components/canvas/useCanvasDocumentSync'
 import { useCanvasInboundQueues } from '../../components/canvas/useCanvasInboundQueues'
+import { useCanvasWorkflowResume } from '../../components/canvas/useCanvasWorkflowResume'
 import { useCanvasMediaNodeWidths } from '../../components/canvas/useCanvasMediaNodeWidths'
 import { useCanvasRemoteOptions } from '../../components/canvas/useCanvasRemoteOptions'
 import PromptReferencePicker, { type PromptReferenceAction } from '../../components/prompt-library/PromptReferencePicker'
@@ -620,24 +621,12 @@ export default function CanvasPage() {
     resumeWorkflowRef,
   })
 
-  useEffect(() => {
-    const document = activeDocumentRef.current
-    if (!document) return
-    for (const traceOwner of document.nodes) {
-      const trace = traceOwner.metadata?.workflowTrace as WorkflowTrace | undefined
-      if (!trace || trace.status !== 'waiting') continue
-      const waitingStep = trace.steps.find((step) => step.status === 'waiting')
-      if (!waitingStep) continue
-      const completedNode = document.nodes.find((node) => node.id === waitingStep.nodeId)
-      if (String(completedNode?.metadata?.status || '') !== 'success') continue
-      void resumeWorkflowRef.current({
-        documentId: document.id,
-        waitingNodeId: waitingStep.nodeId,
-        taskId: String((completedNode?.metadata?.output as Record<string, unknown> | undefined)?.taskId || ''),
-      })
-      break
-    }
-  }, [activeDocument?.id, activeDocument?.updatedAt])
+  useCanvasWorkflowResume({
+    activeDocumentRef,
+    resumeWorkflowRef,
+    activeDocumentId: activeDocument?.id,
+    activeDocumentUpdatedAt: activeDocument?.updatedAt,
+  })
 
   useCanvasInboundQueues({
     remoteLoaded,
