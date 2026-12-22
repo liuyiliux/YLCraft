@@ -165,3 +165,6 @@ docs/prototypes/canvas-oss/
 
 # 临时验证产物（截图裁剪、测试脚本/凭证），不入库
 _tmp_*
+
+# 运行时上传（用户场照/蒙版/导出产物，不入库）
+backend/uploads/

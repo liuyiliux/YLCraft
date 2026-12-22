@@ -42,6 +42,7 @@
 | 3D 模型查看器 | `/api/v1/assets/{id}/download`、`/files/{filename}` | `Model3DViewer` | `/assets` 详情、`/model3d-viewer/:assetId` | GLB/GLTF/OBJ 渲染、渲染模式、灯光、视角对齐、包围盒、拓扑角标、键盘平移、独立全屏页已完成。 |
 | 远程对象存储 | -（服务内部调用） | `services/cos_storage` | 设置「密钥配置」Tab | 腾讯云 COS 手写签名上传；密钥入库 `system_settings`；供 Agnes 图生视频生成公网 URL。 |
 | Live2D/旧 3D 工具 | `/live2d`、`/3d`、`/models` | 对应 services | 对应页面 | Live2D 支持上传、角色或 Asset Hub 图片创建草稿，处理配置、分层、绑骨、动作和 VTS 配置包导出；它不替代独立图转 3D 工作台，也不将当前配置包误称为官方 Cubism 编辑器产物。 |
+| 木偶动图 | `/api/v1/puppet-motion` | `services/puppet_motion` | `/puppet-motion` | **A 线（cos 场照动图）**（文章路线「分层叠画」升级）：单张场照 → ①视觉 LLM 前置分析（画面是否适合、各部位有无/具体描述，结果存 `analysis_json`）→ ②拆 RGBA 透明零件（NB3 原生透明时先 1 次批量多层请求返回各层，逐层校验覆盖率，不合格层再单层补抠；位置构图与原图一致）→ ③一次 AI 补全干净底图（把可动部位从原图整件移除、最小局部修补被挡区域，整张底图直接使用）→ 对位校准（每层 x/y/scale，叠 45% 原图参考线）→ 动效参数 → 前端 WebGL2 分层叠画（静态底图 + 各透明零件各自网格变形，根锁死/越往梢权重越大）逐帧渲染 → 后端合成 GIF/WebP/MP4；原始 AI 返回保留在 `raw/`（含 `analysis.json`）。与 `/live2d`（B 线真皮套，实验）是两条独立产品线，不共用表；不绑骨、不面捕、不产出 moc3。 |
 
 完整接口列表见 `docs/architecture/API_SURFACE.md`。
 

@@ -6,9 +6,9 @@
 
 ## Summary
 
-- Router mounts: 66
-- Endpoints: 750
-- Public schema endpoints: 749
+- Router mounts: 67
+- Endpoints: 762
+- Public schema endpoints: 761
 - Hidden compatibility endpoints: 1
 
 ## Router Mounts
@@ -66,6 +66,7 @@
 | `/api/v1/platforms` | Platform Health | `health_routes` | `backend/app/services/platforms/health_routes.py` |
 | `/api/v1/previs` | 3D Director Previs | `previs` | `backend/app/api/v1/previs.py` |
 | `/api/v1/proxy` | Proxy | `proxy` | `backend/app/api/v1/proxy.py` |
+| `/api/v1/puppet-motion` | 木偶动图 | `puppet_motion` | `backend/app/api/v1/puppet_motion.py` |
 | `/api/v1/reader` | Reader | `reader` | `backend/app/api/v1/reader.py` |
 | `/api/v1/rule-assistant` | Rule Assistant | `rule_assistant` | `backend/app/api/v1/rule_assistant.py` |
 | `/api/v1/settings` | Settings | `settings` | `backend/app/api/v1/settings.py` |
@@ -116,143 +117,143 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/ai/capabilities` | 获取 AI 能力列表 | `list_ai_capabilities` | `backend/app/api/v1/ai_capabilities.py:139` |
+| `GET` | `/api/v1/ai/capabilities` | 获取 AI 能力列表 | `list_ai_capabilities` | `backend/app/api/v1/ai_capabilities.py:138` |
 
 ### AI Connectors
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/ai/connectors` | 列出所有 AI 连接 | `list_connectors` | `backend/app/api/v1/ai_connectors.py:156` |
-| `POST` | `/api/v1/ai/connectors` | 创建 AI 连接 | `create_connector` | `backend/app/api/v1/ai_connectors.py:1085` |
-| `GET` | `/api/v1/ai/connectors/discover-models` | 发现可用模型 | `discover_models` | `backend/app/api/v1/ai_connectors.py:945` |
-| `GET` | `/api/v1/ai/connectors/export` | 导出所有 AI 连接为 JSON | `export_connectors` | `backend/app/api/v1/ai_connectors.py:217` |
-| `POST` | `/api/v1/ai/connectors/import` | 从 JSON 导入 AI 连接 | `import_connectors` | `backend/app/api/v1/ai_connectors.py:292` |
-| `GET` | `/api/v1/ai/connectors/provider-metadata` | 获取所有 Provider 元数据 | `list_providers` | `backend/app/api/v1/ai_connectors.py:464` |
-| `POST` | `/api/v1/ai/connectors/provider-metadata` | 创建 Provider 元数据 | `create_provider` | `backend/app/api/v1/ai_connectors.py:511` |
-| `POST` | `/api/v1/ai/connectors/provider-metadata/init` | 初始化默认 Provider 数据 | `init_default_providers` | `backend/app/api/v1/ai_connectors.py:730` |
-| `GET` | `/api/v1/ai/connectors/provider-metadata/{provider_id}` | 获取单个 Provider 元数据 | `get_provider` | `backend/app/api/v1/ai_connectors.py:488` |
-| `PUT` | `/api/v1/ai/connectors/provider-metadata/{provider_id}` | 更新 Provider 元数据 | `update_provider` | `backend/app/api/v1/ai_connectors.py:564` |
-| `DELETE` | `/api/v1/ai/connectors/provider-metadata/{provider_id}` | 删除 Provider 元数据 | `delete_provider` | `backend/app/api/v1/ai_connectors.py:621` |
-| `GET` | `/api/v1/ai/connectors/provider-metadata/{provider_id}/defaults/{provider_type}` | 获取指定类型的默认配置 | `get_provider_defaults` | `backend/app/api/v1/ai_connectors.py:650` |
-| `POST` | `/api/v1/ai/connectors/reload` | 重新加载所有 AI 连接器配置，立即生效，无需重启 | `reload_connectors` | `backend/app/api/v1/ai_connectors.py:198` |
-| `GET` | `/api/v1/ai/connectors/supported` | 获取支持的 AI 提供商 | `get_supported_ai_providers` | `backend/app/api/v1/ai_connectors.py:147` |
-| `GET` | `/api/v1/ai/connectors/{conn_id}` | 获取连接详情 | `get_connector` | `backend/app/api/v1/ai_connectors.py:1070` |
-| `PUT` | `/api/v1/ai/connectors/{conn_id}` | 更新 AI 连接 | `update_connector` | `backend/app/api/v1/ai_connectors.py:1105` |
-| `DELETE` | `/api/v1/ai/connectors/{conn_id}` | 删除 AI 连接 | `delete_connector` | `backend/app/api/v1/ai_connectors.py:1125` |
-| `POST` | `/api/v1/ai/connectors/{conn_id}/test` | 测试连接 | `test_connector` | `backend/app/api/v1/ai_connectors.py:1145` |
-| `GET` | `/api/v1/ai/connectors/{conn_id}/usage` | 获取使用统计 | `get_usage_stats` | `backend/app/api/v1/ai_connectors.py:1162` |
-| `POST` | `/api/v1/ai/connectors/{conn_id}/use` | 标记为已使用 | `mark_used` | `backend/app/api/v1/ai_connectors.py:1181` |
+| `GET` | `/api/v1/ai/connectors` | 列出所有 AI 连接 | `list_connectors` | `backend/app/api/v1/ai_connectors.py:157` |
+| `POST` | `/api/v1/ai/connectors` | 创建 AI 连接 | `create_connector` | `backend/app/api/v1/ai_connectors.py:1086` |
+| `GET` | `/api/v1/ai/connectors/discover-models` | 发现可用模型 | `discover_models` | `backend/app/api/v1/ai_connectors.py:946` |
+| `GET` | `/api/v1/ai/connectors/export` | 导出所有 AI 连接为 JSON | `export_connectors` | `backend/app/api/v1/ai_connectors.py:218` |
+| `POST` | `/api/v1/ai/connectors/import` | 从 JSON 导入 AI 连接 | `import_connectors` | `backend/app/api/v1/ai_connectors.py:293` |
+| `GET` | `/api/v1/ai/connectors/provider-metadata` | 获取所有 Provider 元数据 | `list_providers` | `backend/app/api/v1/ai_connectors.py:465` |
+| `POST` | `/api/v1/ai/connectors/provider-metadata` | 创建 Provider 元数据 | `create_provider` | `backend/app/api/v1/ai_connectors.py:512` |
+| `POST` | `/api/v1/ai/connectors/provider-metadata/init` | 初始化默认 Provider 数据 | `init_default_providers` | `backend/app/api/v1/ai_connectors.py:731` |
+| `GET` | `/api/v1/ai/connectors/provider-metadata/{provider_id}` | 获取单个 Provider 元数据 | `get_provider` | `backend/app/api/v1/ai_connectors.py:489` |
+| `PUT` | `/api/v1/ai/connectors/provider-metadata/{provider_id}` | 更新 Provider 元数据 | `update_provider` | `backend/app/api/v1/ai_connectors.py:565` |
+| `DELETE` | `/api/v1/ai/connectors/provider-metadata/{provider_id}` | 删除 Provider 元数据 | `delete_provider` | `backend/app/api/v1/ai_connectors.py:622` |
+| `GET` | `/api/v1/ai/connectors/provider-metadata/{provider_id}/defaults/{provider_type}` | 获取指定类型的默认配置 | `get_provider_defaults` | `backend/app/api/v1/ai_connectors.py:651` |
+| `POST` | `/api/v1/ai/connectors/reload` | 重新加载所有 AI 连接器配置，立即生效，无需重启 | `reload_connectors` | `backend/app/api/v1/ai_connectors.py:199` |
+| `GET` | `/api/v1/ai/connectors/supported` | 获取支持的 AI 提供商 | `get_supported_ai_providers` | `backend/app/api/v1/ai_connectors.py:148` |
+| `GET` | `/api/v1/ai/connectors/{conn_id}` | 获取连接详情 | `get_connector` | `backend/app/api/v1/ai_connectors.py:1071` |
+| `PUT` | `/api/v1/ai/connectors/{conn_id}` | 更新 AI 连接 | `update_connector` | `backend/app/api/v1/ai_connectors.py:1106` |
+| `DELETE` | `/api/v1/ai/connectors/{conn_id}` | 删除 AI 连接 | `delete_connector` | `backend/app/api/v1/ai_connectors.py:1126` |
+| `POST` | `/api/v1/ai/connectors/{conn_id}/test` | 测试连接 | `test_connector` | `backend/app/api/v1/ai_connectors.py:1146` |
+| `GET` | `/api/v1/ai/connectors/{conn_id}/usage` | 获取使用统计 | `get_usage_stats` | `backend/app/api/v1/ai_connectors.py:1163` |
+| `POST` | `/api/v1/ai/connectors/{conn_id}/use` | 标记为已使用 | `mark_used` | `backend/app/api/v1/ai_connectors.py:1182` |
 
 ### Agent
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/v1/agent/chat` | Agent 对话 | `chat` | `backend/app/api/v1/agent.py:154` |
-| `GET` | `/api/v1/agent/memories` | 获取记忆 | `get_memories` | `backend/app/api/v1/agent.py:1462` |
-| `POST` | `/api/v1/agent/memories` | 保存记忆 | `save_memory` | `backend/app/api/v1/agent.py:1496` |
-| `GET` | `/api/v1/agent/memories/view` | 获取 Hermes 风格记忆视图 | `get_memory_view` | `backend/app/api/v1/agent.py:1488` |
-| `DELETE` | `/api/v1/agent/memories/{key}` | 删除记忆 | `delete_memory` | `backend/app/api/v1/agent.py:1523` |
-| `POST` | `/api/v1/agent/multi-agent/scene-simulation` | 多智能体场景推演 | `run_scene_simulation` | `backend/app/api/v1/agent.py:2020` |
-| `GET` | `/api/v1/agent/profiles` | 智能体配置列表 | `list_profiles` | `backend/app/api/v1/agent.py:200` |
-| `POST` | `/api/v1/agent/profiles` | 创建智能体配置 | `create_profile` | `backend/app/api/v1/agent.py:209` |
-| `PUT` | `/api/v1/agent/profiles/{profile_id}` | 更新智能体配置 | `update_profile` | `backend/app/api/v1/agent.py:222` |
-| `GET` | `/api/v1/agent/runs` | Agent 运行记录 | `list_runs` | `backend/app/api/v1/agent.py:716` |
-| `GET` | `/api/v1/agent/runs/{run_id}` | Agent 运行详情 | `get_run_detail` | `backend/app/api/v1/agent.py:734` |
-| `POST` | `/api/v1/agent/runs/{run_id}/cancel` | 取消 Agent 运行 | `cancel_run` | `backend/app/api/v1/agent.py:918` |
-| `GET` | `/api/v1/agent/runs/{run_id}/context-snapshot` | 获取 Run 上下文快照 | `get_context_snapshot` | `backend/app/api/v1/agent.py:1038` |
-| `POST` | `/api/v1/agent/runs/{run_id}/context-snapshot` | 重建 Run 上下文快照 | `reconstruct_context_snapshot` | `backend/app/api/v1/agent.py:949` |
-| `POST` | `/api/v1/agent/runs/{run_id}/continue` | 继续 Agent 运行 | `continue_run` | `backend/app/api/v1/agent.py:1068` |
-| `POST` | `/api/v1/agent/runs/{run_id}/delegate` | 委派 Agent 子任务 | `delegate_run` | `backend/app/api/v1/agent.py:1276` |
-| `GET` | `/api/v1/agent/runs/{run_id}/delegations` | 获取 Agent Run 的子任务委派记录 | `get_run_delegations` | `backend/app/api/v1/agent.py:748` |
-| `GET` | `/api/v1/agent/runs/{run_id}/export.md` | 导出 Agent Run Markdown | `export_run_markdown` | `backend/app/api/v1/agent.py:892` |
-| `GET` | `/api/v1/agent/runs/{run_id}/linked-logs` | Agent Run 关联日志 | `get_run_linked_logs` | `backend/app/api/v1/agent.py:847` |
-| `GET` | `/api/v1/agent/runs/{run_id}/memory-snapshot` | 获取 Agent Run 记忆快照 | `get_run_memory_snapshot` | `backend/app/api/v1/agent.py:861` |
-| `POST` | `/api/v1/agent/runs/{run_id}/retry` | 重试 Agent 失败步骤 | `retry_run_step` | `backend/app/api/v1/agent.py:1094` |
-| `GET` | `/api/v1/agent/runs/{run_id}/skill-candidate` | 分析 Run 是否适合沉淀为 Skill | `inspect_run_skill_candidate` | `backend/app/api/v1/agent.py:820` |
-| `POST` | `/api/v1/agent/runs/{run_id}/skill-draft` | 从 Run 生成待审批 Skill 草稿 | `create_skill_draft_from_run` | `backend/app/api/v1/agent.py:831` |
-| `POST` | `/api/v1/agent/runs/{run_id}/steps/{step_id}/confirm` | 确认并执行 pending 工具步骤 | `confirm_pending_step` | `backend/app/api/v1/agent.py:1174` |
-| `POST` | `/api/v1/agent/runs/{run_id}/steps/{step_id}/memory-candidates/discard` | 丢弃待确认记忆 | `discard_memory_candidates` | `backend/app/api/v1/agent.py:1596` |
-| `POST` | `/api/v1/agent/runs/{run_id}/steps/{step_id}/memory-candidates/save` | 保存待确认记忆 | `save_memory_candidates` | `backend/app/api/v1/agent.py:1531` |
-| `GET` | `/api/v1/agent/runs/{run_id}/tree` | 获取 Agent Run 执行树 | `get_run_tree` | `backend/app/api/v1/agent.py:768` |
-| `POST` | `/api/v1/agent/send` | 发送到 Agent | `send_to_agent` | `backend/app/api/v1/agent.py:1987` |
-| `GET` | `/api/v1/agent/sessions` | 对话列表 | `list_sessions` | `backend/app/api/v1/agent.py:238` |
-| `GET` | `/api/v1/agent/sessions/{session_id}` | 会话详情 | `get_session_detail` | `backend/app/api/v1/agent.py:1319` |
-| `DELETE` | `/api/v1/agent/sessions/{session_id}` | 删除对话 | `delete_session` | `backend/app/api/v1/agent.py:1360` |
-| `GET` | `/api/v1/agent/skills` | 技能列表 | `list_skills` | `backend/app/api/v1/agent.py:1623` |
-| `POST` | `/api/v1/agent/skills` | 创建技能 | `create_skill` | `backend/app/api/v1/agent.py:1974` |
-| `POST` | `/api/v1/agent/skills/bundles` | 创建用户 Skill Bundle | `create_skill_bundle` | `backend/app/api/v1/agent.py:1686` |
-| `PUT` | `/api/v1/agent/skills/bundles/{bundle_name}` | 更新用户 Skill Bundle | `update_skill_bundle` | `backend/app/api/v1/agent.py:1691` |
-| `DELETE` | `/api/v1/agent/skills/bundles/{bundle_name}` | 删除用户 Skill Bundle | `delete_skill_bundle` | `backend/app/api/v1/agent.py:1699` |
-| `GET` | `/api/v1/agent/skills/drafts` | Skill 待审批草稿列表 | `list_skill_drafts` | `backend/app/api/v1/agent.py:1835` |
-| `POST` | `/api/v1/agent/skills/drafts` | 创建 Skill 草稿 | `create_skill_draft` | `backend/app/api/v1/agent.py:1847` |
-| `POST` | `/api/v1/agent/skills/drafts/import-url` | 从 URL 导入 Skill 草稿 | `import_skill_draft_url` | `backend/app/api/v1/agent.py:1868` |
-| `GET` | `/api/v1/agent/skills/drafts/{draft_id}` | 读取 Skill 草稿 | `get_skill_draft` | `backend/app/api/v1/agent.py:1888` |
-| `POST` | `/api/v1/agent/skills/drafts/{draft_id}/approve` | 批准并启用 Skill 草稿 | `approve_skill_draft` | `backend/app/api/v1/agent.py:1902` |
-| `POST` | `/api/v1/agent/skills/drafts/{draft_id}/reject` | 拒绝 Skill 草稿 | `reject_skill_draft` | `backend/app/api/v1/agent.py:1917` |
-| `GET` | `/api/v1/agent/skills/package-index` | 文件化 Skill 包索引 | `list_skill_package_index` | `backend/app/api/v1/agent.py:1645` |
-| `GET` | `/api/v1/agent/skills/packages/{skill_name}/files` | Skill 包文件列表 | `list_skill_package_files` | `backend/app/api/v1/agent.py:1655` |
-| `GET` | `/api/v1/agent/skills/packages/{skill_name}/files/content` | 读取 Skill 包文件 | `read_skill_package_file` | `backend/app/api/v1/agent.py:1669` |
-| `POST` | `/api/v1/agent/skills/route-preview` | Skill 路由预览 | `preview_skill_route` | `backend/app/api/v1/agent.py:1933` |
-| `GET` | `/api/v1/agent/threads` | Agent Thread 列表 | `list_threads` | `backend/app/api/v1/agent.py:255` |
-| `GET` | `/api/v1/agent/threads/{thread_id}` | Agent Thread 详情 | `get_thread_detail` | `backend/app/api/v1/agent.py:1337` |
-| `DELETE` | `/api/v1/agent/threads/{thread_id}` | 删除 Agent Thread | `delete_thread` | `backend/app/api/v1/agent.py:1370` |
-| `GET` | `/api/v1/agent/tools` | 可用工具列表 | `list_tools` | `backend/app/api/v1/agent.py:1381` |
-| `POST` | `/api/v1/agent/tools/test` | 测试 Agent 工具调用 | `run_tool_test` | `backend/app/api/v1/agent.py:1402` |
+| `GET` | `/api/v1/agent/memories` | 获取记忆 | `get_memories` | `backend/app/api/v1/agent.py:1463` |
+| `POST` | `/api/v1/agent/memories` | 保存记忆 | `save_memory` | `backend/app/api/v1/agent.py:1497` |
+| `GET` | `/api/v1/agent/memories/view` | 获取 Hermes 风格记忆视图 | `get_memory_view` | `backend/app/api/v1/agent.py:1489` |
+| `DELETE` | `/api/v1/agent/memories/{key}` | 删除记忆 | `delete_memory` | `backend/app/api/v1/agent.py:1524` |
+| `POST` | `/api/v1/agent/multi-agent/scene-simulation` | 多智能体场景推演 | `run_scene_simulation` | `backend/app/api/v1/agent.py:2023` |
+| `GET` | `/api/v1/agent/profiles` | 智能体配置列表 | `list_profiles` | `backend/app/api/v1/agent.py:201` |
+| `POST` | `/api/v1/agent/profiles` | 创建智能体配置 | `create_profile` | `backend/app/api/v1/agent.py:210` |
+| `PUT` | `/api/v1/agent/profiles/{profile_id}` | 更新智能体配置 | `update_profile` | `backend/app/api/v1/agent.py:223` |
+| `GET` | `/api/v1/agent/runs` | Agent 运行记录 | `list_runs` | `backend/app/api/v1/agent.py:717` |
+| `GET` | `/api/v1/agent/runs/{run_id}` | Agent 运行详情 | `get_run_detail` | `backend/app/api/v1/agent.py:735` |
+| `POST` | `/api/v1/agent/runs/{run_id}/cancel` | 取消 Agent 运行 | `cancel_run` | `backend/app/api/v1/agent.py:919` |
+| `GET` | `/api/v1/agent/runs/{run_id}/context-snapshot` | 获取 Run 上下文快照 | `get_context_snapshot` | `backend/app/api/v1/agent.py:1039` |
+| `POST` | `/api/v1/agent/runs/{run_id}/context-snapshot` | 重建 Run 上下文快照 | `reconstruct_context_snapshot` | `backend/app/api/v1/agent.py:950` |
+| `POST` | `/api/v1/agent/runs/{run_id}/continue` | 继续 Agent 运行 | `continue_run` | `backend/app/api/v1/agent.py:1069` |
+| `POST` | `/api/v1/agent/runs/{run_id}/delegate` | 委派 Agent 子任务 | `delegate_run` | `backend/app/api/v1/agent.py:1277` |
+| `GET` | `/api/v1/agent/runs/{run_id}/delegations` | 获取 Agent Run 的子任务委派记录 | `get_run_delegations` | `backend/app/api/v1/agent.py:749` |
+| `GET` | `/api/v1/agent/runs/{run_id}/export.md` | 导出 Agent Run Markdown | `export_run_markdown` | `backend/app/api/v1/agent.py:893` |
+| `GET` | `/api/v1/agent/runs/{run_id}/linked-logs` | Agent Run 关联日志 | `get_run_linked_logs` | `backend/app/api/v1/agent.py:848` |
+| `GET` | `/api/v1/agent/runs/{run_id}/memory-snapshot` | 获取 Agent Run 记忆快照 | `get_run_memory_snapshot` | `backend/app/api/v1/agent.py:862` |
+| `POST` | `/api/v1/agent/runs/{run_id}/retry` | 重试 Agent 失败步骤 | `retry_run_step` | `backend/app/api/v1/agent.py:1095` |
+| `GET` | `/api/v1/agent/runs/{run_id}/skill-candidate` | 分析 Run 是否适合沉淀为 Skill | `inspect_run_skill_candidate` | `backend/app/api/v1/agent.py:821` |
+| `POST` | `/api/v1/agent/runs/{run_id}/skill-draft` | 从 Run 生成待审批 Skill 草稿 | `create_skill_draft_from_run` | `backend/app/api/v1/agent.py:832` |
+| `POST` | `/api/v1/agent/runs/{run_id}/steps/{step_id}/confirm` | 确认并执行 pending 工具步骤 | `confirm_pending_step` | `backend/app/api/v1/agent.py:1175` |
+| `POST` | `/api/v1/agent/runs/{run_id}/steps/{step_id}/memory-candidates/discard` | 丢弃待确认记忆 | `discard_memory_candidates` | `backend/app/api/v1/agent.py:1598` |
+| `POST` | `/api/v1/agent/runs/{run_id}/steps/{step_id}/memory-candidates/save` | 保存待确认记忆 | `save_memory_candidates` | `backend/app/api/v1/agent.py:1532` |
+| `GET` | `/api/v1/agent/runs/{run_id}/tree` | 获取 Agent Run 执行树 | `get_run_tree` | `backend/app/api/v1/agent.py:769` |
+| `POST` | `/api/v1/agent/send` | 发送到 Agent | `send_to_agent` | `backend/app/api/v1/agent.py:1990` |
+| `GET` | `/api/v1/agent/sessions` | 对话列表 | `list_sessions` | `backend/app/api/v1/agent.py:239` |
+| `GET` | `/api/v1/agent/sessions/{session_id}` | 会话详情 | `get_session_detail` | `backend/app/api/v1/agent.py:1320` |
+| `DELETE` | `/api/v1/agent/sessions/{session_id}` | 删除对话 | `delete_session` | `backend/app/api/v1/agent.py:1361` |
+| `GET` | `/api/v1/agent/skills` | 技能列表 | `list_skills` | `backend/app/api/v1/agent.py:1626` |
+| `POST` | `/api/v1/agent/skills` | 创建技能 | `create_skill` | `backend/app/api/v1/agent.py:1977` |
+| `POST` | `/api/v1/agent/skills/bundles` | 创建用户 Skill Bundle | `create_skill_bundle` | `backend/app/api/v1/agent.py:1689` |
+| `PUT` | `/api/v1/agent/skills/bundles/{bundle_name}` | 更新用户 Skill Bundle | `update_skill_bundle` | `backend/app/api/v1/agent.py:1694` |
+| `DELETE` | `/api/v1/agent/skills/bundles/{bundle_name}` | 删除用户 Skill Bundle | `delete_skill_bundle` | `backend/app/api/v1/agent.py:1702` |
+| `GET` | `/api/v1/agent/skills/drafts` | Skill 待审批草稿列表 | `list_skill_drafts` | `backend/app/api/v1/agent.py:1838` |
+| `POST` | `/api/v1/agent/skills/drafts` | 创建 Skill 草稿 | `create_skill_draft` | `backend/app/api/v1/agent.py:1850` |
+| `POST` | `/api/v1/agent/skills/drafts/import-url` | 从 URL 导入 Skill 草稿 | `import_skill_draft_url` | `backend/app/api/v1/agent.py:1871` |
+| `GET` | `/api/v1/agent/skills/drafts/{draft_id}` | 读取 Skill 草稿 | `get_skill_draft` | `backend/app/api/v1/agent.py:1891` |
+| `POST` | `/api/v1/agent/skills/drafts/{draft_id}/approve` | 批准并启用 Skill 草稿 | `approve_skill_draft` | `backend/app/api/v1/agent.py:1905` |
+| `POST` | `/api/v1/agent/skills/drafts/{draft_id}/reject` | 拒绝 Skill 草稿 | `reject_skill_draft` | `backend/app/api/v1/agent.py:1920` |
+| `GET` | `/api/v1/agent/skills/package-index` | 文件化 Skill 包索引 | `list_skill_package_index` | `backend/app/api/v1/agent.py:1648` |
+| `GET` | `/api/v1/agent/skills/packages/{skill_name}/files` | Skill 包文件列表 | `list_skill_package_files` | `backend/app/api/v1/agent.py:1658` |
+| `GET` | `/api/v1/agent/skills/packages/{skill_name}/files/content` | 读取 Skill 包文件 | `read_skill_package_file` | `backend/app/api/v1/agent.py:1672` |
+| `POST` | `/api/v1/agent/skills/route-preview` | Skill 路由预览 | `preview_skill_route` | `backend/app/api/v1/agent.py:1936` |
+| `GET` | `/api/v1/agent/threads` | Agent Thread 列表 | `list_threads` | `backend/app/api/v1/agent.py:256` |
+| `GET` | `/api/v1/agent/threads/{thread_id}` | Agent Thread 详情 | `get_thread_detail` | `backend/app/api/v1/agent.py:1338` |
+| `DELETE` | `/api/v1/agent/threads/{thread_id}` | 删除 Agent Thread | `delete_thread` | `backend/app/api/v1/agent.py:1371` |
+| `GET` | `/api/v1/agent/tools` | 可用工具列表 | `list_tools` | `backend/app/api/v1/agent.py:1382` |
+| `POST` | `/api/v1/agent/tools/test` | 测试 Agent 工具调用 | `run_tool_test` | `backend/app/api/v1/agent.py:1403` |
 
 ### Asset Hub
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/asset-hub/nodes` | 资产节点列表 | `list_nodes` | `backend/app/api/v1/asset_hub.py:288` |
-| `POST` | `/api/v1/asset-hub/nodes` | 创建资产节点 | `create_node` | `backend/app/api/v1/asset_hub.py:340` |
-| `GET` | `/api/v1/asset-hub/nodes/{node_id}` | 资产节点详情 | `get_node` | `backend/app/api/v1/asset_hub.py:366` |
-| `PUT` | `/api/v1/asset-hub/nodes/{node_id}` | 更新资产节点 | `update_node` | `backend/app/api/v1/asset_hub.py:385` |
-| `DELETE` | `/api/v1/asset-hub/nodes/{node_id}` | 删除资产节点 | `delete_node` | `backend/app/api/v1/asset_hub.py:409` |
-| `GET` | `/api/v1/asset-hub/nodes/{node_id}/children` | 子节点列表 | `list_node_children` | `backend/app/api/v1/asset_hub.py:428` |
-| `POST` | `/api/v1/asset-hub/nodes/{node_id}/tags` | 批量添加标签 | `add_node_tags` | `backend/app/api/v1/asset_hub.py:451` |
-| `GET` | `/api/v1/asset-hub/nodes/{node_id}/versions` | 资产版本列表 | `list_versions` | `backend/app/api/v1/asset_hub.py:476` |
-| `POST` | `/api/v1/asset-hub/nodes/{node_id}/versions` | 创建资产版本 | `create_version` | `backend/app/api/v1/asset_hub.py:532` |
+| `GET` | `/api/v1/asset-hub/nodes` | 资产节点列表 | `list_nodes` | `backend/app/api/v1/asset_hub.py:301` |
+| `POST` | `/api/v1/asset-hub/nodes` | 创建资产节点 | `create_node` | `backend/app/api/v1/asset_hub.py:360` |
+| `GET` | `/api/v1/asset-hub/nodes/{node_id}` | 资产节点详情 | `get_node` | `backend/app/api/v1/asset_hub.py:386` |
+| `PUT` | `/api/v1/asset-hub/nodes/{node_id}` | 更新资产节点 | `update_node` | `backend/app/api/v1/asset_hub.py:401` |
+| `DELETE` | `/api/v1/asset-hub/nodes/{node_id}` | 删除资产节点 | `delete_node` | `backend/app/api/v1/asset_hub.py:425` |
+| `GET` | `/api/v1/asset-hub/nodes/{node_id}/children` | 子节点列表 | `list_node_children` | `backend/app/api/v1/asset_hub.py:444` |
+| `POST` | `/api/v1/asset-hub/nodes/{node_id}/tags` | 批量添加标签 | `add_node_tags` | `backend/app/api/v1/asset_hub.py:463` |
+| `GET` | `/api/v1/asset-hub/nodes/{node_id}/versions` | 资产版本列表 | `list_versions` | `backend/app/api/v1/asset_hub.py:488` |
+| `POST` | `/api/v1/asset-hub/nodes/{node_id}/versions` | 创建资产版本 | `create_version` | `backend/app/api/v1/asset_hub.py:540` |
 | `DELETE` | `/api/v1/asset-hub/representations/{rep_id}` | 删除文件表示 | `delete_representation` | `backend/app/api/v1/asset_hub.py:670` |
 | `POST` | `/api/v1/asset-hub/seed-tags` | 初始化默认标签树 | `seed_default_tags` | `backend/app/api/v1/asset_hub.py:728` |
 | `GET` | `/api/v1/asset-hub/stats/type-counts` | 按类型统计 | `get_type_counts` | `backend/app/api/v1/asset_hub.py:687` |
-| `GET` | `/api/v1/asset-hub/types` | 所有资产类型 | `list_asset_types` | `backend/app/api/v1/asset_hub.py:279` |
-| `GET` | `/api/v1/asset-hub/versions/{version_id}` | 版本详情 | `get_version` | `backend/app/api/v1/asset_hub.py:562` |
-| `DELETE` | `/api/v1/asset-hub/versions/{version_id}` | 删除版本 | `delete_version` | `backend/app/api/v1/asset_hub.py:586` |
-| `GET` | `/api/v1/asset-hub/versions/{version_id}/representations` | 版本文件列表 | `list_representations` | `backend/app/api/v1/asset_hub.py:611` |
+| `GET` | `/api/v1/asset-hub/types` | 所有资产类型 | `list_asset_types` | `backend/app/api/v1/asset_hub.py:292` |
+| `GET` | `/api/v1/asset-hub/versions/{version_id}` | 版本详情 | `get_version` | `backend/app/api/v1/asset_hub.py:570` |
+| `DELETE` | `/api/v1/asset-hub/versions/{version_id}` | 删除版本 | `delete_version` | `backend/app/api/v1/asset_hub.py:590` |
+| `GET` | `/api/v1/asset-hub/versions/{version_id}/representations` | 版本文件列表 | `list_representations` | `backend/app/api/v1/asset_hub.py:615` |
 | `POST` | `/api/v1/asset-hub/versions/{version_id}/representations` | 创建文件表示 | `create_representation` | `backend/app/api/v1/asset_hub.py:640` |
 
 ### Assets
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/assets` | 素材资产列表 | `list_assets` | `backend/app/api/v1/assets.py:809` |
-| `GET` | `/api/v1/assets/download` | 下载/预览本地文件 | `download_local_asset_file` | `backend/app/api/v1/assets.py:978` |
-| `GET` | `/api/v1/assets/file` | 预览本地文件 | `download_local_asset_file` | `backend/app/api/v1/assets.py:978` |
-| `POST` | `/api/v1/assets/import-url` | 按公网 URL 导入视频/音频素材 | `import_asset_from_url` | `backend/app/api/v1/assets.py:1489` |
-| `GET` | `/api/v1/assets/meta` | 素材库枚举（来源筛选选项与中文名） | `get_assets_meta` | `backend/app/api/v1/assets.py:786` |
-| `GET` | `/api/v1/assets/tags` | 标签列表 | `list_tags` | `backend/app/api/v1/assets.py:1773` |
-| `POST` | `/api/v1/assets/tags` | 创建标签 | `create_tag` | `backend/app/api/v1/assets.py:1782` |
-| `POST` | `/api/v1/assets/upload` | 本地上传素材入库 | `upload_asset` | `backend/app/api/v1/assets.py:1393` |
-| `POST` | `/api/v1/assets/upload-model3d` | 上传 3D 模型（ZIP 或单文件）入库 | `upload_model3d` | `backend/app/api/v1/assets.py:1346` |
-| `DELETE` | `/api/v1/assets/versions/{version_id}` | 删除单个资产版本 | `delete_asset_version` | `backend/app/api/v1/assets.py:2033` |
-| `GET` | `/api/v1/assets/{asset_id}` | 资产详情 | `get_asset` | `backend/app/api/v1/assets.py:1960` |
-| `PUT` | `/api/v1/assets/{asset_id}` | 更新资产 | `update_asset` | `backend/app/api/v1/assets.py:1992` |
-| `DELETE` | `/api/v1/assets/{asset_id}` | 删除资产 | `delete_asset` | `backend/app/api/v1/assets.py:2093` |
-| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/download` | 下载课程章节文件 | `download_course_episode_asset` | `backend/app/api/v1/assets.py:1739` |
-| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/sidecars/danmaku` | 读取课程章节弹幕 | `get_course_episode_danmaku` | `backend/app/api/v1/assets.py:1728` |
-| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/sidecars/subtitles/{subtitle_index}.vtt` | 读取课程章节字幕 | `get_course_episode_subtitle` | `backend/app/api/v1/assets.py:1716` |
-| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/stream` | 播放课程章节文件 | `stream_course_episode_asset` | `backend/app/api/v1/assets.py:1754` |
-| `POST` | `/api/v1/assets/{asset_id}/deep-watermark-detect` | 只读检测合成水印痕迹（CtrlRegen/SynthID，不修改文件） | `detect_asset_deep_watermark` | `backend/app/api/v1/assets.py:1127` |
-| `GET` | `/api/v1/assets/{asset_id}/download` | 下载资产文件 | `download_asset` | `backend/app/api/v1/assets.py:1012` |
-| `GET` | `/api/v1/assets/{asset_id}/files/{filename:path}` | 下载/预览资产的配套文件 | `asset_sidecar_file` | `backend/app/api/v1/assets.py:1029` |
-| `POST` | `/api/v1/assets/{asset_id}/provenance-clean` | 审计或清理 AI 来源标记与文件元数据 | `clean_asset_provenance` | `backend/app/api/v1/assets.py:1057` |
-| `POST` | `/api/v1/assets/{asset_id}/restore` | 恢复软删除的资产 | `restore_asset` | `backend/app/api/v1/assets.py:2113` |
-| `GET` | `/api/v1/assets/{asset_id}/sidecars/danmaku` | 读取资产弹幕 | `get_asset_danmaku` | `backend/app/api/v1/assets.py:1704` |
-| `GET` | `/api/v1/assets/{asset_id}/sidecars/subtitles/{subtitle_index}.vtt` | 读取资产字幕 | `get_asset_subtitle` | `backend/app/api/v1/assets.py:1691` |
-| `GET` | `/api/v1/assets/{asset_id}/stream` | 播放资产视频文件 | `stream_asset` | `backend/app/api/v1/assets.py:1563` |
-| `GET` | `/api/v1/assets/{asset_id}/thumbnail` | 代理加载封面图 | `proxy_thumbnail` | `backend/app/api/v1/assets.py:1925` |
-| `POST` | `/api/v1/assets/{asset_id}/thumbnail` | 设置资产缩略图 | `set_asset_thumbnail` | `backend/app/api/v1/assets.py:1900` |
-| `POST` | `/api/v1/assets/{asset_id}/watermark-remove` | 去除显性可见水印并生成派生副本（图片/视频，不覆盖原文件） | `remove_asset_visual_watermark` | `backend/app/api/v1/assets.py:1164` |
+| `GET` | `/api/v1/assets` | 素材资产列表 | `list_assets` | `backend/app/api/v1/assets.py:833` |
+| `GET` | `/api/v1/assets/download` | 下载/预览本地文件 | `download_local_asset_file` | `backend/app/api/v1/assets.py:1008` |
+| `GET` | `/api/v1/assets/file` | 预览本地文件 | `download_local_asset_file` | `backend/app/api/v1/assets.py:1008` |
+| `POST` | `/api/v1/assets/import-url` | 按公网 URL 导入视频/音频素材 | `import_asset_from_url` | `backend/app/api/v1/assets.py:1519` |
+| `GET` | `/api/v1/assets/meta` | 素材库枚举（来源筛选选项与中文名） | `get_assets_meta` | `backend/app/api/v1/assets.py:810` |
+| `GET` | `/api/v1/assets/tags` | 标签列表 | `list_tags` | `backend/app/api/v1/assets.py:1803` |
+| `POST` | `/api/v1/assets/tags` | 创建标签 | `create_tag` | `backend/app/api/v1/assets.py:1812` |
+| `POST` | `/api/v1/assets/upload` | 本地上传素材入库 | `upload_asset` | `backend/app/api/v1/assets.py:1423` |
+| `POST` | `/api/v1/assets/upload-model3d` | 上传 3D 模型（ZIP 或单文件）入库 | `upload_model3d` | `backend/app/api/v1/assets.py:1376` |
+| `DELETE` | `/api/v1/assets/versions/{version_id}` | 删除单个资产版本 | `delete_asset_version` | `backend/app/api/v1/assets.py:2069` |
+| `GET` | `/api/v1/assets/{asset_id}` | 资产详情 | `get_asset` | `backend/app/api/v1/assets.py:1996` |
+| `PUT` | `/api/v1/assets/{asset_id}` | 更新资产 | `update_asset` | `backend/app/api/v1/assets.py:2028` |
+| `DELETE` | `/api/v1/assets/{asset_id}` | 删除资产 | `delete_asset` | `backend/app/api/v1/assets.py:2129` |
+| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/download` | 下载课程章节文件 | `download_course_episode_asset` | `backend/app/api/v1/assets.py:1769` |
+| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/sidecars/danmaku` | 读取课程章节弹幕 | `get_course_episode_danmaku` | `backend/app/api/v1/assets.py:1758` |
+| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/sidecars/subtitles/{subtitle_index}.vtt` | 读取课程章节字幕 | `get_course_episode_subtitle` | `backend/app/api/v1/assets.py:1746` |
+| `GET` | `/api/v1/assets/{asset_id}/course-episodes/{episode_index}/stream` | 播放课程章节文件 | `stream_course_episode_asset` | `backend/app/api/v1/assets.py:1784` |
+| `POST` | `/api/v1/assets/{asset_id}/deep-watermark-detect` | 只读检测合成水印痕迹（CtrlRegen/SynthID，不修改文件） | `detect_asset_deep_watermark` | `backend/app/api/v1/assets.py:1157` |
+| `GET` | `/api/v1/assets/{asset_id}/download` | 下载资产文件 | `download_asset` | `backend/app/api/v1/assets.py:1042` |
+| `GET` | `/api/v1/assets/{asset_id}/files/{filename:path}` | 下载/预览资产的配套文件 | `asset_sidecar_file` | `backend/app/api/v1/assets.py:1059` |
+| `POST` | `/api/v1/assets/{asset_id}/provenance-clean` | 审计或清理 AI 来源标记与文件元数据 | `clean_asset_provenance` | `backend/app/api/v1/assets.py:1087` |
+| `POST` | `/api/v1/assets/{asset_id}/restore` | 恢复软删除的资产 | `restore_asset` | `backend/app/api/v1/assets.py:2149` |
+| `GET` | `/api/v1/assets/{asset_id}/sidecars/danmaku` | 读取资产弹幕 | `get_asset_danmaku` | `backend/app/api/v1/assets.py:1734` |
+| `GET` | `/api/v1/assets/{asset_id}/sidecars/subtitles/{subtitle_index}.vtt` | 读取资产字幕 | `get_asset_subtitle` | `backend/app/api/v1/assets.py:1721` |
+| `GET` | `/api/v1/assets/{asset_id}/stream` | 播放资产视频文件 | `stream_asset` | `backend/app/api/v1/assets.py:1593` |
+| `GET` | `/api/v1/assets/{asset_id}/thumbnail` | 代理加载封面图 | `proxy_thumbnail` | `backend/app/api/v1/assets.py:1961` |
+| `POST` | `/api/v1/assets/{asset_id}/thumbnail` | 设置资产缩略图 | `set_asset_thumbnail` | `backend/app/api/v1/assets.py:1936` |
+| `POST` | `/api/v1/assets/{asset_id}/watermark-remove` | 去除显性可见水印并生成派生副本（图片/视频，不覆盖原文件） | `remove_asset_visual_watermark` | `backend/app/api/v1/assets.py:1194` |
 
 ### Authentication
 
@@ -282,29 +283,29 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` `hidden` | `/api/v1/book-sources` | - | `list_book_sources` | `backend/app/api/v1/book_sources.py:119` |
-| `GET` | `/api/v1/book-sources` | - | `list_book_sources` | `backend/app/api/v1/book_sources.py:119` |
-| `POST` | `/api/v1/book-sources/batch-delete` | - | `batch_delete_book_sources` | `backend/app/api/v1/book_sources.py:485` |
-| `POST` | `/api/v1/book-sources/batch-toggle` | - | `batch_toggle_book_sources` | `backend/app/api/v1/book_sources.py:501` |
-| `DELETE` | `/api/v1/book-sources/browser-sessions/{session_id}` | - | `close_book_source_browser_session` | `backend/app/api/v1/book_sources.py:439` |
-| `POST` | `/api/v1/book-sources/browser-sessions/{session_id}/snapshot` | - | `snapshot_book_source_browser_session` | `backend/app/api/v1/book_sources.py:420` |
-| `GET` | `/api/v1/book-sources/export` | - | `export_book_sources` | `backend/app/api/v1/book_sources.py:451` |
-| `POST` | `/api/v1/book-sources/import` | - | `import_book_sources` | `backend/app/api/v1/book_sources.py:135` |
-| `POST` | `/api/v1/book-sources/import-json` | - | `import_book_sources_json` | `backend/app/api/v1/book_sources.py:161` |
-| `POST` | `/api/v1/book-sources/rules/convert` | - | `convert_book_source_rules` | `backend/app/api/v1/book_sources.py:253` |
-| `GET` | `/api/v1/book-sources/search` | - | `search_books` | `backend/app/api/v1/book_sources.py:517` |
-| `DELETE` | `/api/v1/book-sources/{source_id}` | - | `delete_book_source` | `backend/app/api/v1/book_sources.py:205` |
-| `POST` | `/api/v1/book-sources/{source_id}/browser-session/start` | - | `start_book_source_browser_session` | `backend/app/api/v1/book_sources.py:394` |
-| `GET` | `/api/v1/book-sources/{source_id}/cookies` | - | `list_book_source_cookies` | `backend/app/api/v1/book_sources.py:281` |
-| `POST` | `/api/v1/book-sources/{source_id}/cookies` | - | `create_book_source_cookie` | `backend/app/api/v1/book_sources.py:292` |
-| `PUT` | `/api/v1/book-sources/{source_id}/cookies/{cookie_id}` | - | `update_book_source_cookie` | `backend/app/api/v1/book_sources.py:309` |
-| `DELETE` | `/api/v1/book-sources/{source_id}/cookies/{cookie_id}` | - | `delete_book_source_cookie` | `backend/app/api/v1/book_sources.py:324` |
-| `PUT` | `/api/v1/book-sources/{source_id}/headers` | - | `update_book_source_headers` | `backend/app/api/v1/book_sources.py:265` |
-| `GET` | `/api/v1/book-sources/{source_id}/rules` | - | `get_book_source_rules` | `backend/app/api/v1/book_sources.py:225` |
-| `PUT` | `/api/v1/book-sources/{source_id}/rules` | - | `update_book_source_rules` | `backend/app/api/v1/book_sources.py:237` |
-| `GET` | `/api/v1/book-sources/{source_id}/test` | - | `test_book_source` | `backend/app/api/v1/book_sources.py:337` |
-| `POST` | `/api/v1/book-sources/{source_id}/test` | - | `test_book_source_with_rules` | `backend/app/api/v1/book_sources.py:366` |
-| `PUT` | `/api/v1/book-sources/{source_id}/toggle` | - | `toggle_book_source` | `backend/app/api/v1/book_sources.py:183` |
+| `GET` `hidden` | `/api/v1/book-sources` | - | `list_book_sources` | `backend/app/api/v1/book_sources.py:136` |
+| `GET` | `/api/v1/book-sources` | - | `list_book_sources` | `backend/app/api/v1/book_sources.py:136` |
+| `POST` | `/api/v1/book-sources/batch-delete` | - | `batch_delete_book_sources` | `backend/app/api/v1/book_sources.py:502` |
+| `POST` | `/api/v1/book-sources/batch-toggle` | - | `batch_toggle_book_sources` | `backend/app/api/v1/book_sources.py:518` |
+| `DELETE` | `/api/v1/book-sources/browser-sessions/{session_id}` | - | `close_book_source_browser_session` | `backend/app/api/v1/book_sources.py:456` |
+| `POST` | `/api/v1/book-sources/browser-sessions/{session_id}/snapshot` | - | `snapshot_book_source_browser_session` | `backend/app/api/v1/book_sources.py:437` |
+| `GET` | `/api/v1/book-sources/export` | - | `export_book_sources` | `backend/app/api/v1/book_sources.py:468` |
+| `POST` | `/api/v1/book-sources/import` | - | `import_book_sources` | `backend/app/api/v1/book_sources.py:152` |
+| `POST` | `/api/v1/book-sources/import-json` | - | `import_book_sources_json` | `backend/app/api/v1/book_sources.py:178` |
+| `POST` | `/api/v1/book-sources/rules/convert` | - | `convert_book_source_rules` | `backend/app/api/v1/book_sources.py:270` |
+| `GET` | `/api/v1/book-sources/search` | - | `search_books` | `backend/app/api/v1/book_sources.py:534` |
+| `DELETE` | `/api/v1/book-sources/{source_id}` | - | `delete_book_source` | `backend/app/api/v1/book_sources.py:222` |
+| `POST` | `/api/v1/book-sources/{source_id}/browser-session/start` | - | `start_book_source_browser_session` | `backend/app/api/v1/book_sources.py:411` |
+| `GET` | `/api/v1/book-sources/{source_id}/cookies` | - | `list_book_source_cookies` | `backend/app/api/v1/book_sources.py:298` |
+| `POST` | `/api/v1/book-sources/{source_id}/cookies` | - | `create_book_source_cookie` | `backend/app/api/v1/book_sources.py:309` |
+| `PUT` | `/api/v1/book-sources/{source_id}/cookies/{cookie_id}` | - | `update_book_source_cookie` | `backend/app/api/v1/book_sources.py:326` |
+| `DELETE` | `/api/v1/book-sources/{source_id}/cookies/{cookie_id}` | - | `delete_book_source_cookie` | `backend/app/api/v1/book_sources.py:341` |
+| `PUT` | `/api/v1/book-sources/{source_id}/headers` | - | `update_book_source_headers` | `backend/app/api/v1/book_sources.py:282` |
+| `GET` | `/api/v1/book-sources/{source_id}/rules` | - | `get_book_source_rules` | `backend/app/api/v1/book_sources.py:242` |
+| `PUT` | `/api/v1/book-sources/{source_id}/rules` | - | `update_book_source_rules` | `backend/app/api/v1/book_sources.py:254` |
+| `GET` | `/api/v1/book-sources/{source_id}/test` | - | `test_book_source` | `backend/app/api/v1/book_sources.py:354` |
+| `POST` | `/api/v1/book-sources/{source_id}/test` | - | `test_book_source_with_rules` | `backend/app/api/v1/book_sources.py:383` |
+| `PUT` | `/api/v1/book-sources/{source_id}/toggle` | - | `toggle_book_source` | `backend/app/api/v1/book_sources.py:200` |
 
 ### Breaker
 
@@ -381,47 +382,47 @@
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
 | `POST` | `/api/v1/clip/cutclaw` | CutClaw Agent 视频剪辑 | `cutclaw_clip` | `backend/app/api/v1/cutclaw.py:59` |
-| `GET` | `/api/v1/clip/cutclaw/{task_id}` | 查询 CutClaw Agent 任务状态 | `get_cutclaw_task_status` | `backend/app/api/v1/cutclaw.py:99` |
+| `GET` | `/api/v1/clip/cutclaw/{task_id}` | 查询 CutClaw Agent 任务状态 | `get_cutclaw_task_status` | `backend/app/api/v1/cutclaw.py:103` |
 
 ### Clip — NarratoAI / MoE
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/clip/download` | 下载剪辑结果视频 | `download_clip_result` | `backend/app/api/v1/clip.py:172` |
-| `POST` | `/api/v1/clip/moe` | MoE 多专家协作剪辑 | `moe_clip` | `backend/app/api/v1/clip.py:121` |
+| `GET` | `/api/v1/clip/download` | 下载剪辑结果视频 | `download_clip_result` | `backend/app/api/v1/clip.py:180` |
+| `POST` | `/api/v1/clip/moe` | MoE 多专家协作剪辑 | `moe_clip` | `backend/app/api/v1/clip.py:125` |
 | `POST` | `/api/v1/clip/narrato` | NarratoAI Pipeline 剪辑 | `narrato_clip` | `backend/app/api/v1/clip.py:78` |
-| `GET` | `/api/v1/clip/tasks/{task_id}` | 查询 Clip Lab 任务状态 | `get_clip_task_status` | `backend/app/api/v1/clip.py:156` |
+| `GET` | `/api/v1/clip/tasks/{task_id}` | 查询 Clip Lab 任务状态 | `get_clip_task_status` | `backend/app/api/v1/clip.py:164` |
 
 ### ComfyUI
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/v1/comfyui/controlnets` | 获取可用 ControlNet 列表 | `get_controlnets` | `backend/app/api/v1/comfyui.py:268` |
-| `POST` | `/api/v1/comfyui/generate` | 生成图像 | `generate_image` | `backend/app/api/v1/comfyui.py:854` |
+| `POST` | `/api/v1/comfyui/generate` | 生成图像 | `generate_image` | `backend/app/api/v1/comfyui.py:856` |
 | `POST` | `/api/v1/comfyui/interrupt` | 中断当前任务 | `interrupt` | `backend/app/api/v1/comfyui.py:345` |
 | `GET` | `/api/v1/comfyui/loras` | 获取可用 LoRA 列表 | `get_loras` | `backend/app/api/v1/comfyui.py:243` |
 | `GET` | `/api/v1/comfyui/models` | 获取可用模型列表 | `get_models` | `backend/app/api/v1/comfyui.py:218` |
-| `GET` | `/api/v1/comfyui/nodes` | 列出节点 | `list_nodes` | `backend/app/api/v1/comfyui.py:774` |
-| `POST` | `/api/v1/comfyui/nodes` | 添加节点 | `create_node` | `backend/app/api/v1/comfyui.py:781` |
-| `DELETE` | `/api/v1/comfyui/nodes/{node_id}` | 删除节点 | `delete_node` | `backend/app/api/v1/comfyui.py:808` |
-| `PUT` | `/api/v1/comfyui/nodes/{node_id}/default` | 设为默认节点 | `set_default_node` | `backend/app/api/v1/comfyui.py:799` |
-| `GET` | `/api/v1/comfyui/presets` | 列出预设 | `list_presets` | `backend/app/api/v1/comfyui.py:639` |
-| `POST` | `/api/v1/comfyui/presets` | 创建预设 | `create_preset` | `backend/app/api/v1/comfyui.py:658` |
-| `GET` | `/api/v1/comfyui/presets/{preset_id}` | 获取预设 | `get_preset` | `backend/app/api/v1/comfyui.py:649` |
-| `DELETE` | `/api/v1/comfyui/presets/{preset_id}` | 删除预设 | `delete_preset` | `backend/app/api/v1/comfyui.py:677` |
+| `GET` | `/api/v1/comfyui/nodes` | 列出节点 | `list_nodes` | `backend/app/api/v1/comfyui.py:776` |
+| `POST` | `/api/v1/comfyui/nodes` | 添加节点 | `create_node` | `backend/app/api/v1/comfyui.py:783` |
+| `DELETE` | `/api/v1/comfyui/nodes/{node_id}` | 删除节点 | `delete_node` | `backend/app/api/v1/comfyui.py:810` |
+| `PUT` | `/api/v1/comfyui/nodes/{node_id}/default` | 设为默认节点 | `set_default_node` | `backend/app/api/v1/comfyui.py:801` |
+| `GET` | `/api/v1/comfyui/presets` | 列出预设 | `list_presets` | `backend/app/api/v1/comfyui.py:641` |
+| `POST` | `/api/v1/comfyui/presets` | 创建预设 | `create_preset` | `backend/app/api/v1/comfyui.py:660` |
+| `GET` | `/api/v1/comfyui/presets/{preset_id}` | 获取预设 | `get_preset` | `backend/app/api/v1/comfyui.py:651` |
+| `DELETE` | `/api/v1/comfyui/presets/{preset_id}` | 删除预设 | `delete_preset` | `backend/app/api/v1/comfyui.py:679` |
 | `GET` | `/api/v1/comfyui/progress` | 获取当前进度 | `get_progress` | `backend/app/api/v1/comfyui.py:297` |
 | `GET` | `/api/v1/comfyui/queue` | 获取队列状态 | `get_queue` | `backend/app/api/v1/comfyui.py:323` |
 | `DELETE` | `/api/v1/comfyui/queue/{prompt_id}` | 从队列删除任务 | `delete_from_queue` | `backend/app/api/v1/comfyui.py:364` |
-| `GET` | `/api/v1/comfyui/tasks` | 列出任务 | `list_tasks` | `backend/app/api/v1/comfyui.py:690` |
-| `POST` | `/api/v1/comfyui/tasks` | 创建任务 | `create_task` | `backend/app/api/v1/comfyui.py:728` |
-| `GET` | `/api/v1/comfyui/tasks/stats` | 获取统计 | `get_task_stats` | `backend/app/api/v1/comfyui.py:712` |
-| `GET` | `/api/v1/comfyui/tasks/{prompt_id}` | 获取任务 | `get_task` | `backend/app/api/v1/comfyui.py:719` |
-| `DELETE` | `/api/v1/comfyui/tasks/{prompt_id}` | 取消任务 | `cancel_task` | `backend/app/api/v1/comfyui.py:751` |
-| `GET` | `/api/v1/comfyui/templates` | 列出模板 | `list_templates` | `backend/app/api/v1/comfyui.py:565` |
-| `POST` | `/api/v1/comfyui/templates` | 创建模板 | `create_template` | `backend/app/api/v1/comfyui.py:594` |
-| `GET` | `/api/v1/comfyui/templates/{template_id}` | 获取模板 | `get_template` | `backend/app/api/v1/comfyui.py:585` |
-| `PUT` | `/api/v1/comfyui/templates/{template_id}` | 更新模板 | `update_template` | `backend/app/api/v1/comfyui.py:613` |
-| `DELETE` | `/api/v1/comfyui/templates/{template_id}` | 删除模板 | `delete_template` | `backend/app/api/v1/comfyui.py:626` |
+| `GET` | `/api/v1/comfyui/tasks` | 列出任务 | `list_tasks` | `backend/app/api/v1/comfyui.py:692` |
+| `POST` | `/api/v1/comfyui/tasks` | 创建任务 | `create_task` | `backend/app/api/v1/comfyui.py:730` |
+| `GET` | `/api/v1/comfyui/tasks/stats` | 获取统计 | `get_task_stats` | `backend/app/api/v1/comfyui.py:714` |
+| `GET` | `/api/v1/comfyui/tasks/{prompt_id}` | 获取任务 | `get_task` | `backend/app/api/v1/comfyui.py:721` |
+| `DELETE` | `/api/v1/comfyui/tasks/{prompt_id}` | 取消任务 | `cancel_task` | `backend/app/api/v1/comfyui.py:753` |
+| `GET` | `/api/v1/comfyui/templates` | 列出模板 | `list_templates` | `backend/app/api/v1/comfyui.py:567` |
+| `POST` | `/api/v1/comfyui/templates` | 创建模板 | `create_template` | `backend/app/api/v1/comfyui.py:596` |
+| `GET` | `/api/v1/comfyui/templates/{template_id}` | 获取模板 | `get_template` | `backend/app/api/v1/comfyui.py:587` |
+| `PUT` | `/api/v1/comfyui/templates/{template_id}` | 更新模板 | `update_template` | `backend/app/api/v1/comfyui.py:615` |
+| `DELETE` | `/api/v1/comfyui/templates/{template_id}` | 删除模板 | `delete_template` | `backend/app/api/v1/comfyui.py:628` |
 | `GET` | `/api/v1/comfyui/workflows` | 列出可用工作流 | `list_workflows` | `backend/app/api/v1/comfyui.py:105` |
 | `POST` | `/api/v1/comfyui/workflows` | 保存工作流 | `save_workflow` | `backend/app/api/v1/comfyui.py:162` |
 | `GET` | `/api/v1/comfyui/workflows/{name}` | 获取工作流 | `get_workflow` | `backend/app/api/v1/comfyui.py:138` |
@@ -451,44 +452,44 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/crawler/fetch-no-watermark` | 批量获取无水印资源 | `fetch_no_watermark` | `backend/app/api/v1/crawler.py:824` |
-| `POST` | `/api/v1/crawler/import` | 导入到素材库 | `import_to_assets` | `backend/app/api/v1/crawler.py:384` |
-| `GET` | `/api/v1/crawler/note-detail` | 获取笔记详情（无水印） | `get_note_detail` | `backend/app/api/v1/crawler.py:715` |
-| `GET` | `/api/v1/crawler/options` | 获取采集配置选项 | `get_options` | `backend/app/api/v1/crawler.py:282` |
-| `GET` | `/api/v1/crawler/platforms` | 获取支持的平台列表 | `get_platforms` | `backend/app/api/v1/crawler.py:276` |
-| `POST` | `/api/v1/crawler/search` | 搜索视频/图文素材 | `search_materials` | `backend/app/api/v1/crawler.py:291` |
-| `POST` | `/api/v1/crawler/search-enhanced` | 增强搜索（支持笔记/用户） | `search_enhanced` | `backend/app/api/v1/crawler.py:445` |
-| `GET` | `/api/v1/crawler/tasks/{task_id}` | 查询采集任务状态 | `get_task_status` | `backend/app/api/v1/crawler.py:430` |
+| `POST` | `/api/v1/crawler/fetch-no-watermark` | 批量获取无水印资源 | `fetch_no_watermark` | `backend/app/api/v1/crawler.py:839` |
+| `POST` | `/api/v1/crawler/import` | 导入到素材库 | `import_to_assets` | `backend/app/api/v1/crawler.py:385` |
+| `GET` | `/api/v1/crawler/note-detail` | 获取笔记详情（无水印） | `get_note_detail` | `backend/app/api/v1/crawler.py:730` |
+| `GET` | `/api/v1/crawler/options` | 获取采集配置选项 | `get_options` | `backend/app/api/v1/crawler.py:283` |
+| `GET` | `/api/v1/crawler/platforms` | 获取支持的平台列表 | `get_platforms` | `backend/app/api/v1/crawler.py:277` |
+| `POST` | `/api/v1/crawler/search` | 搜索视频/图文素材 | `search_materials` | `backend/app/api/v1/crawler.py:292` |
+| `POST` | `/api/v1/crawler/search-enhanced` | 增强搜索（支持笔记/用户） | `search_enhanced` | `backend/app/api/v1/crawler.py:446` |
+| `GET` | `/api/v1/crawler/tasks/{task_id}` | 查询采集任务状态 | `get_task_status` | `backend/app/api/v1/crawler.py:431` |
 
 ### Crawler — Bilibili
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/bilibili/comment/send` | 发送B站评论 | `send_comment` | `backend/app/services/platforms/bilibili/routes.py:716` |
+| `POST` | `/api/v1/bilibili/comment/send` | 发送B站评论 | `send_comment` | `backend/app/services/platforms/bilibili/routes.py:715` |
 | `GET` | `/api/v1/bilibili/comments` | 获取B站评论 | `get_comments` | `backend/app/services/platforms/bilibili/routes.py:585` |
-| `GET` | `/api/v1/bilibili/danmaku` | 获取B站弹幕 | `get_danmaku` | `backend/app/services/platforms/bilibili/routes.py:532` |
-| `GET` | `/api/v1/bilibili/favorites` | 获取我的收藏夹列表 | `get_favorite_list` | `backend/app/services/platforms/bilibili/routes.py:967` |
-| `GET` | `/api/v1/bilibili/favorites/{media_id}` | 获取收藏夹详情 | `get_favorite_detail` | `backend/app/services/platforms/bilibili/routes.py:1024` |
-| `GET` | `/api/v1/bilibili/followings` | 获取关注列表 | `get_followings` | `backend/app/services/platforms/bilibili/routes.py:1209` |
-| `GET` | `/api/v1/bilibili/history` | 获取历史观看记录（游标浏览） | `get_watch_history` | `backend/app/services/platforms/bilibili/routes.py:1117` |
-| `GET` | `/api/v1/bilibili/history/search` | 搜索历史观看记录（时间筛选） | `search_watch_history` | `backend/app/services/platforms/bilibili/routes.py:1159` |
-| `GET` | `/api/v1/bilibili/login-health` | B站登录态体检 | `check_login_health` | `backend/app/services/platforms/bilibili/routes.py:391` |
-| `GET` | `/api/v1/bilibili/paid-course/detail` | 获取付费课程详情和章节列表 | `get_paid_course_detail` | `backend/app/services/platforms/bilibili/routes.py:1518` |
-| `GET` | `/api/v1/bilibili/paid-course/download` | 下载付费课程章节 | `download_paid_course_episode` | `backend/app/services/platforms/bilibili/routes.py:1642` |
-| `POST` | `/api/v1/bilibili/paid-course/download-task` | 创建付费课程章节下载任务 | `create_paid_course_download_task` | `backend/app/services/platforms/bilibili/routes.py:1591` |
-| `GET` | `/api/v1/bilibili/paid-course/download-task/{task_id}` | 查询付费课程章节下载任务 | `get_paid_course_download_task` | `backend/app/services/platforms/bilibili/routes.py:1631` |
-| `GET` | `/api/v1/bilibili/paid-course/playurl` | 获取付费课程视频播放地址 | `get_paid_course_playurl` | `backend/app/services/platforms/bilibili/routes.py:1557` |
-| `GET` | `/api/v1/bilibili/paid-courses` | 获取付费课程列表 | `get_paid_courses` | `backend/app/services/platforms/bilibili/routes.py:1481` |
-| `GET` | `/api/v1/bilibili/series/{series_id}` | 获取合集详情 | `get_series_detail` | `backend/app/services/platforms/bilibili/routes.py:1053` |
-| `GET` | `/api/v1/bilibili/stats` | 获取B站作品数据 | `get_stats` | `backend/app/services/platforms/bilibili/routes.py:556` |
-| `GET` | `/api/v1/bilibili/subtitle/download` | 下载B站字幕文件 | `download_subtitle` | `backend/app/services/platforms/bilibili/routes.py:641` |
-| `GET` | `/api/v1/bilibili/subtitles` | 获取B站字幕 | `get_subtitles` | `backend/app/services/platforms/bilibili/routes.py:618` |
-| `GET` | `/api/v1/bilibili/up/profile` | 获取UP主信息 | `get_up_profile` | `backend/app/services/platforms/bilibili/routes.py:758` |
-| `GET` | `/api/v1/bilibili/up/ranking` | 获取UP主热门视频排行 | `get_up_ranking` | `backend/app/services/platforms/bilibili/routes.py:916` |
-| `GET` | `/api/v1/bilibili/up/series` | 获取UP主合集列表 | `get_up_series` | `backend/app/services/platforms/bilibili/routes.py:871` |
-| `GET` | `/api/v1/bilibili/up/videos` | 获取UP主视频列表 | `get_up_videos` | `backend/app/services/platforms/bilibili/routes.py:812` |
-| `GET` | `/api/v1/bilibili/up/{uid}/favorites` | 获取UP主公开收藏夹列表 | `get_up_favorite_list` | `backend/app/services/platforms/bilibili/routes.py:998` |
-| `GET` | `/api/v1/bilibili/video/info` | 获取B站视频信息 | `get_video_info` | `backend/app/services/platforms/bilibili/routes.py:693` |
+| `GET` | `/api/v1/bilibili/danmaku` | 获取B站弹幕 | `get_danmaku` | `backend/app/services/platforms/bilibili/routes.py:533` |
+| `GET` | `/api/v1/bilibili/favorites` | 获取我的收藏夹列表 | `get_favorite_list` | `backend/app/services/platforms/bilibili/routes.py:965` |
+| `GET` | `/api/v1/bilibili/favorites/{media_id}` | 获取收藏夹详情 | `get_favorite_detail` | `backend/app/services/platforms/bilibili/routes.py:1022` |
+| `GET` | `/api/v1/bilibili/followings` | 获取关注列表 | `get_followings` | `backend/app/services/platforms/bilibili/routes.py:1207` |
+| `GET` | `/api/v1/bilibili/history` | 获取历史观看记录（游标浏览） | `get_watch_history` | `backend/app/services/platforms/bilibili/routes.py:1115` |
+| `GET` | `/api/v1/bilibili/history/search` | 搜索历史观看记录（时间筛选） | `search_watch_history` | `backend/app/services/platforms/bilibili/routes.py:1157` |
+| `GET` | `/api/v1/bilibili/login-health` | B站登录态体检 | `check_login_health` | `backend/app/services/platforms/bilibili/routes.py:392` |
+| `GET` | `/api/v1/bilibili/paid-course/detail` | 获取付费课程详情和章节列表 | `get_paid_course_detail` | `backend/app/services/platforms/bilibili/routes.py:1516` |
+| `GET` | `/api/v1/bilibili/paid-course/download` | 下载付费课程章节 | `download_paid_course_episode` | `backend/app/services/platforms/bilibili/routes.py:1640` |
+| `POST` | `/api/v1/bilibili/paid-course/download-task` | 创建付费课程章节下载任务 | `create_paid_course_download_task` | `backend/app/services/platforms/bilibili/routes.py:1589` |
+| `GET` | `/api/v1/bilibili/paid-course/download-task/{task_id}` | 查询付费课程章节下载任务 | `get_paid_course_download_task` | `backend/app/services/platforms/bilibili/routes.py:1629` |
+| `GET` | `/api/v1/bilibili/paid-course/playurl` | 获取付费课程视频播放地址 | `get_paid_course_playurl` | `backend/app/services/platforms/bilibili/routes.py:1555` |
+| `GET` | `/api/v1/bilibili/paid-courses` | 获取付费课程列表 | `get_paid_courses` | `backend/app/services/platforms/bilibili/routes.py:1479` |
+| `GET` | `/api/v1/bilibili/series/{series_id}` | 获取合集详情 | `get_series_detail` | `backend/app/services/platforms/bilibili/routes.py:1051` |
+| `GET` | `/api/v1/bilibili/stats` | 获取B站作品数据 | `get_stats` | `backend/app/services/platforms/bilibili/routes.py:557` |
+| `GET` | `/api/v1/bilibili/subtitle/download` | 下载B站字幕文件 | `download_subtitle` | `backend/app/services/platforms/bilibili/routes.py:640` |
+| `GET` | `/api/v1/bilibili/subtitles` | 获取B站字幕 | `get_subtitles` | `backend/app/services/platforms/bilibili/routes.py:617` |
+| `GET` | `/api/v1/bilibili/up/profile` | 获取UP主信息 | `get_up_profile` | `backend/app/services/platforms/bilibili/routes.py:756` |
+| `GET` | `/api/v1/bilibili/up/ranking` | 获取UP主热门视频排行 | `get_up_ranking` | `backend/app/services/platforms/bilibili/routes.py:914` |
+| `GET` | `/api/v1/bilibili/up/series` | 获取UP主合集列表 | `get_up_series` | `backend/app/services/platforms/bilibili/routes.py:869` |
+| `GET` | `/api/v1/bilibili/up/videos` | 获取UP主视频列表 | `get_up_videos` | `backend/app/services/platforms/bilibili/routes.py:810` |
+| `GET` | `/api/v1/bilibili/up/{uid}/favorites` | 获取UP主公开收藏夹列表 | `get_up_favorite_list` | `backend/app/services/platforms/bilibili/routes.py:996` |
+| `GET` | `/api/v1/bilibili/video/info` | 获取B站视频信息 | `get_video_info` | `backend/app/services/platforms/bilibili/routes.py:692` |
 
 ### Crawler — Douyin
 
@@ -521,111 +522,111 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/canvas/assets/image` | Save processed canvas image to Asset Hub | `save_canvas_image_asset` | `backend/app/api/v1/canvas.py:361` |
-| `GET` | `/api/v1/canvas/documents` | List canvas documents | `list_canvas_documents` | `backend/app/api/v1/canvas.py:253` |
-| `POST` | `/api/v1/canvas/documents` | Create canvas document | `create_canvas_document` | `backend/app/api/v1/canvas.py:269` |
-| `GET` | `/api/v1/canvas/documents/{document_id}` | Get canvas document | `get_canvas_document` | `backend/app/api/v1/canvas.py:293` |
-| `PUT` | `/api/v1/canvas/documents/{document_id}` | Save canvas document | `save_canvas_document` | `backend/app/api/v1/canvas.py:302` |
-| `DELETE` | `/api/v1/canvas/documents/{document_id}` | Delete canvas document | `delete_canvas_document` | `backend/app/api/v1/canvas.py:351` |
+| `POST` | `/api/v1/canvas/assets/image` | Save processed canvas image to Asset Hub | `save_canvas_image_asset` | `backend/app/api/v1/canvas.py:370` |
+| `GET` | `/api/v1/canvas/documents` | List canvas documents | `list_canvas_documents` | `backend/app/api/v1/canvas.py:262` |
+| `POST` | `/api/v1/canvas/documents` | Create canvas document | `create_canvas_document` | `backend/app/api/v1/canvas.py:278` |
+| `GET` | `/api/v1/canvas/documents/{document_id}` | Get canvas document | `get_canvas_document` | `backend/app/api/v1/canvas.py:302` |
+| `PUT` | `/api/v1/canvas/documents/{document_id}` | Save canvas document | `save_canvas_document` | `backend/app/api/v1/canvas.py:311` |
+| `DELETE` | `/api/v1/canvas/documents/{document_id}` | Delete canvas document | `delete_canvas_document` | `backend/app/api/v1/canvas.py:360` |
 
 ### Creative Projects
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/creative-projects` | 列出创作项目 | `list_projects` | `backend/app/api/v1/creative_projects.py:680` |
-| `POST` | `/api/v1/creative-projects` | 创建创作项目 | `create_project` | `backend/app/api/v1/creative_projects.py:711` |
-| `POST` | `/api/v1/creative-projects/from-novel` | 从小说章节创建创作项目 | `create_from_novel` | `backend/app/api/v1/creative_projects.py:748` |
-| `GET` | `/api/v1/creative-projects/logs/generation` | 跨项目查询生成日志 | `list_generation_logs_global` | `backend/app/api/v1/creative_projects.py:1997` |
-| `GET` | `/api/v1/creative-projects/profiles` | 列出内容生产方案 | `list_production_profiles` | `backend/app/api/v1/creative_projects.py:732` |
-| `GET` | `/api/v1/creative-projects/{project_id}` | 获取创作项目详情 | `get_project` | `backend/app/api/v1/creative_projects.py:794` |
-| `PATCH` | `/api/v1/creative-projects/{project_id}` | 更新创作项目 | `update_project` | `backend/app/api/v1/creative_projects.py:1078` |
-| `DELETE` | `/api/v1/creative-projects/{project_id}` | 删除创作项目 | `delete_project` | `backend/app/api/v1/creative_projects.py:1094` |
-| `GET` | `/api/v1/creative-projects/{project_id}/assets` | 列出项目素材关联 | `list_project_assets` | `backend/app/api/v1/creative_projects.py:1930` |
-| `POST` | `/api/v1/creative-projects/{project_id}/assets` | 关联项目素材 | `link_project_asset` | `backend/app/api/v1/creative_projects.py:2032` |
-| `GET` | `/api/v1/creative-projects/{project_id}/canvas` | 获取项目画布状态 | `get_canvas` | `backend/app/api/v1/creative_projects.py:2081` |
-| `PUT` | `/api/v1/creative-projects/{project_id}/canvas` | 保存项目画布状态 | `save_canvas` | `backend/app/api/v1/creative_projects.py:2092` |
-| `POST` | `/api/v1/creative-projects/{project_id}/chapters/{chapter_number}/check-continuity` | 跨章连续性检查（对比已锁定事实） | `check_continuity` | `backend/app/api/v1/creative_projects.py:2389` |
-| `PUT` | `/api/v1/creative-projects/{project_id}/content-package` | 保存项目内容包版本 | `save_content_package` | `backend/app/api/v1/creative_projects.py:1532` |
-| `POST` | `/api/v1/creative-projects/{project_id}/content-package/items/{item_id}/blank-boxes` | 检测漫画页里的空白占位框（用于贴字时自动定位气泡） | `detect_comic_page_blank_boxes` | `backend/app/api/v1/creative_projects.py:1713` |
-| `POST` | `/api/v1/creative-projects/{project_id}/content-package/items/{item_id}/overlay-text` | 给漫画页贴字（对白/旁白/拟声字） | `overlay_comic_page_text` | `backend/app/api/v1/creative_projects.py:1774` |
-| `POST` | `/api/v1/creative-projects/{project_id}/content-package/items/{item_id}/retry` | 只重跑一条内容单元 | `retry_content_package_item` | `backend/app/api/v1/creative_projects.py:1493` |
-| `POST` | `/api/v1/creative-projects/{project_id}/content-package/outputs` | 生成内容包平台输出 | `build_content_package_outputs` | `backend/app/api/v1/creative_projects.py:1463` |
-| `POST` | `/api/v1/creative-projects/{project_id}/content-package/plan` | 一次生成项目内容包 | `plan_content_package` | `backend/app/api/v1/creative_projects.py:1549` |
-| `GET` | `/api/v1/creative-projects/{project_id}/contents` | 列出项目阶段内容 | `list_contents` | `backend/app/api/v1/creative_projects.py:1412` |
-| `PATCH` | `/api/v1/creative-projects/{project_id}/contents/{content_id}` | 保存项目阶段内容 | `update_content` | `backend/app/api/v1/creative_projects.py:1442` |
-| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/aftermath` | 从正式正文建立叙事后处理状态 | `run_narrative_aftermath` | `backend/app/api/v1/creative_projects.py:926` |
-| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/continuity-candidates/extract` | 从正文提取/入库结构化连续性候选 | `extract_continuity_candidates` | `backend/app/api/v1/creative_projects.py:2282` |
-| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/extract-continuity` | 从正文提取连续性候选卡 | `extract_continuity_candidates` | `backend/app/api/v1/creative_projects.py:1141` |
-| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/rewrite-paragraph` | 段落级非破坏性重写（生成候选版本） | `rewrite_paragraph` | `backend/app/api/v1/creative_projects.py:2410` |
-| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/save-as-asset` | 保存项目文本为素材 | `save_project_content_as_asset` | `backend/app/api/v1/creative_projects.py:2052` |
-| `GET` | `/api/v1/creative-projects/{project_id}/continuity-candidates` | 列出连续性候选事实 | `list_continuity_candidates` | `backend/app/api/v1/creative_projects.py:2256` |
-| `GET` | `/api/v1/creative-projects/{project_id}/continuity-candidates/context-summary` | 连续性事实上下文摘要（不进模型硬约束） | `continuity_context_summary` | `backend/app/api/v1/creative_projects.py:2371` |
-| `POST` | `/api/v1/creative-projects/{project_id}/continuity-candidates/{candidate_id}/accept` | 确认候选事实，写入 locked project_bible / world_asset | `accept_continuity_candidate` | `backend/app/api/v1/creative_projects.py:2307` |
-| `POST` | `/api/v1/creative-projects/{project_id}/continuity-candidates/{candidate_id}/ignore` | 忽略候选事实 | `ignore_continuity_candidate` | `backend/app/api/v1/creative_projects.py:2327` |
-| `POST` | `/api/v1/creative-projects/{project_id}/continuity-candidates/{candidate_id}/merge` | 合并候选事实到已有 project_bible / world_asset | `merge_continuity_candidate` | `backend/app/api/v1/creative_projects.py:2347` |
-| `GET` | `/api/v1/creative-projects/{project_id}/export` | 导出创作项目 ZIP | `export_project_zip` | `backend/app/api/v1/creative_projects.py:1047` |
-| `POST` | `/api/v1/creative-projects/{project_id}/extract-characters` | 两趟提取项目/小说角色 | `extract_project_characters` | `backend/app/api/v1/creative_projects.py:769` |
-| `POST` | `/api/v1/creative-projects/{project_id}/fill-demo-data` | 为创作项目补充示例大纲、正文、脚本和分镜 | `fill_demo_data` | `backend/app/api/v1/creative_projects.py:1111` |
-| `GET` | `/api/v1/creative-projects/{project_id}/foreshadowing` | 列出项目伏笔台账 | `list_foreshadowing` | `backend/app/api/v1/creative_projects.py:963` |
-| `POST` | `/api/v1/creative-projects/{project_id}/foreshadowing/{item_id}/{action}` | 确认、推进、解决或忽略伏笔 | `decide_foreshadowing` | `backend/app/api/v1/creative_projects.py:981` |
-| `POST` | `/api/v1/creative-projects/{project_id}/generate-chapter-outline` | 生成单话细纲 | `generate_chapter_outline` | `backend/app/api/v1/creative_projects.py:1234` |
-| `POST` | `/api/v1/creative-projects/{project_id}/generate-chapter-plan` | 生成章节规划 | `generate_chapter_plan` | `backend/app/api/v1/creative_projects.py:1172` |
-| `POST` | `/api/v1/creative-projects/{project_id}/generate-novel-body` | 生成章节正文 | `generate_novel_body` | `backend/app/api/v1/creative_projects.py:1252` |
-| `POST` | `/api/v1/creative-projects/{project_id}/generate-outline` | 生成故事大纲 | `generate_outline` | `backend/app/api/v1/creative_projects.py:1154` |
-| `POST` | `/api/v1/creative-projects/{project_id}/generate-script` | 生成短剧脚本 | `generate_script` | `backend/app/api/v1/creative_projects.py:1217` |
-| `POST` | `/api/v1/creative-projects/{project_id}/generate-storyboard` | 生成分镜草稿 | `generate_storyboard` | `backend/app/api/v1/creative_projects.py:1375` |
-| `GET` | `/api/v1/creative-projects/{project_id}/generation-logs` | 列出项目生成日志 | `list_generation_logs` | `backend/app/api/v1/creative_projects.py:1969` |
-| `POST` | `/api/v1/creative-projects/{project_id}/match-reference-assets` | AI 匹配脚本/分镜参考卡 | `match_reference_assets` | `backend/app/api/v1/creative_projects.py:1394` |
-| `GET` | `/api/v1/creative-projects/{project_id}/narrative-graph` | 查询项目叙事关系图谱 | `get_narrative_graph` | `backend/app/api/v1/creative_projects.py:1004` |
-| `PUT` | `/api/v1/creative-projects/{project_id}/narrative/autopilot` | 配置并启动受控叙事自动推进 | `configure_narrative_autopilot` | `backend/app/api/v1/creative_projects.py:591` |
-| `GET` | `/api/v1/creative-projects/{project_id}/narrative/context-preview` | 预览下一章叙事上下文包 | `preview_narrative_context` | `backend/app/api/v1/creative_projects.py:854` |
-| `GET` | `/api/v1/creative-projects/{project_id}/narrative/health` | 检查小说叙事数据健康状态 | `get_narrative_health` | `backend/app/api/v1/creative_projects.py:843` |
-| `POST` | `/api/v1/creative-projects/{project_id}/narrative/rebuild` | 按正式章节顺序重建叙事状态 | `rebuild_narrative_state` | `backend/app/api/v1/creative_projects.py:945` |
-| `GET` | `/api/v1/creative-projects/{project_id}/narrative/runs` | 列出项目叙事运行记录 | `list_narrative_runs` | `backend/app/api/v1/creative_projects.py:549` |
-| `POST` | `/api/v1/creative-projects/{project_id}/narrative/runs` | 创建后台叙事批次运行 | `create_narrative_batch_run` | `backend/app/api/v1/creative_projects.py:566` |
-| `POST` | `/api/v1/creative-projects/{project_id}/narrative/runs/{run_id}/{action}` | 控制叙事批次运行 | `control_narrative_run` | `backend/app/api/v1/creative_projects.py:623` |
-| `GET` | `/api/v1/creative-projects/{project_id}/production-plan` | 读取创作导演生产计划 | `get_production_plan` | `backend/app/api/v1/creative_projects.py:811` |
-| `PUT` | `/api/v1/creative-projects/{project_id}/production-plan` | 保存创作导演生产计划新版本 | `save_production_plan` | `backend/app/api/v1/creative_projects.py:826` |
-| `POST` | `/api/v1/creative-projects/{project_id}/refine-novel-body` | 按中文要求微调章节正文 | `refine_novel_body` | `backend/app/api/v1/creative_projects.py:1270` |
-| `POST` | `/api/v1/creative-projects/{project_id}/regenerate-chapter-outline-scenes` | 只重生成单话细纲场景 | `regenerate_chapter_outline_scenes` | `backend/app/api/v1/creative_projects.py:1911` |
-| `POST` | `/api/v1/creative-projects/{project_id}/run-pipeline` | Run creative project production pipeline | `run_pipeline` | `backend/app/api/v1/creative_projects.py:1190` |
-| `POST` | `/api/v1/creative-projects/{project_id}/split-comic-pages` | 拆分漫画页 | `split_comic_pages` | `backend/app/api/v1/creative_projects.py:1352` |
-| `GET` | `/api/v1/creative-projects/{project_id}/state` | 查看项目动态状态当前值 | `get_project_state` | `backend/app/api/v1/creative_projects.py:869` |
-| `GET` | `/api/v1/creative-projects/{project_id}/state/timeline` | 查看项目动态状态按章变化轨迹 | `get_project_state_timeline` | `backend/app/api/v1/creative_projects.py:881` |
-| `POST` | `/api/v1/creative-projects/{project_id}/sync-characters` | 同步大纲角色到角色库 | `sync_project_characters` | `backend/app/api/v1/creative_projects.py:2064` |
-| `POST` | `/api/v1/creative-projects/{project_id}/sync-project-bible` | 从故事大纲同步项目圣经和世界资产 | `sync_project_bible` | `backend/app/api/v1/creative_projects.py:1128` |
-| `GET` | `/api/v1/creative-projects/{project_id}/visual-baseline` | 读取项目视觉基准 | `get_visual_baseline` | `backend/app/api/v1/creative_projects.py:1945` |
-| `PUT` | `/api/v1/creative-projects/{project_id}/visual-baseline` | 设置项目视觉基准（一个项目一张，重设即替换） | `set_visual_baseline` | `backend/app/api/v1/creative_projects.py:1952` |
-| `DELETE` | `/api/v1/creative-projects/{project_id}/visual-baseline` | 清除项目视觉基准 | `clear_visual_baseline` | `backend/app/api/v1/creative_projects.py:1963` |
-| `POST` | `/api/v1/creative-projects/{project_id}/writer-room/promote` | Promote writer-room prose to latest novel body | `promote_writer_room_content` | `backend/app/api/v1/creative_projects.py:1334` |
-| `POST` | `/api/v1/creative-projects/{project_id}/writer-room/run` | Run selected novel writer-room steps | `run_writer_room` | `backend/app/api/v1/creative_projects.py:1305` |
-| `POST` | `/api/v1/creative-projects/{project_id}/writer-room/step/{step}` | Run one novel writer-room step | `run_writer_room_step` | `backend/app/api/v1/creative_projects.py:1287` |
-| `GET` | `/api/v1/creative-projects/{project_id}/writing-preflight` | 检查写作阶段前置条件 | `get_writing_preflight` | `backend/app/api/v1/creative_projects.py:909` |
+| `GET` | `/api/v1/creative-projects` | 列出创作项目 | `list_projects` | `backend/app/api/v1/creative_projects.py:695` |
+| `POST` | `/api/v1/creative-projects` | 创建创作项目 | `create_project` | `backend/app/api/v1/creative_projects.py:730` |
+| `POST` | `/api/v1/creative-projects/from-novel` | 从小说章节创建创作项目 | `create_from_novel` | `backend/app/api/v1/creative_projects.py:767` |
+| `GET` | `/api/v1/creative-projects/logs/generation` | 跨项目查询生成日志 | `list_generation_logs_global` | `backend/app/api/v1/creative_projects.py:2024` |
+| `GET` | `/api/v1/creative-projects/profiles` | 列出内容生产方案 | `list_production_profiles` | `backend/app/api/v1/creative_projects.py:751` |
+| `GET` | `/api/v1/creative-projects/{project_id}` | 获取创作项目详情 | `get_project` | `backend/app/api/v1/creative_projects.py:813` |
+| `PATCH` | `/api/v1/creative-projects/{project_id}` | 更新创作项目 | `update_project` | `backend/app/api/v1/creative_projects.py:1095` |
+| `DELETE` | `/api/v1/creative-projects/{project_id}` | 删除创作项目 | `delete_project` | `backend/app/api/v1/creative_projects.py:1111` |
+| `GET` | `/api/v1/creative-projects/{project_id}/assets` | 列出项目素材关联 | `list_project_assets` | `backend/app/api/v1/creative_projects.py:1957` |
+| `POST` | `/api/v1/creative-projects/{project_id}/assets` | 关联项目素材 | `link_project_asset` | `backend/app/api/v1/creative_projects.py:2059` |
+| `GET` | `/api/v1/creative-projects/{project_id}/canvas` | 获取项目画布状态 | `get_canvas` | `backend/app/api/v1/creative_projects.py:2108` |
+| `PUT` | `/api/v1/creative-projects/{project_id}/canvas` | 保存项目画布状态 | `save_canvas` | `backend/app/api/v1/creative_projects.py:2119` |
+| `POST` | `/api/v1/creative-projects/{project_id}/chapters/{chapter_number}/check-continuity` | 跨章连续性检查（对比已锁定事实） | `check_continuity` | `backend/app/api/v1/creative_projects.py:2416` |
+| `PUT` | `/api/v1/creative-projects/{project_id}/content-package` | 保存项目内容包版本 | `save_content_package` | `backend/app/api/v1/creative_projects.py:1558` |
+| `POST` | `/api/v1/creative-projects/{project_id}/content-package/items/{item_id}/blank-boxes` | 检测漫画页里的空白占位框（用于贴字时自动定位气泡） | `detect_comic_page_blank_boxes` | `backend/app/api/v1/creative_projects.py:1740` |
+| `POST` | `/api/v1/creative-projects/{project_id}/content-package/items/{item_id}/overlay-text` | 给漫画页贴字（对白/旁白/拟声字） | `overlay_comic_page_text` | `backend/app/api/v1/creative_projects.py:1801` |
+| `POST` | `/api/v1/creative-projects/{project_id}/content-package/items/{item_id}/retry` | 只重跑一条内容单元 | `retry_content_package_item` | `backend/app/api/v1/creative_projects.py:1518` |
+| `POST` | `/api/v1/creative-projects/{project_id}/content-package/outputs` | 生成内容包平台输出 | `build_content_package_outputs` | `backend/app/api/v1/creative_projects.py:1488` |
+| `POST` | `/api/v1/creative-projects/{project_id}/content-package/plan` | 一次生成项目内容包 | `plan_content_package` | `backend/app/api/v1/creative_projects.py:1575` |
+| `GET` | `/api/v1/creative-projects/{project_id}/contents` | 列出项目阶段内容 | `list_contents` | `backend/app/api/v1/creative_projects.py:1437` |
+| `PATCH` | `/api/v1/creative-projects/{project_id}/contents/{content_id}` | 保存项目阶段内容 | `update_content` | `backend/app/api/v1/creative_projects.py:1467` |
+| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/aftermath` | 从正式正文建立叙事后处理状态 | `run_narrative_aftermath` | `backend/app/api/v1/creative_projects.py:943` |
+| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/continuity-candidates/extract` | 从正文提取/入库结构化连续性候选 | `extract_continuity_candidates` | `backend/app/api/v1/creative_projects.py:2309` |
+| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/extract-continuity` | 从正文提取连续性候选卡 | `extract_continuity_candidates` | `backend/app/api/v1/creative_projects.py:1158` |
+| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/rewrite-paragraph` | 段落级非破坏性重写（生成候选版本） | `rewrite_paragraph` | `backend/app/api/v1/creative_projects.py:2437` |
+| `POST` | `/api/v1/creative-projects/{project_id}/contents/{content_id}/save-as-asset` | 保存项目文本为素材 | `save_project_content_as_asset` | `backend/app/api/v1/creative_projects.py:2079` |
+| `GET` | `/api/v1/creative-projects/{project_id}/continuity-candidates` | 列出连续性候选事实 | `list_continuity_candidates` | `backend/app/api/v1/creative_projects.py:2283` |
+| `GET` | `/api/v1/creative-projects/{project_id}/continuity-candidates/context-summary` | 连续性事实上下文摘要（不进模型硬约束） | `continuity_context_summary` | `backend/app/api/v1/creative_projects.py:2398` |
+| `POST` | `/api/v1/creative-projects/{project_id}/continuity-candidates/{candidate_id}/accept` | 确认候选事实，写入 locked project_bible / world_asset | `accept_continuity_candidate` | `backend/app/api/v1/creative_projects.py:2334` |
+| `POST` | `/api/v1/creative-projects/{project_id}/continuity-candidates/{candidate_id}/ignore` | 忽略候选事实 | `ignore_continuity_candidate` | `backend/app/api/v1/creative_projects.py:2354` |
+| `POST` | `/api/v1/creative-projects/{project_id}/continuity-candidates/{candidate_id}/merge` | 合并候选事实到已有 project_bible / world_asset | `merge_continuity_candidate` | `backend/app/api/v1/creative_projects.py:2374` |
+| `GET` | `/api/v1/creative-projects/{project_id}/export` | 导出创作项目 ZIP | `export_project_zip` | `backend/app/api/v1/creative_projects.py:1064` |
+| `POST` | `/api/v1/creative-projects/{project_id}/extract-characters` | 两趟提取项目/小说角色 | `extract_project_characters` | `backend/app/api/v1/creative_projects.py:788` |
+| `POST` | `/api/v1/creative-projects/{project_id}/fill-demo-data` | 为创作项目补充示例大纲、正文、脚本和分镜 | `fill_demo_data` | `backend/app/api/v1/creative_projects.py:1128` |
+| `GET` | `/api/v1/creative-projects/{project_id}/foreshadowing` | 列出项目伏笔台账 | `list_foreshadowing` | `backend/app/api/v1/creative_projects.py:980` |
+| `POST` | `/api/v1/creative-projects/{project_id}/foreshadowing/{item_id}/{action}` | 确认、推进、解决或忽略伏笔 | `decide_foreshadowing` | `backend/app/api/v1/creative_projects.py:998` |
+| `POST` | `/api/v1/creative-projects/{project_id}/generate-chapter-outline` | 生成单话细纲 | `generate_chapter_outline` | `backend/app/api/v1/creative_projects.py:1254` |
+| `POST` | `/api/v1/creative-projects/{project_id}/generate-chapter-plan` | 生成章节规划 | `generate_chapter_plan` | `backend/app/api/v1/creative_projects.py:1190` |
+| `POST` | `/api/v1/creative-projects/{project_id}/generate-novel-body` | 生成章节正文 | `generate_novel_body` | `backend/app/api/v1/creative_projects.py:1273` |
+| `POST` | `/api/v1/creative-projects/{project_id}/generate-outline` | 生成故事大纲 | `generate_outline` | `backend/app/api/v1/creative_projects.py:1171` |
+| `POST` | `/api/v1/creative-projects/{project_id}/generate-script` | 生成短剧脚本 | `generate_script` | `backend/app/api/v1/creative_projects.py:1236` |
+| `POST` | `/api/v1/creative-projects/{project_id}/generate-storyboard` | 生成分镜草稿 | `generate_storyboard` | `backend/app/api/v1/creative_projects.py:1400` |
+| `GET` | `/api/v1/creative-projects/{project_id}/generation-logs` | 列出项目生成日志 | `list_generation_logs` | `backend/app/api/v1/creative_projects.py:1996` |
+| `POST` | `/api/v1/creative-projects/{project_id}/match-reference-assets` | AI 匹配脚本/分镜参考卡 | `match_reference_assets` | `backend/app/api/v1/creative_projects.py:1419` |
+| `GET` | `/api/v1/creative-projects/{project_id}/narrative-graph` | 查询项目叙事关系图谱 | `get_narrative_graph` | `backend/app/api/v1/creative_projects.py:1021` |
+| `PUT` | `/api/v1/creative-projects/{project_id}/narrative/autopilot` | 配置并启动受控叙事自动推进 | `configure_narrative_autopilot` | `backend/app/api/v1/creative_projects.py:606` |
+| `GET` | `/api/v1/creative-projects/{project_id}/narrative/context-preview` | 预览下一章叙事上下文包 | `preview_narrative_context` | `backend/app/api/v1/creative_projects.py:871` |
+| `GET` | `/api/v1/creative-projects/{project_id}/narrative/health` | 检查小说叙事数据健康状态 | `get_narrative_health` | `backend/app/api/v1/creative_projects.py:860` |
+| `POST` | `/api/v1/creative-projects/{project_id}/narrative/rebuild` | 按正式章节顺序重建叙事状态 | `rebuild_narrative_state` | `backend/app/api/v1/creative_projects.py:962` |
+| `GET` | `/api/v1/creative-projects/{project_id}/narrative/runs` | 列出项目叙事运行记录 | `list_narrative_runs` | `backend/app/api/v1/creative_projects.py:564` |
+| `POST` | `/api/v1/creative-projects/{project_id}/narrative/runs` | 创建后台叙事批次运行 | `create_narrative_batch_run` | `backend/app/api/v1/creative_projects.py:581` |
+| `POST` | `/api/v1/creative-projects/{project_id}/narrative/runs/{run_id}/{action}` | 控制叙事批次运行 | `control_narrative_run` | `backend/app/api/v1/creative_projects.py:638` |
+| `GET` | `/api/v1/creative-projects/{project_id}/production-plan` | 读取创作导演生产计划 | `get_production_plan` | `backend/app/api/v1/creative_projects.py:828` |
+| `PUT` | `/api/v1/creative-projects/{project_id}/production-plan` | 保存创作导演生产计划新版本 | `save_production_plan` | `backend/app/api/v1/creative_projects.py:843` |
+| `POST` | `/api/v1/creative-projects/{project_id}/refine-novel-body` | 按中文要求微调章节正文 | `refine_novel_body` | `backend/app/api/v1/creative_projects.py:1292` |
+| `POST` | `/api/v1/creative-projects/{project_id}/regenerate-chapter-outline-scenes` | 只重生成单话细纲场景 | `regenerate_chapter_outline_scenes` | `backend/app/api/v1/creative_projects.py:1938` |
+| `POST` | `/api/v1/creative-projects/{project_id}/run-pipeline` | Run creative project production pipeline | `run_pipeline` | `backend/app/api/v1/creative_projects.py:1209` |
+| `POST` | `/api/v1/creative-projects/{project_id}/split-comic-pages` | 拆分漫画页 | `split_comic_pages` | `backend/app/api/v1/creative_projects.py:1377` |
+| `GET` | `/api/v1/creative-projects/{project_id}/state` | 查看项目动态状态当前值 | `get_project_state` | `backend/app/api/v1/creative_projects.py:886` |
+| `GET` | `/api/v1/creative-projects/{project_id}/state/timeline` | 查看项目动态状态按章变化轨迹 | `get_project_state_timeline` | `backend/app/api/v1/creative_projects.py:898` |
+| `POST` | `/api/v1/creative-projects/{project_id}/sync-characters` | 同步大纲角色到角色库 | `sync_project_characters` | `backend/app/api/v1/creative_projects.py:2091` |
+| `POST` | `/api/v1/creative-projects/{project_id}/sync-project-bible` | 从故事大纲同步项目圣经和世界资产 | `sync_project_bible` | `backend/app/api/v1/creative_projects.py:1145` |
+| `GET` | `/api/v1/creative-projects/{project_id}/visual-baseline` | 读取项目视觉基准 | `get_visual_baseline` | `backend/app/api/v1/creative_projects.py:1972` |
+| `PUT` | `/api/v1/creative-projects/{project_id}/visual-baseline` | 设置项目视觉基准（一个项目一张，重设即替换） | `set_visual_baseline` | `backend/app/api/v1/creative_projects.py:1979` |
+| `DELETE` | `/api/v1/creative-projects/{project_id}/visual-baseline` | 清除项目视觉基准 | `clear_visual_baseline` | `backend/app/api/v1/creative_projects.py:1990` |
+| `POST` | `/api/v1/creative-projects/{project_id}/writer-room/promote` | Promote writer-room prose to latest novel body | `promote_writer_room_content` | `backend/app/api/v1/creative_projects.py:1359` |
+| `POST` | `/api/v1/creative-projects/{project_id}/writer-room/run` | Run selected novel writer-room steps | `run_writer_room` | `backend/app/api/v1/creative_projects.py:1329` |
+| `POST` | `/api/v1/creative-projects/{project_id}/writer-room/step/{step}` | Run one novel writer-room step | `run_writer_room_step` | `backend/app/api/v1/creative_projects.py:1310` |
+| `GET` | `/api/v1/creative-projects/{project_id}/writing-preflight` | 检查写作阶段前置条件 | `get_writing_preflight` | `backend/app/api/v1/creative_projects.py:926` |
 
 ### Creative Projects — Fanqie
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/creative-projects/{project_id}/fanqie/binding` | 读取项目番茄绑定 | `get_fanqie_binding` | `backend/app/api/v1/creative_fanqie.py:199` |
-| `POST` | `/api/v1/creative-projects/{project_id}/fanqie/binding` | 设置项目番茄绑定 | `set_fanqie_binding` | `backend/app/api/v1/creative_fanqie.py:179` |
-| `GET` | `/api/v1/creative-projects/{project_id}/fanqie/publish-preflight` | 预检番茄章节发布 | `preview_fanqie_publish` | `backend/app/api/v1/creative_fanqie.py:209` |
-| `GET` | `/api/v1/creative-projects/{project_id}/fanqie/publish-status` | 查询番茄发布记录 | `get_fanqie_publish_status` | `backend/app/api/v1/creative_fanqie.py:238` |
-| `POST` | `/api/v1/creative-projects/{project_id}/publish-to-fanqie` | 保存章节到番茄草稿 | `publish_to_fanqie` | `backend/app/api/v1/creative_fanqie.py:125` |
+| `GET` | `/api/v1/creative-projects/{project_id}/fanqie/binding` | 读取项目番茄绑定 | `get_fanqie_binding` | `backend/app/api/v1/creative_fanqie.py:198` |
+| `POST` | `/api/v1/creative-projects/{project_id}/fanqie/binding` | 设置项目番茄绑定 | `set_fanqie_binding` | `backend/app/api/v1/creative_fanqie.py:178` |
+| `GET` | `/api/v1/creative-projects/{project_id}/fanqie/publish-preflight` | 预检番茄章节发布 | `preview_fanqie_publish` | `backend/app/api/v1/creative_fanqie.py:208` |
+| `GET` | `/api/v1/creative-projects/{project_id}/fanqie/publish-status` | 查询番茄发布记录 | `get_fanqie_publish_status` | `backend/app/api/v1/creative_fanqie.py:237` |
+| `POST` | `/api/v1/creative-projects/{project_id}/publish-to-fanqie` | 保存章节到番茄草稿 | `publish_to_fanqie` | `backend/app/api/v1/creative_fanqie.py:124` |
 
 ### Download
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/download/cover-proxy` | 封面图代理（弃用，请使用 /api/v1/proxy/image） | `cover_proxy` | `backend/app/api/v1/download.py:2125` |
-| `POST` | `/api/v1/download/download` | 通过 yt-dlp 下载视频（返回文件流） | `download_video` | `backend/app/api/v1/download.py:1552` |
-| `POST` | `/api/v1/download/download-images` | 下载图集图片到本地 | `download_images` | `backend/app/api/v1/download.py:2156` |
-| `POST` | `/api/v1/download/open-folder` | 打开文件夹并选中文件（容器环境改为返回宿主机路径） | `open_folder` | `backend/app/api/v1/download.py:2114` |
-| `POST` | `/api/v1/download/parse` | 解析视频链接 | `parse_download_url` | `backend/app/api/v1/download.py:519` |
-| `GET` | `/api/v1/download/resumable` | 列出未完成的下载（可续传） | `list_resumable` | `backend/app/api/v1/download.py:1088` |
-| `DELETE` | `/api/v1/download/resumable/{task_id}` | 删除未完成的下载记录 | `delete_resumable_download` | `backend/app/api/v1/download.py:1148` |
-| `POST` | `/api/v1/download/resume/{task_id}` | 续传未完成的下载 | `resume_download` | `backend/app/api/v1/download.py:1182` |
-| `POST` | `/api/v1/download/tasks` | 创建下载任务（后台，后台轮询） | `create_download_task` | `backend/app/api/v1/download.py:2058` |
-| `GET` | `/api/v1/download/tasks/{task_id}` | 查询下载任务状态 | `get_download_task` | `backend/app/api/v1/download.py:2090` |
+| `GET` | `/api/v1/download/cover-proxy` | 封面图代理（弃用，请使用 /api/v1/proxy/image） | `cover_proxy` | `backend/app/api/v1/download.py:2182` |
+| `POST` | `/api/v1/download/download` | 通过 yt-dlp 下载视频（返回文件流） | `download_video` | `backend/app/api/v1/download.py:1554` |
+| `POST` | `/api/v1/download/download-images` | 下载图集图片到本地 | `download_images` | `backend/app/api/v1/download.py:2213` |
+| `POST` | `/api/v1/download/open-folder` | 打开文件夹并选中文件（Windows/macOS/桌面 Linux） | `open_folder` | `backend/app/api/v1/download.py:2122` |
+| `POST` | `/api/v1/download/parse` | 解析视频链接 | `parse_download_url` | `backend/app/api/v1/download.py:520` |
+| `GET` | `/api/v1/download/resumable` | 列出未完成的下载（可续传） | `list_resumable` | `backend/app/api/v1/download.py:1090` |
+| `DELETE` | `/api/v1/download/resumable/{task_id}` | 删除未完成的下载记录 | `delete_resumable_download` | `backend/app/api/v1/download.py:1150` |
+| `POST` | `/api/v1/download/resume/{task_id}` | 续传未完成的下载 | `resume_download` | `backend/app/api/v1/download.py:1184` |
+| `POST` | `/api/v1/download/tasks` | 创建下载任务（后台，后台轮询） | `create_download_task` | `backend/app/api/v1/download.py:2066` |
+| `GET` | `/api/v1/download/tasks/{task_id}` | 查询下载任务状态 | `get_download_task` | `backend/app/api/v1/download.py:2098` |
 
 ### Download Batch
 
@@ -669,8 +670,8 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/image-editor/watermark/image` | - | `add_image_watermark_api` | `backend/app/api/v1/image_editor.py:79` |
-| `POST` | `/api/v1/image-editor/watermark/text` | - | `add_text_watermark_api` | `backend/app/api/v1/image_editor.py:16` |
+| `POST` | `/api/v1/image-editor/watermark/image` | - | `add_image_watermark_api` | `backend/app/api/v1/image_editor.py:80` |
+| `POST` | `/api/v1/image-editor/watermark/text` | - | `add_text_watermark_api` | `backend/app/api/v1/image_editor.py:17` |
 
 ### Image Prompt References
 
@@ -688,37 +689,37 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/model-3d/backends` | Configured 3D connectors (generation / rigging) | `list_model3d_backends` | `backend/app/api/v1/model3d_workspace.py:267` |
-| `POST` | `/api/v1/model-3d/generate` | Submit configured image-to-3D task | `generate_model3d` | `backend/app/api/v1/model3d_workspace.py:279` |
-| `GET` | `/api/v1/model-3d/history` | Durable 3D workspace history | `model3d_history` | `backend/app/api/v1/model3d_workspace.py:427` |
-| `POST` | `/api/v1/model-3d/retarget` | 通用动作库：把另一个模型的动作套到目标模型上 | `retarget_model3d` | `backend/app/api/v1/model3d_workspace.py:805` |
-| `POST` | `/api/v1/model-3d/rig` | Submit auto-rigging task (skeleton-only or preset motion) | `rig_model3d` | `backend/app/api/v1/model3d_workspace.py:548` |
-| `GET` | `/api/v1/model-3d/tasks/{task_id}` | Poll image-to-3D task | `poll_model3d_task` | `backend/app/api/v1/model3d_workspace.py:353` |
+| `GET` | `/api/v1/model-3d/backends` | Configured 3D connectors (generation / rigging) | `list_model3d_backends` | `backend/app/api/v1/model3d_workspace.py:266` |
+| `POST` | `/api/v1/model-3d/generate` | Submit configured image-to-3D task | `generate_model3d` | `backend/app/api/v1/model3d_workspace.py:278` |
+| `GET` | `/api/v1/model-3d/history` | Durable 3D workspace history | `model3d_history` | `backend/app/api/v1/model3d_workspace.py:426` |
+| `POST` | `/api/v1/model-3d/retarget` | 通用动作库：把另一个模型的动作套到目标模型上 | `retarget_model3d` | `backend/app/api/v1/model3d_workspace.py:804` |
+| `POST` | `/api/v1/model-3d/rig` | Submit auto-rigging task (skeleton-only or preset motion) | `rig_model3d` | `backend/app/api/v1/model3d_workspace.py:547` |
+| `GET` | `/api/v1/model-3d/tasks/{task_id}` | Poll image-to-3D task | `poll_model3d_task` | `backend/app/api/v1/model3d_workspace.py:352` |
 
 ### Images
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/images/backends` | 可用图像后端列表 | `list_backends` | `backend/app/api/v1/images.py:564` |
-| `POST` | `/api/v1/images/generate` | 生成图片 | `generate_image` | `backend/app/api/v1/images.py:848` |
-| `POST` | `/api/v1/images/generate-batch` | 批量生成多平台图片 | `batch_generate_endpoint` | `backend/app/api/v1/images.py:1924` |
-| `POST` | `/api/v1/images/generate-batch/retry` | 单张图片重生成 | `batch_retry_endpoint` | `backend/app/api/v1/images.py:1855` |
-| `POST` | `/api/v1/images/generate-batch/topics` | 多主题批量生成 | `batch_topics_generate_endpoint` | `backend/app/api/v1/images.py:1961` |
-| `POST` | `/api/v1/images/generate-outline` | 多平台大纲生成 | `generate_outline_endpoint` | `backend/app/api/v1/images.py:1791` |
+| `GET` | `/api/v1/images/backends` | 可用图像后端列表 | `list_backends` | `backend/app/api/v1/images.py:567` |
+| `POST` | `/api/v1/images/generate` | 生成图片 | `generate_image` | `backend/app/api/v1/images.py:858` |
+| `POST` | `/api/v1/images/generate-batch` | 批量生成多平台图片 | `batch_generate_endpoint` | `backend/app/api/v1/images.py:1949` |
+| `POST` | `/api/v1/images/generate-batch/retry` | 单张图片重生成 | `batch_retry_endpoint` | `backend/app/api/v1/images.py:1880` |
+| `POST` | `/api/v1/images/generate-batch/topics` | 多主题批量生成 | `batch_topics_generate_endpoint` | `backend/app/api/v1/images.py:1986` |
+| `POST` | `/api/v1/images/generate-outline` | 多平台大纲生成 | `generate_outline_endpoint` | `backend/app/api/v1/images.py:1816` |
 | `POST` | `/api/v1/images/motion-gif/compose` | 合成动图 GIF / WebP / MP4（不调模型，不花钱） | `compose_motion_gif` | `backend/app/api/v1/motion_gif.py:447` |
 | `GET` | `/api/v1/images/motion-gif/options` | 动图可选项（动效类型 / 格子排布 / 循环方式） | `get_motion_gif_options` | `backend/app/api/v1/motion_gif.py:300` |
 | `POST` | `/api/v1/images/motion-gif/prompt-preview` | 预览真正会发送的完整动图提示词 | `preview_motion_prompt` | `backend/app/api/v1/motion_gif.py:340` |
 | `POST` | `/api/v1/images/motion-gif/save` | 把合成好的动图存入素材库（一个节点 + 多版本） | `save_motion_gif` | `backend/app/api/v1/motion_gif.py:593` |
 | `POST` | `/api/v1/images/motion-gif/slice-preview` | 切帧预览（只切不合成，不花钱） | `preview_slice` | `backend/app/api/v1/motion_gif.py:404` |
 | `POST` | `/api/v1/images/motion-gif/upload-frame` | 上传一张图片作为切帧补位（不调模型，不花钱） | `upload_motion_frame` | `backend/app/api/v1/motion_gif.py:533` |
-| `POST` | `/api/v1/images/optimize-prompt` | 用 LLM 优化生图提示词 | `optimize_prompt` | `backend/app/api/v1/images.py:777` |
-| `GET` | `/api/v1/images/platform-templates` | 可用平台/Prompt 模板列表 | `list_platform_templates` | `backend/app/api/v1/images.py:1662` |
-| `POST` | `/api/v1/images/platform-templates` | 新增平台模板 | `create_platform_template` | `backend/app/api/v1/images.py:1693` |
-| `PUT` | `/api/v1/images/platform-templates/{template_id}` | 更新平台模板 | `update_platform_template` | `backend/app/api/v1/images.py:1723` |
-| `DELETE` | `/api/v1/images/platform-templates/{template_id}` | 删除平台模板 | `delete_platform_template` | `backend/app/api/v1/images.py:1761` |
-| `POST` | `/api/v1/images/prompt-preview` | 预览真正会发送的完整生图提示词（含系统自动拼接部分） | `preview_image_prompt` | `backend/app/api/v1/images.py:716` |
-| `POST` | `/api/v1/images/reverse-prompt` | 反推参考图的生图提示词（复现整图 / 借画风 / 借构图，vision LLM） | `reverse_prompt` | `backend/app/api/v1/images.py:818` |
-| `GET` | `/api/v1/images/tasks/{task_id}` | 轮询图像生成任务 | `poll_image_task` | `backend/app/api/v1/images.py:1200` |
+| `POST` | `/api/v1/images/optimize-prompt` | 用 LLM 优化生图提示词 | `optimize_prompt` | `backend/app/api/v1/images.py:787` |
+| `GET` | `/api/v1/images/platform-templates` | 可用平台/Prompt 模板列表 | `list_platform_templates` | `backend/app/api/v1/images.py:1687` |
+| `POST` | `/api/v1/images/platform-templates` | 新增平台模板 | `create_platform_template` | `backend/app/api/v1/images.py:1718` |
+| `PUT` | `/api/v1/images/platform-templates/{template_id}` | 更新平台模板 | `update_platform_template` | `backend/app/api/v1/images.py:1748` |
+| `DELETE` | `/api/v1/images/platform-templates/{template_id}` | 删除平台模板 | `delete_platform_template` | `backend/app/api/v1/images.py:1786` |
+| `POST` | `/api/v1/images/prompt-preview` | 预览真正会发送的完整生图提示词（含系统自动拼接部分） | `preview_image_prompt` | `backend/app/api/v1/images.py:726` |
+| `POST` | `/api/v1/images/reverse-prompt` | 反推参考图的生图提示词（复现整图 / 借画风 / 借构图，vision LLM） | `reverse_prompt` | `backend/app/api/v1/images.py:828` |
+| `GET` | `/api/v1/images/tasks/{task_id}` | 轮询图像生成任务 | `poll_image_task` | `backend/app/api/v1/images.py:1219` |
 
 ### JianYing
 
@@ -737,7 +738,7 @@
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
 | `GET` | `/api/v1/llm/backends` | 获取可用的 LLM 后端列表 | `list_llm_backends` | `backend/app/api/v1/llm.py:92` |
-| `POST` | `/api/v1/llm/chat` | LLM 对话 | `chat` | `backend/app/api/v1/llm.py:162` |
+| `POST` | `/api/v1/llm/chat` | LLM 对话 | `chat` | `backend/app/api/v1/llm.py:169` |
 
 ### Lineage
 
@@ -757,52 +758,52 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/live2d` | 列出 Live2D 模型 | `list_models` | `backend/app/api/v1/live2d.py:738` |
-| `POST` | `/api/v1/live2d` | 创建 Live2D 模型（上传图片） | `create_model` | `backend/app/api/v1/live2d.py:632` |
-| `GET` | `/api/v1/live2d/api-keys` | 列出 API 密钥 | `list_api_keys` | `backend/app/api/v1/live2d.py:324` |
-| `POST` | `/api/v1/live2d/api-keys` | 创建 API 密钥 | `create_api_key` | `backend/app/api/v1/live2d.py:379` |
-| `GET` | `/api/v1/live2d/api-keys/{key_id}` | 获取 API 密钥详情 | `get_api_key` | `backend/app/api/v1/live2d.py:431` |
-| `PUT` | `/api/v1/live2d/api-keys/{key_id}` | 更新 API 密钥 | `update_api_key` | `backend/app/api/v1/live2d.py:457` |
-| `DELETE` | `/api/v1/live2d/api-keys/{key_id}` | 删除 API 密钥 | `delete_api_key` | `backend/app/api/v1/live2d.py:505` |
-| `GET` | `/api/v1/live2d/api-keys/{key_id}/test` | 测试 API 密钥 | `test_api_key` | `backend/app/api/v1/live2d.py:520` |
-| `GET` | `/api/v1/live2d/batch` | 获取所有批量队列 | `list_batch_queues` | `backend/app/api/v1/live2d.py:2652` |
-| `POST` | `/api/v1/live2d/batch` | 创建批量处理队列 | `create_batch_queue` | `backend/app/api/v1/live2d.py:2635` |
-| `GET` | `/api/v1/live2d/batch/{queue_id}` | 获取队列详情 | `get_batch_queue` | `backend/app/api/v1/live2d.py:2664` |
-| `DELETE` | `/api/v1/live2d/batch/{queue_id}` | 删除批量队列 | `delete_batch_queue` | `backend/app/api/v1/live2d.py:2810` |
-| `POST` | `/api/v1/live2d/batch/{queue_id}/cancel` | 取消批量队列 | `cancel_batch_queue` | `backend/app/api/v1/live2d.py:2795` |
-| `POST` | `/api/v1/live2d/batch/{queue_id}/start` | 启动批量队列处理 | `start_batch_queue` | `backend/app/api/v1/live2d.py:2688` |
-| `GET` | `/api/v1/live2d/batch/{queue_id}/stats` | 获取队列统计 | `get_batch_queue_stats` | `backend/app/api/v1/live2d.py:2676` |
-| `GET` | `/api/v1/live2d/characters` | 获取可选角色列表 | `get_characters_for_live2d` | `backend/app/api/v1/live2d.py:2336` |
-| `GET` | `/api/v1/live2d/config/processing-modes` | 获取处理模式配置 | `get_processing_modes` | `backend/app/api/v1/live2d.py:254` |
-| `PUT` | `/api/v1/live2d/config/processing-modes` | 更新处理模式配置 | `update_processing_modes` | `backend/app/api/v1/live2d.py:297` |
-| `POST` | `/api/v1/live2d/from-asset` | 从素材库图片创建 Live2D 模型 | `create_from_asset` | `backend/app/api/v1/live2d.py:700` |
-| `POST` | `/api/v1/live2d/from-character/{character_id}` | 从角色创建 Live2D 模型 | `create_from_character` | `backend/app/api/v1/live2d.py:2438` |
-| `GET` | `/api/v1/live2d/options/status` | 获取状态选项 | `get_status_options` | `backend/app/api/v1/live2d.py:242` |
-| `GET` | `/api/v1/live2d/options/style` | 获取风格模式选项 | `get_style_options` | `backend/app/api/v1/live2d.py:234` |
-| `GET` | `/api/v1/live2d/presets/motions` | 获取动作预设列表 | `get_motion_presets` | `backend/app/api/v1/live2d.py:2222` |
-| `GET` | `/api/v1/live2d/presets/motions/{preset_id}` | 获取指定动作预设 | `get_motion_preset` | `backend/app/api/v1/live2d.py:2262` |
-| `GET` | `/api/v1/live2d/{model_id}` | 获取 Live2D 模型详情 | `get_model` | `backend/app/api/v1/live2d.py:795` |
-| `PUT` | `/api/v1/live2d/{model_id}` | 更新 Live2D 模型 | `update_model` | `backend/app/api/v1/live2d.py:807` |
-| `DELETE` | `/api/v1/live2d/{model_id}` | 删除 Live2D 模型 | `delete_model` | `backend/app/api/v1/live2d.py:840` |
-| `GET` | `/api/v1/live2d/{model_id}/character` | 获取模型关联的角色 | `get_model_character` | `backend/app/api/v1/live2d.py:2373` |
-| `GET` | `/api/v1/live2d/{model_id}/download` | 下载模型文件 | `download_model` | `backend/app/api/v1/live2d.py:1736` |
-| `POST` | `/api/v1/live2d/{model_id}/export` | 导出 YLCraft 角色配置包 | `export_model` | `backend/app/api/v1/live2d.py:1656` |
-| `POST` | `/api/v1/live2d/{model_id}/inpaint` | AI 遮挡补全 | `inpaint_model` | `backend/app/api/v1/live2d.py:1297` |
-| `POST` | `/api/v1/live2d/{model_id}/link-character` | 关联角色到模型 | `link_character_to_model` | `backend/app/api/v1/live2d.py:2397` |
-| `GET` | `/api/v1/live2d/{model_id}/lip-sync` | 获取口型动画 | `get_lip_sync` | `backend/app/api/v1/live2d.py:2194` |
-| `POST` | `/api/v1/live2d/{model_id}/lip-sync` | 生成口型动画 | `generate_lip_sync` | `backend/app/api/v1/live2d.py:2116` |
-| `POST` | `/api/v1/live2d/{model_id}/mesh` | 预留：自动生成网格（未实现） | `generate_mesh` | `backend/app/api/v1/live2d.py:1568` |
-| `POST` | `/api/v1/live2d/{model_id}/motion` | 生成待机动作 | `generate_motion` | `backend/app/api/v1/live2d.py:1592` |
-| `POST` | `/api/v1/live2d/{model_id}/physics` | 预留：配置物理模拟（未实现） | `configure_physics` | `backend/app/api/v1/live2d.py:1580` |
-| `POST` | `/api/v1/live2d/{model_id}/pipeline` | 一键生成流水线 | `run_pipeline` | `backend/app/api/v1/live2d.py:1797` |
-| `POST` | `/api/v1/live2d/{model_id}/presets/{preset_id}` | 应用动作预设到模型 | `apply_motion_preset` | `backend/app/api/v1/live2d.py:2291` |
-| `POST` | `/api/v1/live2d/{model_id}/rembg` | AI 抠图（去除背景） | `rembg_model` | `backend/app/api/v1/live2d.py:861` |
-| `POST` | `/api/v1/live2d/{model_id}/rig` | 自动骨骼绑定 | `rig_model` | `backend/app/api/v1/live2d.py:1310` |
-| `PUT` | `/api/v1/live2d/{model_id}/rigging/expression` | 更新表情 | `update_expression` | `backend/app/api/v1/live2d.py:1484` |
-| `PUT` | `/api/v1/live2d/{model_id}/rigging/eye-tracking` | 更新视线跟踪 | `update_eye_tracking` | `backend/app/api/v1/live2d.py:1530` |
-| `GET` | `/api/v1/live2d/{model_id}/rigging/state` | 获取绑骨状态 | `get_rigging_state` | `backend/app/api/v1/live2d.py:1443` |
-| `POST` | `/api/v1/live2d/{model_id}/segment` | AI 图像分割（自动分层） | `segment_model` | `backend/app/api/v1/live2d.py:1149` |
-| `POST` | `/api/v1/live2d/{model_id}/style-transfer` | 风格转换（真人转二次元） | `style_transfer_model` | `backend/app/api/v1/live2d.py:1003` |
+| `GET` | `/api/v1/live2d` | 列出 Live2D 模型 | `list_models` | `backend/app/api/v1/live2d.py:742` |
+| `POST` | `/api/v1/live2d` | 创建 Live2D 模型（上传图片） | `create_model` | `backend/app/api/v1/live2d.py:636` |
+| `GET` | `/api/v1/live2d/api-keys` | 列出 API 密钥 | `list_api_keys` | `backend/app/api/v1/live2d.py:328` |
+| `POST` | `/api/v1/live2d/api-keys` | 创建 API 密钥 | `create_api_key` | `backend/app/api/v1/live2d.py:383` |
+| `GET` | `/api/v1/live2d/api-keys/{key_id}` | 获取 API 密钥详情 | `get_api_key` | `backend/app/api/v1/live2d.py:435` |
+| `PUT` | `/api/v1/live2d/api-keys/{key_id}` | 更新 API 密钥 | `update_api_key` | `backend/app/api/v1/live2d.py:461` |
+| `DELETE` | `/api/v1/live2d/api-keys/{key_id}` | 删除 API 密钥 | `delete_api_key` | `backend/app/api/v1/live2d.py:509` |
+| `GET` | `/api/v1/live2d/api-keys/{key_id}/test` | 测试 API 密钥 | `test_api_key` | `backend/app/api/v1/live2d.py:524` |
+| `GET` | `/api/v1/live2d/batch` | 获取所有批量队列 | `list_batch_queues` | `backend/app/api/v1/live2d.py:2663` |
+| `POST` | `/api/v1/live2d/batch` | 创建批量处理队列 | `create_batch_queue` | `backend/app/api/v1/live2d.py:2646` |
+| `GET` | `/api/v1/live2d/batch/{queue_id}` | 获取队列详情 | `get_batch_queue` | `backend/app/api/v1/live2d.py:2675` |
+| `DELETE` | `/api/v1/live2d/batch/{queue_id}` | 删除批量队列 | `delete_batch_queue` | `backend/app/api/v1/live2d.py:2821` |
+| `POST` | `/api/v1/live2d/batch/{queue_id}/cancel` | 取消批量队列 | `cancel_batch_queue` | `backend/app/api/v1/live2d.py:2806` |
+| `POST` | `/api/v1/live2d/batch/{queue_id}/start` | 启动批量队列处理 | `start_batch_queue` | `backend/app/api/v1/live2d.py:2699` |
+| `GET` | `/api/v1/live2d/batch/{queue_id}/stats` | 获取队列统计 | `get_batch_queue_stats` | `backend/app/api/v1/live2d.py:2687` |
+| `GET` | `/api/v1/live2d/characters` | 获取可选角色列表 | `get_characters_for_live2d` | `backend/app/api/v1/live2d.py:2340` |
+| `GET` | `/api/v1/live2d/config/processing-modes` | 获取处理模式配置 | `get_processing_modes` | `backend/app/api/v1/live2d.py:258` |
+| `PUT` | `/api/v1/live2d/config/processing-modes` | 更新处理模式配置 | `update_processing_modes` | `backend/app/api/v1/live2d.py:301` |
+| `POST` | `/api/v1/live2d/from-asset` | 从素材库图片创建 Live2D 模型 | `create_from_asset` | `backend/app/api/v1/live2d.py:704` |
+| `POST` | `/api/v1/live2d/from-character/{character_id}` | 从角色创建 Live2D 模型 | `create_from_character` | `backend/app/api/v1/live2d.py:2449` |
+| `GET` | `/api/v1/live2d/options/status` | 获取状态选项 | `get_status_options` | `backend/app/api/v1/live2d.py:246` |
+| `GET` | `/api/v1/live2d/options/style` | 获取风格模式选项 | `get_style_options` | `backend/app/api/v1/live2d.py:238` |
+| `GET` | `/api/v1/live2d/presets/motions` | 获取动作预设列表 | `get_motion_presets` | `backend/app/api/v1/live2d.py:2226` |
+| `GET` | `/api/v1/live2d/presets/motions/{preset_id}` | 获取指定动作预设 | `get_motion_preset` | `backend/app/api/v1/live2d.py:2266` |
+| `GET` | `/api/v1/live2d/{model_id}` | 获取 Live2D 模型详情 | `get_model` | `backend/app/api/v1/live2d.py:799` |
+| `PUT` | `/api/v1/live2d/{model_id}` | 更新 Live2D 模型 | `update_model` | `backend/app/api/v1/live2d.py:811` |
+| `DELETE` | `/api/v1/live2d/{model_id}` | 删除 Live2D 模型 | `delete_model` | `backend/app/api/v1/live2d.py:844` |
+| `GET` | `/api/v1/live2d/{model_id}/character` | 获取模型关联的角色 | `get_model_character` | `backend/app/api/v1/live2d.py:2377` |
+| `GET` | `/api/v1/live2d/{model_id}/download` | 下载模型文件 | `download_model` | `backend/app/api/v1/live2d.py:1740` |
+| `POST` | `/api/v1/live2d/{model_id}/export` | 导出 YLCraft 角色配置包 | `export_model` | `backend/app/api/v1/live2d.py:1660` |
+| `POST` | `/api/v1/live2d/{model_id}/inpaint` | AI 遮挡补全 | `inpaint_model` | `backend/app/api/v1/live2d.py:1301` |
+| `POST` | `/api/v1/live2d/{model_id}/link-character` | 关联角色到模型 | `link_character_to_model` | `backend/app/api/v1/live2d.py:2401` |
+| `GET` | `/api/v1/live2d/{model_id}/lip-sync` | 获取口型动画 | `get_lip_sync` | `backend/app/api/v1/live2d.py:2198` |
+| `POST` | `/api/v1/live2d/{model_id}/lip-sync` | 生成口型动画 | `generate_lip_sync` | `backend/app/api/v1/live2d.py:2120` |
+| `POST` | `/api/v1/live2d/{model_id}/mesh` | 预留：自动生成网格（未实现） | `generate_mesh` | `backend/app/api/v1/live2d.py:1572` |
+| `POST` | `/api/v1/live2d/{model_id}/motion` | 生成待机动作 | `generate_motion` | `backend/app/api/v1/live2d.py:1596` |
+| `POST` | `/api/v1/live2d/{model_id}/physics` | 预留：配置物理模拟（未实现） | `configure_physics` | `backend/app/api/v1/live2d.py:1584` |
+| `POST` | `/api/v1/live2d/{model_id}/pipeline` | 一键生成流水线 | `run_pipeline` | `backend/app/api/v1/live2d.py:1801` |
+| `POST` | `/api/v1/live2d/{model_id}/presets/{preset_id}` | 应用动作预设到模型 | `apply_motion_preset` | `backend/app/api/v1/live2d.py:2295` |
+| `POST` | `/api/v1/live2d/{model_id}/rembg` | AI 抠图（去除背景） | `rembg_model` | `backend/app/api/v1/live2d.py:865` |
+| `POST` | `/api/v1/live2d/{model_id}/rig` | 自动骨骼绑定 | `rig_model` | `backend/app/api/v1/live2d.py:1314` |
+| `PUT` | `/api/v1/live2d/{model_id}/rigging/expression` | 更新表情 | `update_expression` | `backend/app/api/v1/live2d.py:1488` |
+| `PUT` | `/api/v1/live2d/{model_id}/rigging/eye-tracking` | 更新视线跟踪 | `update_eye_tracking` | `backend/app/api/v1/live2d.py:1534` |
+| `GET` | `/api/v1/live2d/{model_id}/rigging/state` | 获取绑骨状态 | `get_rigging_state` | `backend/app/api/v1/live2d.py:1447` |
+| `POST` | `/api/v1/live2d/{model_id}/segment` | AI 图像分割（自动分层） | `segment_model` | `backend/app/api/v1/live2d.py:1153` |
+| `POST` | `/api/v1/live2d/{model_id}/style-transfer` | 风格转换（真人转二次元） | `style_transfer_model` | `backend/app/api/v1/live2d.py:1007` |
 
 ### Logs
 
@@ -895,35 +896,35 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/novels/add-to-bookshelf` | - | `add_to_bookshelf` | `backend/app/api/v1/novels.py:550` |
-| `GET` | `/api/v1/novels/bookshelf-item/{asset_id}` | - | `get_bookshelf_item` | `backend/app/api/v1/novels.py:699` |
-| `GET` | `/api/v1/novels/catalog` | - | `get_catalog` | `backend/app/api/v1/novels.py:508` |
-| `GET` | `/api/v1/novels/chapter-content` | - | `get_chapter_content` | `backend/app/api/v1/novels.py:570` |
-| `POST` | `/api/v1/novels/download-chapters` | - | `download_chapters` | `backend/app/api/v1/novels.py:720` |
-| `POST` | `/api/v1/novels/download-tasks/{task_id}/cancel` | 停止小说下载任务 | `cancel_novel_download` | `backend/app/api/v1/novels.py:951` |
-| `GET` | `/api/v1/novels/local-chapter` | - | `get_local_chapter` | `backend/app/api/v1/novels.py:614` |
-| `POST` | `/api/v1/novels/local-sync` | - | `sync_local_chapters` | `backend/app/api/v1/novels.py:643` |
-| `GET` | `/api/v1/novels/search` | - | `search_novels` | `backend/app/api/v1/novels.py:485` |
-| `GET` | `/api/v1/novels/source-catalog` | - | `get_source_catalog` | `backend/app/api/v1/novels.py:988` |
-| `GET` | `/api/v1/novels/sources` | - | `get_sources` | `backend/app/api/v1/novels.py:971` |
+| `POST` | `/api/v1/novels/add-to-bookshelf` | - | `add_to_bookshelf` | `backend/app/api/v1/novels.py:551` |
+| `GET` | `/api/v1/novels/bookshelf-item/{asset_id}` | - | `get_bookshelf_item` | `backend/app/api/v1/novels.py:700` |
+| `GET` | `/api/v1/novels/catalog` | - | `get_catalog` | `backend/app/api/v1/novels.py:509` |
+| `GET` | `/api/v1/novels/chapter-content` | - | `get_chapter_content` | `backend/app/api/v1/novels.py:571` |
+| `POST` | `/api/v1/novels/download-chapters` | - | `download_chapters` | `backend/app/api/v1/novels.py:721` |
+| `POST` | `/api/v1/novels/download-tasks/{task_id}/cancel` | 停止小说下载任务 | `cancel_novel_download` | `backend/app/api/v1/novels.py:958` |
+| `GET` | `/api/v1/novels/local-chapter` | - | `get_local_chapter` | `backend/app/api/v1/novels.py:615` |
+| `POST` | `/api/v1/novels/local-sync` | - | `sync_local_chapters` | `backend/app/api/v1/novels.py:644` |
+| `GET` | `/api/v1/novels/search` | - | `search_novels` | `backend/app/api/v1/novels.py:486` |
+| `GET` | `/api/v1/novels/source-catalog` | - | `get_source_catalog` | `backend/app/api/v1/novels.py:1002` |
+| `GET` | `/api/v1/novels/sources` | - | `get_sources` | `backend/app/api/v1/novels.py:985` |
 
 ### Platform Connections
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/platforms` | 列出所有平台连接 | `list_connections` | `backend/app/api/v1/platforms.py:141` |
-| `POST` | `/api/v1/platforms` | 创建平台连接 | `create_connection` | `backend/app/api/v1/platforms.py:169` |
-| `GET` | `/api/v1/platforms/supported` | 获取支持的平台列表 | `get_supported_platforms` | `backend/app/api/v1/platforms.py:116` |
-| `GET` | `/api/v1/platforms/{conn_id}` | 获取连接详情 | `get_connection` | `backend/app/api/v1/platforms.py:154` |
-| `PUT` | `/api/v1/platforms/{conn_id}` | 更新平台连接 | `update_connection` | `backend/app/api/v1/platforms.py:186` |
-| `DELETE` | `/api/v1/platforms/{conn_id}` | 删除平台连接 | `delete_connection` | `backend/app/api/v1/platforms.py:203` |
-| `GET` | `/api/v1/platforms/{conn_id}/cookie-content` | 获取 Netscape 格式 Cookie | `get_cookie_content` | `backend/app/api/v1/platforms.py:421` |
-| `POST` | `/api/v1/platforms/{conn_id}/cookie-content` | 保存 Netscape 格式 Cookie | `save_cookie_content` | `backend/app/api/v1/platforms.py:447` |
-| `POST` | `/api/v1/platforms/{conn_id}/disable` | 停用连接（风控冷却等） | `disable_connection` | `backend/app/api/v1/platforms.py:218` |
-| `POST` | `/api/v1/platforms/{conn_id}/enable` | 启用连接（恢复使用） | `enable_connection` | `backend/app/api/v1/platforms.py:275` |
-| `POST` | `/api/v1/platforms/{conn_id}/publish` | 通过指定平台连接发布内容 | `publish_content` | `backend/app/api/v1/platforms.py:363` |
-| `POST` | `/api/v1/platforms/{conn_id}/test` | 测试连接有效性 | `test_connection` | `backend/app/api/v1/platforms.py:308` |
-| `POST` | `/api/v1/platforms/{conn_id}/use` | 标记为已使用 | `mark_used` | `backend/app/api/v1/platforms.py:322` |
+| `GET` | `/api/v1/platforms` | 列出所有平台连接 | `list_connections` | `backend/app/api/v1/platforms.py:148` |
+| `POST` | `/api/v1/platforms` | 创建平台连接 | `create_connection` | `backend/app/api/v1/platforms.py:176` |
+| `GET` | `/api/v1/platforms/supported` | 获取支持的平台列表 | `get_supported_platforms` | `backend/app/api/v1/platforms.py:117` |
+| `GET` | `/api/v1/platforms/{conn_id}` | 获取连接详情 | `get_connection` | `backend/app/api/v1/platforms.py:161` |
+| `PUT` | `/api/v1/platforms/{conn_id}` | 更新平台连接 | `update_connection` | `backend/app/api/v1/platforms.py:193` |
+| `DELETE` | `/api/v1/platforms/{conn_id}` | 删除平台连接 | `delete_connection` | `backend/app/api/v1/platforms.py:210` |
+| `GET` | `/api/v1/platforms/{conn_id}/cookie-content` | 获取 Netscape 格式 Cookie | `get_cookie_content` | `backend/app/api/v1/platforms.py:428` |
+| `POST` | `/api/v1/platforms/{conn_id}/cookie-content` | 保存 Netscape 格式 Cookie | `save_cookie_content` | `backend/app/api/v1/platforms.py:454` |
+| `POST` | `/api/v1/platforms/{conn_id}/disable` | 停用连接（风控冷却等） | `disable_connection` | `backend/app/api/v1/platforms.py:225` |
+| `POST` | `/api/v1/platforms/{conn_id}/enable` | 启用连接（恢复使用） | `enable_connection` | `backend/app/api/v1/platforms.py:282` |
+| `POST` | `/api/v1/platforms/{conn_id}/publish` | 通过指定平台连接发布内容 | `publish_content` | `backend/app/api/v1/platforms.py:370` |
+| `POST` | `/api/v1/platforms/{conn_id}/test` | 测试连接有效性 | `test_connection` | `backend/app/api/v1/platforms.py:315` |
+| `POST` | `/api/v1/platforms/{conn_id}/use` | 标记为已使用 | `mark_used` | `backend/app/api/v1/platforms.py:329` |
 
 ### Platform Health
 
@@ -953,11 +954,11 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/reader/asset` | 读取本地文档图片资源 | `read_local_document_asset` | `backend/app/api/v1/reader.py:124` |
-| `GET` | `/api/v1/reader/browse` | 浏览下载目录中的可阅读文件 | `browse_local_documents` | `backend/app/api/v1/reader.py:82` |
-| `POST` | `/api/v1/reader/delete` | 删除下载目录内的本地文档或文件夹 | `delete_local_document` | `backend/app/api/v1/reader.py:115` |
-| `GET` | `/api/v1/reader/file` | 读取本地下载文档用于预览 | `read_local_document` | `backend/app/api/v1/reader.py:94` |
-| `POST` | `/api/v1/reader/files` | 读取多个本地下载文档用于合集预览 | `read_local_documents` | `backend/app/api/v1/reader.py:106` |
+| `GET` | `/api/v1/reader/asset` | 读取本地文档图片资源 | `read_local_document_asset` | `backend/app/api/v1/reader.py:127` |
+| `GET` | `/api/v1/reader/browse` | 浏览下载目录中的可阅读文件 | `browse_local_documents` | `backend/app/api/v1/reader.py:85` |
+| `POST` | `/api/v1/reader/delete` | 删除下载目录内的本地文档或文件夹 | `delete_local_document` | `backend/app/api/v1/reader.py:118` |
+| `GET` | `/api/v1/reader/file` | 读取本地下载文档用于预览 | `read_local_document` | `backend/app/api/v1/reader.py:97` |
+| `POST` | `/api/v1/reader/files` | 读取多个本地下载文档用于合集预览 | `read_local_documents` | `backend/app/api/v1/reader.py:109` |
 
 ### Rule Assistant
 
@@ -984,27 +985,27 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/settings` | 获取系统设置 | `get_all_settings` | `backend/app/api/v1/settings.py:231` |
-| `PUT` | `/api/v1/settings` | 批量更新设置 | `update_all_settings` | `backend/app/api/v1/settings.py:268` |
-| `GET` | `/api/v1/settings/download-path` | 获取下载保存路径 | `get_download_path` | `backend/app/api/v1/settings.py:359` |
-| `GET` | `/api/v1/settings/ffmpeg-path` | 获取 FFmpeg 路径 | `get_ffmpeg` | `backend/app/api/v1/settings.py:366` |
-| `GET` | `/api/v1/settings/storage-paths` | 获取所有存储路径 | `get_all_storage_paths` | `backend/app/api/v1/settings.py:330` |
+| `GET` | `/api/v1/settings` | 获取系统设置 | `get_all_settings` | `backend/app/api/v1/settings.py:241` |
+| `PUT` | `/api/v1/settings` | 批量更新设置 | `update_all_settings` | `backend/app/api/v1/settings.py:286` |
+| `GET` | `/api/v1/settings/download-path` | 获取下载保存路径 | `get_download_path` | `backend/app/api/v1/settings.py:389` |
+| `GET` | `/api/v1/settings/ffmpeg-path` | 获取 FFmpeg 路径 | `get_ffmpeg` | `backend/app/api/v1/settings.py:396` |
+| `GET` | `/api/v1/settings/storage-paths` | 获取所有存储路径 | `get_all_storage_paths` | `backend/app/api/v1/settings.py:354` |
 
 ### Story Maker
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/story` | 列出故事列表 | `list_stories` | `backend/app/api/v1/story.py:307` |
-| `POST` | `/api/v1/story/characters` | 保存角色到角色库 | `save_characters` | `backend/app/api/v1/story.py:136` |
-| `POST` | `/api/v1/story/generate` | 生成故事结构 | `generate_story` | `backend/app/api/v1/story.py:83` |
-| `POST` | `/api/v1/story/portrait` | 生成角色肖像 | `generate_portrait` | `backend/app/api/v1/story.py:193` |
-| `GET` | `/api/v1/story/{story_id}` | 获取故事详情 | `get_story` | `backend/app/api/v1/story.py:261` |
+| `GET` | `/api/v1/story` | 列出故事列表 | `list_stories` | `backend/app/api/v1/story.py:308` |
+| `POST` | `/api/v1/story/characters` | 保存角色到角色库 | `save_characters` | `backend/app/api/v1/story.py:137` |
+| `POST` | `/api/v1/story/generate` | 生成故事结构 | `generate_story` | `backend/app/api/v1/story.py:84` |
+| `POST` | `/api/v1/story/portrait` | 生成角色肖像 | `generate_portrait` | `backend/app/api/v1/story.py:194` |
+| `GET` | `/api/v1/story/{story_id}` | 获取故事详情 | `get_story` | `backend/app/api/v1/story.py:262` |
 
 ### Storyboard
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/storyboard/split` | 拆分分镜 | `split_storyboard` | `backend/app/api/v1/storyboard.py:271` |
+| `POST` | `/api/v1/storyboard/split` | 拆分分镜 | `split_storyboard` | `backend/app/api/v1/storyboard.py:273` |
 
 ### Subtitles
 
@@ -1053,12 +1054,12 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/tasks` | 任务列表 | `list_tasks` | `backend/app/api/v1/tasks.py:918` |
-| `GET` | `/api/v1/tasks/stats` | 任务统计 | `get_task_stats` | `backend/app/api/v1/tasks.py:963` |
-| `GET` | `/api/v1/tasks/{task_id}` | 任务详情 | `get_task_detail` | `backend/app/api/v1/tasks.py:1041` |
-| `DELETE` | `/api/v1/tasks/{task_id}` | 删除任务 | `delete_task` | `backend/app/api/v1/tasks.py:1250` |
-| `POST` | `/api/v1/tasks/{task_id}/cancel` | 取消任务 | `cancel_task` | `backend/app/api/v1/tasks.py:1075` |
-| `POST` | `/api/v1/tasks/{task_id}/retry` | 重试失败任务 | `retry_task` | `backend/app/api/v1/tasks.py:1138` |
+| `GET` | `/api/v1/tasks` | 任务列表 | `list_tasks` | `backend/app/api/v1/tasks.py:913` |
+| `GET` | `/api/v1/tasks/stats` | 任务统计 | `get_task_stats` | `backend/app/api/v1/tasks.py:958` |
+| `GET` | `/api/v1/tasks/{task_id}` | 任务详情 | `get_task_detail` | `backend/app/api/v1/tasks.py:1036` |
+| `DELETE` | `/api/v1/tasks/{task_id}` | 删除任务 | `delete_task` | `backend/app/api/v1/tasks.py:1245` |
+| `POST` | `/api/v1/tasks/{task_id}/cancel` | 取消任务 | `cancel_task` | `backend/app/api/v1/tasks.py:1070` |
+| `POST` | `/api/v1/tasks/{task_id}/retry` | 重试失败任务 | `retry_task` | `backend/app/api/v1/tasks.py:1133` |
 
 ### Telegram
 
@@ -1097,16 +1098,16 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/users/creator/overview` | 创作者中心：账号总览（仅号主可见的运营数据） | `get_creator_overview` | `backend/app/api/v1/users.py:618` |
-| `GET` | `/api/v1/users/creator/works` | 创作者中心：作品列表（含完播率等深度指标） | `get_creator_works` | `backend/app/api/v1/users.py:743` |
-| `GET` | `/api/v1/users/creator/xhs/fans` | 小红书创作服务平台：粉丝数据 | `get_xhs_creator_fans` | `backend/app/api/v1/users.py:720` |
-| `GET` | `/api/v1/users/creator/xhs/overview` | 小红书创作服务平台：账号总览 | `get_xhs_creator_overview` | `backend/app/api/v1/users.py:677` |
-| `GET` | `/api/v1/users/home-feed` | 获取「正在关注」作品流（目前只有 X） | `get_home_feed` | `backend/app/api/v1/users.py:1015` |
-| `GET` | `/api/v1/users/likes` | 获取我点赞过的内容（目前只有 X） | `get_my_likes` | `backend/app/api/v1/users.py:900` |
-| `GET` | `/api/v1/users/me` | 获取自己账号的资料（抖音/小红书） | `get_self_profile` | `backend/app/api/v1/users.py:544` |
-| `GET` | `/api/v1/users/profile` | 获取用户资料（抖音/小红书） | `get_user_profile` | `backend/app/api/v1/users.py:786` |
-| `GET` | `/api/v1/users/search` | 搜索用户（抖音/小红书） | `search_users` | `backend/app/api/v1/users.py:510` |
-| `GET` | `/api/v1/users/videos` | 获取用户作品列表（抖音/小红书/微博/X/B站） | `get_user_videos` | `backend/app/api/v1/users.py:823` |
+| `GET` | `/api/v1/users/creator/overview` | 创作者中心：账号总览（仅号主可见的运营数据） | `get_creator_overview` | `backend/app/api/v1/users.py:619` |
+| `GET` | `/api/v1/users/creator/works` | 创作者中心：作品列表（含完播率等深度指标） | `get_creator_works` | `backend/app/api/v1/users.py:744` |
+| `GET` | `/api/v1/users/creator/xhs/fans` | 小红书创作服务平台：粉丝数据 | `get_xhs_creator_fans` | `backend/app/api/v1/users.py:721` |
+| `GET` | `/api/v1/users/creator/xhs/overview` | 小红书创作服务平台：账号总览 | `get_xhs_creator_overview` | `backend/app/api/v1/users.py:678` |
+| `GET` | `/api/v1/users/home-feed` | 获取「正在关注」作品流（目前只有 X） | `get_home_feed` | `backend/app/api/v1/users.py:1016` |
+| `GET` | `/api/v1/users/likes` | 获取我点赞过的内容（目前只有 X） | `get_my_likes` | `backend/app/api/v1/users.py:901` |
+| `GET` | `/api/v1/users/me` | 获取自己账号的资料（抖音/小红书） | `get_self_profile` | `backend/app/api/v1/users.py:545` |
+| `GET` | `/api/v1/users/profile` | 获取用户资料（抖音/小红书） | `get_user_profile` | `backend/app/api/v1/users.py:787` |
+| `GET` | `/api/v1/users/search` | 搜索用户（抖音/小红书） | `search_users` | `backend/app/api/v1/users.py:511` |
+| `GET` | `/api/v1/users/videos` | 获取用户作品列表（抖音/小红书/微博/X/B站） | `get_user_videos` | `backend/app/api/v1/users.py:824` |
 
 ### Videos
 
@@ -1133,7 +1134,7 @@
 | `POST` | `/api/v1/wechat-mp/download-batch` | 批量下载文章 | `download_batch_articles` | `backend/app/api/v1/wechat_mp.py:277` |
 | `POST` | `/api/v1/wechat-mp/download-single` | 下载单篇文章 | `download_single_article` | `backend/app/api/v1/wechat_mp.py:256` |
 | `POST` | `/api/v1/wechat-mp/export-epub` | 多篇已下载文章合并导出 EPUB | `export_epub` | `backend/app/api/v1/wechat_mp.py:298` |
-| `POST` | `/api/v1/wechat-mp/import-assets` | 将已下载文章导入素材库 | `import_articles_to_assets` | `backend/app/api/v1/wechat_mp.py:324` |
+| `POST` | `/api/v1/wechat-mp/import-assets` | 将已下载文章导入素材库 | `import_articles_to_assets` | `backend/app/api/v1/wechat_mp.py:329` |
 | `POST` | `/api/v1/wechat-mp/login/qrcode` | 生成登录二维码 | `start_qrcode_login` | `backend/app/api/v1/wechat_mp.py:171` |
 | `GET` | `/api/v1/wechat-mp/login/status/{session_id}` | 轮询登录状态 | `check_login_status` | `backend/app/api/v1/wechat_mp.py:179` |
 | `GET` | `/api/v1/wechat-mp/search-accounts` | 搜索公众号 | `search_accounts` | `backend/app/api/v1/wechat_mp.py:189` |
@@ -1142,22 +1143,39 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/writing-styles` | 列出写作风格档案 | `list_style_profiles` | `backend/app/api/v1/writing_styles.py:57` |
-| `POST` | `/api/v1/writing-styles` | 创建写作风格档案草稿 | `create_style_profile` | `backend/app/api/v1/writing_styles.py:69` |
-| `POST` | `/api/v1/writing-styles/extract-from-source` | 从来源快照提取风格档案草稿（只出 draft，不自动激活） | `extract_style_from_source` | `backend/app/api/v1/writing_styles.py:216` |
-| `POST` | `/api/v1/writing-styles/import` | 从 Markdown Skill 草稿导入风格档案（恒为 draft） | `import_style_profile` | `backend/app/api/v1/writing_styles.py:192` |
-| `GET` | `/api/v1/writing-styles/projects/{project_id}` | 获取项目绑定的写作风格 | `list_project_style_profiles` | `backend/app/api/v1/writing_styles.py:86` |
-| `POST` | `/api/v1/writing-styles/projects/{project_id}` | 绑定写作风格到项目 | `bind_project_style` | `backend/app/api/v1/writing_styles.py:94` |
-| `DELETE` | `/api/v1/writing-styles/projects/{project_id}/{profile_id}` | 解绑项目写作风格 | `unbind_project_style` | `backend/app/api/v1/writing_styles.py:103` |
-| `POST` | `/api/v1/writing-styles/review-deviation` | 审阅正文与已激活风格档案的偏差（只报告，不改正文） | `review_prose_deviation` | `backend/app/api/v1/writing_styles.py:164` |
-| `GET` | `/api/v1/writing-styles/{profile_id}` | 获取写作风格档案 | `get_style_profile` | `backend/app/api/v1/writing_styles.py:109` |
-| `PUT` | `/api/v1/writing-styles/{profile_id}` | 编辑写作风格档案草稿 | `update_style_profile` | `backend/app/api/v1/writing_styles.py:117` |
-| `POST` | `/api/v1/writing-styles/{profile_id}/activate` | 激活写作风格档案 | `activate_style_profile` | `backend/app/api/v1/writing_styles.py:134` |
-| `POST` | `/api/v1/writing-styles/{profile_id}/archive` | 归档写作风格档案 | `archive_style_profile` | `backend/app/api/v1/writing_styles.py:142` |
-| `GET` | `/api/v1/writing-styles/{profile_id}/export` | 导出风格档案为 Markdown Skill 草稿 | `export_style_profile` | `backend/app/api/v1/writing_styles.py:182` |
-| `GET` | `/api/v1/writing-styles/{profile_id}/projects` | 列出绑定了该风格档案的项目 | `list_profile_projects` | `backend/app/api/v1/writing_styles.py:78` |
-| `POST` | `/api/v1/writing-styles/{profile_id}/restore` | 取消归档（恢复为草稿） | `restore_style_profile` | `backend/app/api/v1/writing_styles.py:150` |
-| `POST` | `/api/v1/writing-styles/{profile_id}/review` | 审核写作风格档案 | `review_style_profile` | `backend/app/api/v1/writing_styles.py:126` |
+| `GET` | `/api/v1/writing-styles` | 列出写作风格档案 | `list_style_profiles` | `backend/app/api/v1/writing_styles.py:58` |
+| `POST` | `/api/v1/writing-styles` | 创建写作风格档案草稿 | `create_style_profile` | `backend/app/api/v1/writing_styles.py:70` |
+| `POST` | `/api/v1/writing-styles/extract-from-source` | 从来源快照提取风格档案草稿（只出 draft，不自动激活） | `extract_style_from_source` | `backend/app/api/v1/writing_styles.py:217` |
+| `POST` | `/api/v1/writing-styles/import` | 从 Markdown Skill 草稿导入风格档案（恒为 draft） | `import_style_profile` | `backend/app/api/v1/writing_styles.py:193` |
+| `GET` | `/api/v1/writing-styles/projects/{project_id}` | 获取项目绑定的写作风格 | `list_project_style_profiles` | `backend/app/api/v1/writing_styles.py:87` |
+| `POST` | `/api/v1/writing-styles/projects/{project_id}` | 绑定写作风格到项目 | `bind_project_style` | `backend/app/api/v1/writing_styles.py:95` |
+| `DELETE` | `/api/v1/writing-styles/projects/{project_id}/{profile_id}` | 解绑项目写作风格 | `unbind_project_style` | `backend/app/api/v1/writing_styles.py:104` |
+| `POST` | `/api/v1/writing-styles/review-deviation` | 审阅正文与已激活风格档案的偏差（只报告，不改正文） | `review_prose_deviation` | `backend/app/api/v1/writing_styles.py:165` |
+| `GET` | `/api/v1/writing-styles/{profile_id}` | 获取写作风格档案 | `get_style_profile` | `backend/app/api/v1/writing_styles.py:110` |
+| `PUT` | `/api/v1/writing-styles/{profile_id}` | 编辑写作风格档案草稿 | `update_style_profile` | `backend/app/api/v1/writing_styles.py:118` |
+| `POST` | `/api/v1/writing-styles/{profile_id}/activate` | 激活写作风格档案 | `activate_style_profile` | `backend/app/api/v1/writing_styles.py:135` |
+| `POST` | `/api/v1/writing-styles/{profile_id}/archive` | 归档写作风格档案 | `archive_style_profile` | `backend/app/api/v1/writing_styles.py:143` |
+| `GET` | `/api/v1/writing-styles/{profile_id}/export` | 导出风格档案为 Markdown Skill 草稿 | `export_style_profile` | `backend/app/api/v1/writing_styles.py:183` |
+| `GET` | `/api/v1/writing-styles/{profile_id}/projects` | 列出绑定了该风格档案的项目 | `list_profile_projects` | `backend/app/api/v1/writing_styles.py:79` |
+| `POST` | `/api/v1/writing-styles/{profile_id}/restore` | 取消归档（恢复为草稿） | `restore_style_profile` | `backend/app/api/v1/writing_styles.py:151` |
+| `POST` | `/api/v1/writing-styles/{profile_id}/review` | 审核写作风格档案 | `review_style_profile` | `backend/app/api/v1/writing_styles.py:127` |
+
+### 木偶动图
+
+| Method | Path | Summary | Handler | Source |
+| --- | --- | --- | --- | --- |
+| `GET` | `/api/v1/puppet-motion` | 列出木偶动图项目 | `list_projects` | `backend/app/api/v1/puppet_motion.py:249` |
+| `POST` | `/api/v1/puppet-motion` | 创建木偶动图项目（上传场照） | `create_project` | `backend/app/api/v1/puppet_motion.py:202` |
+| `GET` | `/api/v1/puppet-motion/connectors` | 可选连接器（视觉分析 LLM / 拆图图像模型） | `get_connectors` | `backend/app/api/v1/puppet_motion.py:192` |
+| `GET` | `/api/v1/puppet-motion/presets` | 获取部位类别与动效预设 | `get_presets` | `backend/app/api/v1/puppet_motion.py:181` |
+| `GET` | `/api/v1/puppet-motion/{project_id}` | 获取木偶动图项目详情 | `get_project` | `backend/app/api/v1/puppet_motion.py:270` |
+| `DELETE` | `/api/v1/puppet-motion/{project_id}` | 删除木偶动图项目 | `delete_project` | `backend/app/api/v1/puppet_motion.py:277` |
+| `PATCH` | `/api/v1/puppet-motion/{project_id}/calibration` | 更新对位校准（每层 x/y/缩放/旋转/锚点） | `update_calibration` | `backend/app/api/v1/puppet_motion.py:416` |
+| `GET` | `/api/v1/puppet-motion/{project_id}/file/{rel_path:path}` | 访问项目文件（原图 / 底图 / 透明零件 / 蒙版 / 原始返回 / 导出产物） | `get_project_file` | `backend/app/api/v1/puppet_motion.py:501` |
+| `PATCH` | `/api/v1/puppet-motion/{project_id}/motion` | 更新动效配置 | `update_motion` | `backend/app/api/v1/puppet_motion.py:399` |
+| `GET` | `/api/v1/puppet-motion/{project_id}/output/{kind}` | 下载导出产物（gif/webp/mp4） | `download_output` | `backend/app/api/v1/puppet_motion.py:522` |
+| `POST` | `/api/v1/puppet-motion/{project_id}/render` | 合成动图（接收前端渲染帧） | `render_project` | `backend/app/api/v1/puppet_motion.py:433` |
+| `POST` | `/api/v1/puppet-motion/{project_id}/split` | AI 拆层（逐层 RGBA 透明零件 + 补全干净底图） | `split_project` | `backend/app/api/v1/puppet_motion.py:290` |
 
 ## Update Rules
 

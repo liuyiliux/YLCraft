@@ -22,6 +22,7 @@ import PrevisPage from './pages/previs'
 import ProvenanceCleanPage from './pages/provenance-clean'
 import ClipOpsPage from './pages/clip-ops'
 import Live2DPage from './pages/live2d'
+import PuppetMotionPage from './pages/puppet-motion'
 import SubtitlePage from './pages/subtitle'
 import BGMPage from './pages/bgm'
 import AgentPage from './pages/agent'
@@ -99,6 +100,7 @@ export default function App() {
               <Route path="comfyui" element={<ComfyUIPage />} />
               <Route path="clip-ops" element={<ClipOpsPage />} />
               <Route path="live2d" element={<Live2DPage />} />
+              <Route path="puppet-motion" element={<PuppetMotionPage />} />
               <Route path="subtitle" element={<SubtitlePage />} />
               <Route path="bgm" element={<BGMPage />} />
               <Route path="tasks" element={<TasksPage />} />

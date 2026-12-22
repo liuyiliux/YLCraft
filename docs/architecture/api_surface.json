@@ -273,6 +273,14 @@
       ]
     },
     {
+      "name": "puppet_motion",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "prefix": "/api/v1/puppet-motion",
+      "tags": [
+        "木偶动图"
+      ]
+    },
+    {
       "name": "comfyui",
       "file": "backend/app/api/v1/comfyui.py",
       "prefix": "/api/v1/comfyui",
@@ -782,7 +790,7 @@
       "summary": "获取记忆",
       "function": "get_memories",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1462,
+      "line": 1463,
       "response_model": "",
       "include_in_schema": true
     },
@@ -798,7 +806,7 @@
       "summary": "保存记忆",
       "function": "save_memory",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1496,
+      "line": 1497,
       "response_model": "",
       "include_in_schema": true
     },
@@ -814,7 +822,7 @@
       "summary": "获取 Hermes 风格记忆视图",
       "function": "get_memory_view",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1488,
+      "line": 1489,
       "response_model": "",
       "include_in_schema": true
     },
@@ -830,7 +838,7 @@
       "summary": "删除记忆",
       "function": "delete_memory",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1523,
+      "line": 1524,
       "response_model": "",
       "include_in_schema": true
     },
@@ -846,7 +854,7 @@
       "summary": "多智能体场景推演",
       "function": "run_scene_simulation",
       "file": "backend/app/api/v1/agent.py",
-      "line": 2020,
+      "line": 2023,
       "response_model": "",
       "include_in_schema": true
     },
@@ -862,7 +870,7 @@
       "summary": "智能体配置列表",
       "function": "list_profiles",
       "file": "backend/app/api/v1/agent.py",
-      "line": 200,
+      "line": 201,
       "response_model": "",
       "include_in_schema": true
     },
@@ -878,7 +886,7 @@
       "summary": "创建智能体配置",
       "function": "create_profile",
       "file": "backend/app/api/v1/agent.py",
-      "line": 209,
+      "line": 210,
       "response_model": "",
       "include_in_schema": true
     },
@@ -894,7 +902,7 @@
       "summary": "更新智能体配置",
       "function": "update_profile",
       "file": "backend/app/api/v1/agent.py",
-      "line": 222,
+      "line": 223,
       "response_model": "",
       "include_in_schema": true
     },
@@ -910,7 +918,7 @@
       "summary": "Agent 运行记录",
       "function": "list_runs",
       "file": "backend/app/api/v1/agent.py",
-      "line": 716,
+      "line": 717,
       "response_model": "",
       "include_in_schema": true
     },
@@ -926,7 +934,7 @@
       "summary": "Agent 运行详情",
       "function": "get_run_detail",
       "file": "backend/app/api/v1/agent.py",
-      "line": 734,
+      "line": 735,
       "response_model": "",
       "include_in_schema": true
     },
@@ -942,7 +950,7 @@
       "summary": "取消 Agent 运行",
       "function": "cancel_run",
       "file": "backend/app/api/v1/agent.py",
-      "line": 918,
+      "line": 919,
       "response_model": "",
       "include_in_schema": true
     },
@@ -958,7 +966,7 @@
       "summary": "获取 Run 上下文快照",
       "function": "get_context_snapshot",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1038,
+      "line": 1039,
       "response_model": "",
       "include_in_schema": true
     },
@@ -974,7 +982,7 @@
       "summary": "重建 Run 上下文快照",
       "function": "reconstruct_context_snapshot",
       "file": "backend/app/api/v1/agent.py",
-      "line": 949,
+      "line": 950,
       "response_model": "",
       "include_in_schema": true
     },
@@ -990,7 +998,7 @@
       "summary": "继续 Agent 运行",
       "function": "continue_run",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1068,
+      "line": 1069,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1006,7 +1014,7 @@
       "summary": "委派 Agent 子任务",
       "function": "delegate_run",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1276,
+      "line": 1277,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1022,7 +1030,7 @@
       "summary": "获取 Agent Run 的子任务委派记录",
       "function": "get_run_delegations",
       "file": "backend/app/api/v1/agent.py",
-      "line": 748,
+      "line": 749,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1038,7 +1046,7 @@
       "summary": "导出 Agent Run Markdown",
       "function": "export_run_markdown",
       "file": "backend/app/api/v1/agent.py",
-      "line": 892,
+      "line": 893,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1054,7 +1062,7 @@
       "summary": "Agent Run 关联日志",
       "function": "get_run_linked_logs",
       "file": "backend/app/api/v1/agent.py",
-      "line": 847,
+      "line": 848,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1070,7 +1078,7 @@
       "summary": "获取 Agent Run 记忆快照",
       "function": "get_run_memory_snapshot",
       "file": "backend/app/api/v1/agent.py",
-      "line": 861,
+      "line": 862,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1086,7 +1094,7 @@
       "summary": "重试 Agent 失败步骤",
       "function": "retry_run_step",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1094,
+      "line": 1095,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1102,7 +1110,7 @@
       "summary": "分析 Run 是否适合沉淀为 Skill",
       "function": "inspect_run_skill_candidate",
       "file": "backend/app/api/v1/agent.py",
-      "line": 820,
+      "line": 821,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1118,7 +1126,7 @@
       "summary": "从 Run 生成待审批 Skill 草稿",
       "function": "create_skill_draft_from_run",
       "file": "backend/app/api/v1/agent.py",
-      "line": 831,
+      "line": 832,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1134,7 +1142,7 @@
       "summary": "确认并执行 pending 工具步骤",
       "function": "confirm_pending_step",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1174,
+      "line": 1175,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1150,7 +1158,7 @@
       "summary": "丢弃待确认记忆",
       "function": "discard_memory_candidates",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1596,
+      "line": 1598,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1166,7 +1174,7 @@
       "summary": "保存待确认记忆",
       "function": "save_memory_candidates",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1531,
+      "line": 1532,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1182,7 +1190,7 @@
       "summary": "获取 Agent Run 执行树",
       "function": "get_run_tree",
       "file": "backend/app/api/v1/agent.py",
-      "line": 768,
+      "line": 769,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1198,7 +1206,7 @@
       "summary": "发送到 Agent",
       "function": "send_to_agent",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1987,
+      "line": 1990,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1214,7 +1222,7 @@
       "summary": "对话列表",
       "function": "list_sessions",
       "file": "backend/app/api/v1/agent.py",
-      "line": 238,
+      "line": 239,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1230,7 +1238,7 @@
       "summary": "会话详情",
       "function": "get_session_detail",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1319,
+      "line": 1320,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1246,7 +1254,7 @@
       "summary": "删除对话",
       "function": "delete_session",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1360,
+      "line": 1361,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1262,7 +1270,7 @@
       "summary": "技能列表",
       "function": "list_skills",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1623,
+      "line": 1626,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1278,7 +1286,7 @@
       "summary": "创建技能",
       "function": "create_skill",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1974,
+      "line": 1977,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1294,7 +1302,7 @@
       "summary": "创建用户 Skill Bundle",
       "function": "create_skill_bundle",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1686,
+      "line": 1689,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1310,7 +1318,7 @@
       "summary": "更新用户 Skill Bundle",
       "function": "update_skill_bundle",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1691,
+      "line": 1694,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1326,7 +1334,7 @@
       "summary": "删除用户 Skill Bundle",
       "function": "delete_skill_bundle",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1699,
+      "line": 1702,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1342,7 +1350,7 @@
       "summary": "Skill 待审批草稿列表",
       "function": "list_skill_drafts",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1835,
+      "line": 1838,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1358,7 +1366,7 @@
       "summary": "创建 Skill 草稿",
       "function": "create_skill_draft",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1847,
+      "line": 1850,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1374,7 +1382,7 @@
       "summary": "从 URL 导入 Skill 草稿",
       "function": "import_skill_draft_url",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1868,
+      "line": 1871,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1390,7 +1398,7 @@
       "summary": "读取 Skill 草稿",
       "function": "get_skill_draft",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1888,
+      "line": 1891,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1406,7 +1414,7 @@
       "summary": "批准并启用 Skill 草稿",
       "function": "approve_skill_draft",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1902,
+      "line": 1905,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1422,7 +1430,7 @@
       "summary": "拒绝 Skill 草稿",
       "function": "reject_skill_draft",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1917,
+      "line": 1920,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1438,7 +1446,7 @@
       "summary": "文件化 Skill 包索引",
       "function": "list_skill_package_index",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1645,
+      "line": 1648,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1454,7 +1462,7 @@
       "summary": "Skill 包文件列表",
       "function": "list_skill_package_files",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1655,
+      "line": 1658,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1470,7 +1478,7 @@
       "summary": "读取 Skill 包文件",
       "function": "read_skill_package_file",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1669,
+      "line": 1672,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1486,7 +1494,7 @@
       "summary": "Skill 路由预览",
       "function": "preview_skill_route",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1933,
+      "line": 1936,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1502,7 +1510,7 @@
       "summary": "Agent Thread 列表",
       "function": "list_threads",
       "file": "backend/app/api/v1/agent.py",
-      "line": 255,
+      "line": 256,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1518,7 +1526,7 @@
       "summary": "Agent Thread 详情",
       "function": "get_thread_detail",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1337,
+      "line": 1338,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1534,7 +1542,7 @@
       "summary": "删除 Agent Thread",
       "function": "delete_thread",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1370,
+      "line": 1371,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1550,7 +1558,7 @@
       "summary": "可用工具列表",
       "function": "list_tools",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1381,
+      "line": 1382,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1566,7 +1574,7 @@
       "summary": "测试 Agent 工具调用",
       "function": "run_tool_test",
       "file": "backend/app/api/v1/agent.py",
-      "line": 1402,
+      "line": 1403,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1582,7 +1590,7 @@
       "summary": "获取 AI 能力列表",
       "function": "list_ai_capabilities",
       "file": "backend/app/api/v1/ai_capabilities.py",
-      "line": 139,
+      "line": 138,
       "response_model": "AICapabilitiesResponse",
       "include_in_schema": true
     },
@@ -1598,7 +1606,7 @@
       "summary": "列出所有 AI 连接",
       "function": "list_connectors",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 156,
+      "line": 157,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1614,7 +1622,7 @@
       "summary": "创建 AI 连接",
       "function": "create_connector",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 1085,
+      "line": 1086,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1630,7 +1638,7 @@
       "summary": "发现可用模型",
       "function": "discover_models",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 945,
+      "line": 946,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1646,7 +1654,7 @@
       "summary": "导出所有 AI 连接为 JSON",
       "function": "export_connectors",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 217,
+      "line": 218,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1662,7 +1670,7 @@
       "summary": "从 JSON 导入 AI 连接",
       "function": "import_connectors",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 292,
+      "line": 293,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1678,7 +1686,7 @@
       "summary": "获取所有 Provider 元数据",
       "function": "list_providers",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 464,
+      "line": 465,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1694,7 +1702,7 @@
       "summary": "创建 Provider 元数据",
       "function": "create_provider",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 511,
+      "line": 512,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1710,7 +1718,7 @@
       "summary": "初始化默认 Provider 数据",
       "function": "init_default_providers",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 730,
+      "line": 731,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1726,7 +1734,7 @@
       "summary": "获取单个 Provider 元数据",
       "function": "get_provider",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 488,
+      "line": 489,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1742,7 +1750,7 @@
       "summary": "更新 Provider 元数据",
       "function": "update_provider",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 564,
+      "line": 565,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1758,7 +1766,7 @@
       "summary": "删除 Provider 元数据",
       "function": "delete_provider",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 621,
+      "line": 622,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1774,7 +1782,7 @@
       "summary": "获取指定类型的默认配置",
       "function": "get_provider_defaults",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 650,
+      "line": 651,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1790,7 +1798,7 @@
       "summary": "重新加载所有 AI 连接器配置，立即生效，无需重启",
       "function": "reload_connectors",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 198,
+      "line": 199,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1806,7 +1814,7 @@
       "summary": "获取支持的 AI 提供商",
       "function": "get_supported_ai_providers",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 147,
+      "line": 148,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1822,7 +1830,7 @@
       "summary": "获取连接详情",
       "function": "get_connector",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 1070,
+      "line": 1071,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1838,7 +1846,7 @@
       "summary": "更新 AI 连接",
       "function": "update_connector",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 1105,
+      "line": 1106,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1854,7 +1862,7 @@
       "summary": "删除 AI 连接",
       "function": "delete_connector",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 1125,
+      "line": 1126,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1870,7 +1878,7 @@
       "summary": "测试连接",
       "function": "test_connector",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 1145,
+      "line": 1146,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1886,7 +1894,7 @@
       "summary": "获取使用统计",
       "function": "get_usage_stats",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 1162,
+      "line": 1163,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1902,7 +1910,7 @@
       "summary": "标记为已使用",
       "function": "mark_used",
       "file": "backend/app/api/v1/ai_connectors.py",
-      "line": 1181,
+      "line": 1182,
       "response_model": "",
       "include_in_schema": true
     },
@@ -1918,7 +1926,7 @@
       "summary": "资产节点列表",
       "function": "list_nodes",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 288,
+      "line": 301,
       "response_model": "AssetNodeListResponse",
       "include_in_schema": true
     },
@@ -1934,7 +1942,7 @@
       "summary": "创建资产节点",
       "function": "create_node",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 340,
+      "line": 360,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -1950,7 +1958,7 @@
       "summary": "资产节点详情",
       "function": "get_node",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 366,
+      "line": 386,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -1966,7 +1974,7 @@
       "summary": "更新资产节点",
       "function": "update_node",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 385,
+      "line": 401,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -1982,7 +1990,7 @@
       "summary": "删除资产节点",
       "function": "delete_node",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 409,
+      "line": 425,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -1998,7 +2006,7 @@
       "summary": "子节点列表",
       "function": "list_node_children",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 428,
+      "line": 444,
       "response_model": "AssetNodeListResponse",
       "include_in_schema": true
     },
@@ -2014,7 +2022,7 @@
       "summary": "批量添加标签",
       "function": "add_node_tags",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 451,
+      "line": 463,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -2030,7 +2038,7 @@
       "summary": "资产版本列表",
       "function": "list_versions",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 476,
+      "line": 488,
       "response_model": "AssetVersionListResponse",
       "include_in_schema": true
     },
@@ -2046,7 +2054,7 @@
       "summary": "创建资产版本",
       "function": "create_version",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 532,
+      "line": 540,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -2110,7 +2118,7 @@
       "summary": "所有资产类型",
       "function": "list_asset_types",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 279,
+      "line": 292,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -2126,7 +2134,7 @@
       "summary": "版本详情",
       "function": "get_version",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 562,
+      "line": 570,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -2142,7 +2150,7 @@
       "summary": "删除版本",
       "function": "delete_version",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 586,
+      "line": 590,
       "response_model": "Dict[str, Any]",
       "include_in_schema": true
     },
@@ -2158,7 +2166,7 @@
       "summary": "版本文件列表",
       "function": "list_representations",
       "file": "backend/app/api/v1/asset_hub.py",
-      "line": 611,
+      "line": 615,
       "response_model": "AssetRepresentationListResponse",
       "include_in_schema": true
     },
@@ -2190,7 +2198,7 @@
       "summary": "素材资产列表",
       "function": "list_assets",
       "file": "backend/app/api/v1/assets.py",
-      "line": 809,
+      "line": 833,
       "response_model": "AssetListResponse",
       "include_in_schema": true
     },
@@ -2222,7 +2230,7 @@
       "summary": "下载/预览本地文件",
       "function": "download_local_asset_file",
       "file": "backend/app/api/v1/assets.py",
-      "line": 978,
+      "line": 1008,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2238,7 +2246,7 @@
       "summary": "预览本地文件",
       "function": "download_local_asset_file",
       "file": "backend/app/api/v1/assets.py",
-      "line": 978,
+      "line": 1008,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2254,7 +2262,7 @@
       "summary": "按公网 URL 导入视频/音频素材",
       "function": "import_asset_from_url",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1489,
+      "line": 1519,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2270,7 +2278,7 @@
       "summary": "素材库枚举（来源筛选选项与中文名）",
       "function": "get_assets_meta",
       "file": "backend/app/api/v1/assets.py",
-      "line": 786,
+      "line": 810,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2286,7 +2294,7 @@
       "summary": "标签列表",
       "function": "list_tags",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1773,
+      "line": 1803,
       "response_model": "TagListResponse",
       "include_in_schema": true
     },
@@ -2302,7 +2310,7 @@
       "summary": "创建标签",
       "function": "create_tag",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1782,
+      "line": 1812,
       "response_model": "TagResponse",
       "include_in_schema": true
     },
@@ -2318,7 +2326,7 @@
       "summary": "本地上传素材入库",
       "function": "upload_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1393,
+      "line": 1423,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2334,7 +2342,7 @@
       "summary": "上传 3D 模型（ZIP 或单文件）入库",
       "function": "upload_model3d",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1346,
+      "line": 1376,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2350,7 +2358,7 @@
       "summary": "删除单个资产版本",
       "function": "delete_asset_version",
       "file": "backend/app/api/v1/assets.py",
-      "line": 2033,
+      "line": 2069,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2366,7 +2374,7 @@
       "summary": "资产详情",
       "function": "get_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1960,
+      "line": 1996,
       "response_model": "AssetResponse",
       "include_in_schema": true
     },
@@ -2382,7 +2390,7 @@
       "summary": "更新资产",
       "function": "update_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1992,
+      "line": 2028,
       "response_model": "AssetResponse",
       "include_in_schema": true
     },
@@ -2398,7 +2406,7 @@
       "summary": "删除资产",
       "function": "delete_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 2093,
+      "line": 2129,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2430,7 +2438,7 @@
       "summary": "下载课程章节文件",
       "function": "download_course_episode_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1739,
+      "line": 1769,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2446,7 +2454,7 @@
       "summary": "读取课程章节弹幕",
       "function": "get_course_episode_danmaku",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1728,
+      "line": 1758,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2462,7 +2470,7 @@
       "summary": "读取课程章节字幕",
       "function": "get_course_episode_subtitle",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1716,
+      "line": 1746,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2478,7 +2486,7 @@
       "summary": "播放课程章节文件",
       "function": "stream_course_episode_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1754,
+      "line": 1784,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2494,7 +2502,7 @@
       "summary": "只读检测合成水印痕迹（CtrlRegen/SynthID，不修改文件）",
       "function": "detect_asset_deep_watermark",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1127,
+      "line": 1157,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2510,7 +2518,7 @@
       "summary": "下载资产文件",
       "function": "download_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1012,
+      "line": 1042,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2526,7 +2534,7 @@
       "summary": "下载/预览资产的配套文件",
       "function": "asset_sidecar_file",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1029,
+      "line": 1059,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2542,7 +2550,7 @@
       "summary": "审计或清理 AI 来源标记与文件元数据",
       "function": "clean_asset_provenance",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1057,
+      "line": 1087,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2558,7 +2566,7 @@
       "summary": "恢复软删除的资产",
       "function": "restore_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 2113,
+      "line": 2149,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2574,7 +2582,7 @@
       "summary": "读取资产弹幕",
       "function": "get_asset_danmaku",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1704,
+      "line": 1734,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2590,7 +2598,7 @@
       "summary": "读取资产字幕",
       "function": "get_asset_subtitle",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1691,
+      "line": 1721,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2606,7 +2614,7 @@
       "summary": "播放资产视频文件",
       "function": "stream_asset",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1563,
+      "line": 1593,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2638,7 +2646,7 @@
       "summary": "代理加载封面图",
       "function": "proxy_thumbnail",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1925,
+      "line": 1961,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2654,7 +2662,7 @@
       "summary": "设置资产缩略图",
       "function": "set_asset_thumbnail",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1900,
+      "line": 1936,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2670,7 +2678,7 @@
       "summary": "去除显性可见水印并生成派生副本（图片/视频，不覆盖原文件）",
       "function": "remove_asset_visual_watermark",
       "file": "backend/app/api/v1/assets.py",
-      "line": 1164,
+      "line": 1194,
       "response_model": "",
       "include_in_schema": true
     },
@@ -2910,7 +2918,7 @@
       "summary": "发送B站评论",
       "function": "send_comment",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 716,
+      "line": 715,
       "response_model": "BilibiliSendCommentResponse",
       "include_in_schema": true
     },
@@ -2942,7 +2950,7 @@
       "summary": "获取B站弹幕",
       "function": "get_danmaku",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 532,
+      "line": 533,
       "response_model": "BilibiliDanmakuResponse",
       "include_in_schema": true
     },
@@ -2958,7 +2966,7 @@
       "summary": "获取我的收藏夹列表",
       "function": "get_favorite_list",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 967,
+      "line": 965,
       "response_model": "FavoriteListResponse",
       "include_in_schema": true
     },
@@ -2974,7 +2982,7 @@
       "summary": "获取收藏夹详情",
       "function": "get_favorite_detail",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1024,
+      "line": 1022,
       "response_model": "FavoriteDetailResponse",
       "include_in_schema": true
     },
@@ -2990,7 +2998,7 @@
       "summary": "获取关注列表",
       "function": "get_followings",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1209,
+      "line": 1207,
       "response_model": "FollowingsResponse",
       "include_in_schema": true
     },
@@ -3006,7 +3014,7 @@
       "summary": "获取历史观看记录（游标浏览）",
       "function": "get_watch_history",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1117,
+      "line": 1115,
       "response_model": "WatchHistoryResponse",
       "include_in_schema": true
     },
@@ -3022,7 +3030,7 @@
       "summary": "搜索历史观看记录（时间筛选）",
       "function": "search_watch_history",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1159,
+      "line": 1157,
       "response_model": "WatchHistoryResponse",
       "include_in_schema": true
     },
@@ -3038,7 +3046,7 @@
       "summary": "B站登录态体检",
       "function": "check_login_health",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 391,
+      "line": 392,
       "response_model": "BilibiliLoginHealthResponse",
       "include_in_schema": true
     },
@@ -3054,7 +3062,7 @@
       "summary": "获取付费课程详情和章节列表",
       "function": "get_paid_course_detail",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1518,
+      "line": 1516,
       "response_model": "PaidCourseDetailResponse",
       "include_in_schema": true
     },
@@ -3070,7 +3078,7 @@
       "summary": "下载付费课程章节",
       "function": "download_paid_course_episode",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1642,
+      "line": 1640,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3086,7 +3094,7 @@
       "summary": "创建付费课程章节下载任务",
       "function": "create_paid_course_download_task",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1591,
+      "line": 1589,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3102,7 +3110,7 @@
       "summary": "查询付费课程章节下载任务",
       "function": "get_paid_course_download_task",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1631,
+      "line": 1629,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3118,7 +3126,7 @@
       "summary": "获取付费课程视频播放地址",
       "function": "get_paid_course_playurl",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1557,
+      "line": 1555,
       "response_model": "PaidCoursePlayurlResponse",
       "include_in_schema": true
     },
@@ -3134,7 +3142,7 @@
       "summary": "获取付费课程列表",
       "function": "get_paid_courses",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1481,
+      "line": 1479,
       "response_model": "PaidCoursesResponse",
       "include_in_schema": true
     },
@@ -3150,7 +3158,7 @@
       "summary": "获取合集详情",
       "function": "get_series_detail",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 1053,
+      "line": 1051,
       "response_model": "SeriesListResponse",
       "include_in_schema": true
     },
@@ -3166,7 +3174,7 @@
       "summary": "获取B站作品数据",
       "function": "get_stats",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 556,
+      "line": 557,
       "response_model": "BilibiliStatsResponse",
       "include_in_schema": true
     },
@@ -3182,7 +3190,7 @@
       "summary": "下载B站字幕文件",
       "function": "download_subtitle",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 641,
+      "line": 640,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3198,7 +3206,7 @@
       "summary": "获取B站字幕",
       "function": "get_subtitles",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 618,
+      "line": 617,
       "response_model": "BilibiliSubtitlesResponse",
       "include_in_schema": true
     },
@@ -3214,7 +3222,7 @@
       "summary": "获取UP主信息",
       "function": "get_up_profile",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 758,
+      "line": 756,
       "response_model": "UpProfileResponse",
       "include_in_schema": true
     },
@@ -3230,7 +3238,7 @@
       "summary": "获取UP主热门视频排行",
       "function": "get_up_ranking",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 916,
+      "line": 914,
       "response_model": "UpVideosResponse",
       "include_in_schema": true
     },
@@ -3246,7 +3254,7 @@
       "summary": "获取UP主合集列表",
       "function": "get_up_series",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 871,
+      "line": 869,
       "response_model": "SeriesListResponse",
       "include_in_schema": true
     },
@@ -3262,7 +3270,7 @@
       "summary": "获取UP主视频列表",
       "function": "get_up_videos",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 812,
+      "line": 810,
       "response_model": "UpVideosResponse",
       "include_in_schema": true
     },
@@ -3278,7 +3286,7 @@
       "summary": "获取UP主公开收藏夹列表",
       "function": "get_up_favorite_list",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 998,
+      "line": 996,
       "response_model": "FavoriteListResponse",
       "include_in_schema": true
     },
@@ -3294,7 +3302,7 @@
       "summary": "获取B站视频信息",
       "function": "get_video_info",
       "file": "backend/app/services/platforms/bilibili/routes.py",
-      "line": 693,
+      "line": 692,
       "response_model": "BilibiliVideoInfoResponse",
       "include_in_schema": true
     },
@@ -3310,7 +3318,7 @@
       "summary": "",
       "function": "list_book_sources",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 119,
+      "line": 136,
       "response_model": "",
       "include_in_schema": false
     },
@@ -3326,7 +3334,7 @@
       "summary": "",
       "function": "list_book_sources",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 119,
+      "line": 136,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3342,7 +3350,7 @@
       "summary": "",
       "function": "batch_delete_book_sources",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 485,
+      "line": 502,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3358,7 +3366,7 @@
       "summary": "",
       "function": "batch_toggle_book_sources",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 501,
+      "line": 518,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3374,7 +3382,7 @@
       "summary": "",
       "function": "close_book_source_browser_session",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 439,
+      "line": 456,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3390,7 +3398,7 @@
       "summary": "",
       "function": "snapshot_book_source_browser_session",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 420,
+      "line": 437,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3406,7 +3414,7 @@
       "summary": "",
       "function": "export_book_sources",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 451,
+      "line": 468,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3422,7 +3430,7 @@
       "summary": "",
       "function": "import_book_sources",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 135,
+      "line": 152,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3438,7 +3446,7 @@
       "summary": "",
       "function": "import_book_sources_json",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 161,
+      "line": 178,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3454,7 +3462,7 @@
       "summary": "",
       "function": "convert_book_source_rules",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 253,
+      "line": 270,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3470,7 +3478,7 @@
       "summary": "",
       "function": "search_books",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 517,
+      "line": 534,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3486,7 +3494,7 @@
       "summary": "",
       "function": "delete_book_source",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 205,
+      "line": 222,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3502,7 +3510,7 @@
       "summary": "",
       "function": "start_book_source_browser_session",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 394,
+      "line": 411,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3518,7 +3526,7 @@
       "summary": "",
       "function": "list_book_source_cookies",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 281,
+      "line": 298,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3534,7 +3542,7 @@
       "summary": "",
       "function": "create_book_source_cookie",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 292,
+      "line": 309,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3550,7 +3558,7 @@
       "summary": "",
       "function": "update_book_source_cookie",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 309,
+      "line": 326,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3566,7 +3574,7 @@
       "summary": "",
       "function": "delete_book_source_cookie",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 324,
+      "line": 341,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3582,7 +3590,7 @@
       "summary": "",
       "function": "update_book_source_headers",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 265,
+      "line": 282,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3598,7 +3606,7 @@
       "summary": "",
       "function": "get_book_source_rules",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 225,
+      "line": 242,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3614,7 +3622,7 @@
       "summary": "",
       "function": "update_book_source_rules",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 237,
+      "line": 254,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3630,7 +3638,7 @@
       "summary": "",
       "function": "test_book_source",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 337,
+      "line": 354,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3646,7 +3654,7 @@
       "summary": "",
       "function": "test_book_source_with_rules",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 366,
+      "line": 383,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3662,7 +3670,7 @@
       "summary": "",
       "function": "toggle_book_source",
       "file": "backend/app/api/v1/book_sources.py",
-      "line": 183,
+      "line": 200,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3790,7 +3798,7 @@
       "summary": "Save processed canvas image to Asset Hub",
       "function": "save_canvas_image_asset",
       "file": "backend/app/api/v1/canvas.py",
-      "line": 361,
+      "line": 370,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3806,7 +3814,7 @@
       "summary": "List canvas documents",
       "function": "list_canvas_documents",
       "file": "backend/app/api/v1/canvas.py",
-      "line": 253,
+      "line": 262,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3822,7 +3830,7 @@
       "summary": "Create canvas document",
       "function": "create_canvas_document",
       "file": "backend/app/api/v1/canvas.py",
-      "line": 269,
+      "line": 278,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3838,7 +3846,7 @@
       "summary": "Get canvas document",
       "function": "get_canvas_document",
       "file": "backend/app/api/v1/canvas.py",
-      "line": 293,
+      "line": 302,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3854,7 +3862,7 @@
       "summary": "Save canvas document",
       "function": "save_canvas_document",
       "file": "backend/app/api/v1/canvas.py",
-      "line": 302,
+      "line": 311,
       "response_model": "",
       "include_in_schema": true
     },
@@ -3870,7 +3878,7 @@
       "summary": "Delete canvas document",
       "function": "delete_canvas_document",
       "file": "backend/app/api/v1/canvas.py",
-      "line": 351,
+      "line": 360,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4590,7 +4598,7 @@
       "summary": "查询 CutClaw Agent 任务状态",
       "function": "get_cutclaw_task_status",
       "file": "backend/app/api/v1/cutclaw.py",
-      "line": 99,
+      "line": 103,
       "response_model": "CutClawStatusResponse",
       "include_in_schema": true
     },
@@ -4606,7 +4614,7 @@
       "summary": "下载剪辑结果视频",
       "function": "download_clip_result",
       "file": "backend/app/api/v1/clip.py",
-      "line": 172,
+      "line": 180,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4622,7 +4630,7 @@
       "summary": "MoE 多专家协作剪辑",
       "function": "moe_clip",
       "file": "backend/app/api/v1/clip.py",
-      "line": 121,
+      "line": 125,
       "response_model": "MoeResponse",
       "include_in_schema": true
     },
@@ -4654,7 +4662,7 @@
       "summary": "查询 Clip Lab 任务状态",
       "function": "get_clip_task_status",
       "file": "backend/app/api/v1/clip.py",
-      "line": 156,
+      "line": 164,
       "response_model": "TaskStatusResponse",
       "include_in_schema": true
     },
@@ -4686,7 +4694,7 @@
       "summary": "生成图像",
       "function": "generate_image",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 854,
+      "line": 856,
       "response_model": "GenerateResponse",
       "include_in_schema": true
     },
@@ -4750,7 +4758,7 @@
       "summary": "列出节点",
       "function": "list_nodes",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 774,
+      "line": 776,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4766,7 +4774,7 @@
       "summary": "添加节点",
       "function": "create_node",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 781,
+      "line": 783,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4782,7 +4790,7 @@
       "summary": "删除节点",
       "function": "delete_node",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 808,
+      "line": 810,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4798,7 +4806,7 @@
       "summary": "设为默认节点",
       "function": "set_default_node",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 799,
+      "line": 801,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4814,7 +4822,7 @@
       "summary": "列出预设",
       "function": "list_presets",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 639,
+      "line": 641,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4830,7 +4838,7 @@
       "summary": "创建预设",
       "function": "create_preset",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 658,
+      "line": 660,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4846,7 +4854,7 @@
       "summary": "获取预设",
       "function": "get_preset",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 649,
+      "line": 651,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4862,7 +4870,7 @@
       "summary": "删除预设",
       "function": "delete_preset",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 677,
+      "line": 679,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4926,7 +4934,7 @@
       "summary": "列出任务",
       "function": "list_tasks",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 690,
+      "line": 692,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4942,7 +4950,7 @@
       "summary": "创建任务",
       "function": "create_task",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 728,
+      "line": 730,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4958,7 +4966,7 @@
       "summary": "获取统计",
       "function": "get_task_stats",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 712,
+      "line": 714,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4974,7 +4982,7 @@
       "summary": "获取任务",
       "function": "get_task",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 719,
+      "line": 721,
       "response_model": "",
       "include_in_schema": true
     },
@@ -4990,7 +4998,7 @@
       "summary": "取消任务",
       "function": "cancel_task",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 751,
+      "line": 753,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5006,7 +5014,7 @@
       "summary": "列出模板",
       "function": "list_templates",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 565,
+      "line": 567,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5022,7 +5030,7 @@
       "summary": "创建模板",
       "function": "create_template",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 594,
+      "line": 596,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5038,7 +5046,7 @@
       "summary": "获取模板",
       "function": "get_template",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 585,
+      "line": 587,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5054,7 +5062,7 @@
       "summary": "更新模板",
       "function": "update_template",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 613,
+      "line": 615,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5070,7 +5078,7 @@
       "summary": "删除模板",
       "function": "delete_template",
       "file": "backend/app/api/v1/comfyui.py",
-      "line": 626,
+      "line": 628,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5182,7 +5190,7 @@
       "summary": "批量获取无水印资源",
       "function": "fetch_no_watermark",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 824,
+      "line": 839,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5198,7 +5206,7 @@
       "summary": "导入到素材库",
       "function": "import_to_assets",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 384,
+      "line": 385,
       "response_model": "ImportResponse",
       "include_in_schema": true
     },
@@ -5214,7 +5222,7 @@
       "summary": "获取笔记详情（无水印）",
       "function": "get_note_detail",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 715,
+      "line": 730,
       "response_model": "NoteDetailResponse",
       "include_in_schema": true
     },
@@ -5230,7 +5238,7 @@
       "summary": "获取采集配置选项",
       "function": "get_options",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 282,
+      "line": 283,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5246,7 +5254,7 @@
       "summary": "获取支持的平台列表",
       "function": "get_platforms",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 276,
+      "line": 277,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5262,7 +5270,7 @@
       "summary": "搜索视频/图文素材",
       "function": "search_materials",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 291,
+      "line": 292,
       "response_model": "SearchResponse",
       "include_in_schema": true
     },
@@ -5278,7 +5286,7 @@
       "summary": "增强搜索（支持笔记/用户）",
       "function": "search_enhanced",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 445,
+      "line": 446,
       "response_model": "SearchResponse",
       "include_in_schema": true
     },
@@ -5294,7 +5302,7 @@
       "summary": "查询采集任务状态",
       "function": "get_task_status",
       "file": "backend/app/api/v1/crawler.py",
-      "line": 430,
+      "line": 431,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5310,7 +5318,7 @@
       "summary": "列出创作项目",
       "function": "list_projects",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 680,
+      "line": 695,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5326,7 +5334,7 @@
       "summary": "创建创作项目",
       "function": "create_project",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 711,
+      "line": 730,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5342,7 +5350,7 @@
       "summary": "从小说章节创建创作项目",
       "function": "create_from_novel",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 748,
+      "line": 767,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5374,7 +5382,7 @@
       "summary": "跨项目查询生成日志",
       "function": "list_generation_logs_global",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1997,
+      "line": 2024,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5390,7 +5398,7 @@
       "summary": "列出内容生产方案",
       "function": "list_production_profiles",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 732,
+      "line": 751,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5406,7 +5414,7 @@
       "summary": "获取创作项目详情",
       "function": "get_project",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 794,
+      "line": 813,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5422,7 +5430,7 @@
       "summary": "更新创作项目",
       "function": "update_project",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1078,
+      "line": 1095,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5438,7 +5446,7 @@
       "summary": "删除创作项目",
       "function": "delete_project",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1094,
+      "line": 1111,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5454,7 +5462,7 @@
       "summary": "列出项目素材关联",
       "function": "list_project_assets",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1930,
+      "line": 1957,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5470,7 +5478,7 @@
       "summary": "关联项目素材",
       "function": "link_project_asset",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2032,
+      "line": 2059,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5486,7 +5494,7 @@
       "summary": "获取项目画布状态",
       "function": "get_canvas",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2081,
+      "line": 2108,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5502,7 +5510,7 @@
       "summary": "保存项目画布状态",
       "function": "save_canvas",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2092,
+      "line": 2119,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5518,7 +5526,7 @@
       "summary": "跨章连续性检查（对比已锁定事实）",
       "function": "check_continuity",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2389,
+      "line": 2416,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5534,7 +5542,7 @@
       "summary": "保存项目内容包版本",
       "function": "save_content_package",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1532,
+      "line": 1558,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5550,7 +5558,7 @@
       "summary": "检测漫画页里的空白占位框（用于贴字时自动定位气泡）",
       "function": "detect_comic_page_blank_boxes",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1713,
+      "line": 1740,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5566,7 +5574,7 @@
       "summary": "给漫画页贴字（对白/旁白/拟声字）",
       "function": "overlay_comic_page_text",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1774,
+      "line": 1801,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5582,7 +5590,7 @@
       "summary": "只重跑一条内容单元",
       "function": "retry_content_package_item",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1493,
+      "line": 1518,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5598,7 +5606,7 @@
       "summary": "生成内容包平台输出",
       "function": "build_content_package_outputs",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1463,
+      "line": 1488,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5614,7 +5622,7 @@
       "summary": "一次生成项目内容包",
       "function": "plan_content_package",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1549,
+      "line": 1575,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5630,7 +5638,7 @@
       "summary": "列出项目阶段内容",
       "function": "list_contents",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1412,
+      "line": 1437,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5646,7 +5654,7 @@
       "summary": "保存项目阶段内容",
       "function": "update_content",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1442,
+      "line": 1467,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5662,7 +5670,7 @@
       "summary": "从正式正文建立叙事后处理状态",
       "function": "run_narrative_aftermath",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 926,
+      "line": 943,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5678,7 +5686,7 @@
       "summary": "从正文提取/入库结构化连续性候选",
       "function": "extract_continuity_candidates",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2282,
+      "line": 2309,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5694,7 +5702,7 @@
       "summary": "从正文提取连续性候选卡",
       "function": "extract_continuity_candidates",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1141,
+      "line": 1158,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5710,7 +5718,7 @@
       "summary": "段落级非破坏性重写（生成候选版本）",
       "function": "rewrite_paragraph",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2410,
+      "line": 2437,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5726,7 +5734,7 @@
       "summary": "保存项目文本为素材",
       "function": "save_project_content_as_asset",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2052,
+      "line": 2079,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5742,7 +5750,7 @@
       "summary": "列出连续性候选事实",
       "function": "list_continuity_candidates",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2256,
+      "line": 2283,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5758,7 +5766,7 @@
       "summary": "连续性事实上下文摘要（不进模型硬约束）",
       "function": "continuity_context_summary",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2371,
+      "line": 2398,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5774,7 +5782,7 @@
       "summary": "确认候选事实，写入 locked project_bible / world_asset",
       "function": "accept_continuity_candidate",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2307,
+      "line": 2334,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5790,7 +5798,7 @@
       "summary": "忽略候选事实",
       "function": "ignore_continuity_candidate",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2327,
+      "line": 2354,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5806,7 +5814,7 @@
       "summary": "合并候选事实到已有 project_bible / world_asset",
       "function": "merge_continuity_candidate",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2347,
+      "line": 2374,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5822,7 +5830,7 @@
       "summary": "导出创作项目 ZIP",
       "function": "export_project_zip",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1047,
+      "line": 1064,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5838,7 +5846,7 @@
       "summary": "两趟提取项目/小说角色",
       "function": "extract_project_characters",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 769,
+      "line": 788,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5854,7 +5862,7 @@
       "summary": "读取项目番茄绑定",
       "function": "get_fanqie_binding",
       "file": "backend/app/api/v1/creative_fanqie.py",
-      "line": 199,
+      "line": 198,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5870,7 +5878,7 @@
       "summary": "设置项目番茄绑定",
       "function": "set_fanqie_binding",
       "file": "backend/app/api/v1/creative_fanqie.py",
-      "line": 179,
+      "line": 178,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5886,7 +5894,7 @@
       "summary": "预检番茄章节发布",
       "function": "preview_fanqie_publish",
       "file": "backend/app/api/v1/creative_fanqie.py",
-      "line": 209,
+      "line": 208,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5902,7 +5910,7 @@
       "summary": "查询番茄发布记录",
       "function": "get_fanqie_publish_status",
       "file": "backend/app/api/v1/creative_fanqie.py",
-      "line": 238,
+      "line": 237,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5918,7 +5926,7 @@
       "summary": "为创作项目补充示例大纲、正文、脚本和分镜",
       "function": "fill_demo_data",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1111,
+      "line": 1128,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5934,7 +5942,7 @@
       "summary": "列出项目伏笔台账",
       "function": "list_foreshadowing",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 963,
+      "line": 980,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5950,7 +5958,7 @@
       "summary": "确认、推进、解决或忽略伏笔",
       "function": "decide_foreshadowing",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 981,
+      "line": 998,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5966,7 +5974,7 @@
       "summary": "生成单话细纲",
       "function": "generate_chapter_outline",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1234,
+      "line": 1254,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5982,7 +5990,7 @@
       "summary": "生成章节规划",
       "function": "generate_chapter_plan",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1172,
+      "line": 1190,
       "response_model": "",
       "include_in_schema": true
     },
@@ -5998,7 +6006,7 @@
       "summary": "生成章节正文",
       "function": "generate_novel_body",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1252,
+      "line": 1273,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6014,7 +6022,7 @@
       "summary": "生成故事大纲",
       "function": "generate_outline",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1154,
+      "line": 1171,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6030,7 +6038,7 @@
       "summary": "生成短剧脚本",
       "function": "generate_script",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1217,
+      "line": 1236,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6046,7 +6054,7 @@
       "summary": "生成分镜草稿",
       "function": "generate_storyboard",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1375,
+      "line": 1400,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6062,7 +6070,7 @@
       "summary": "列出项目生成日志",
       "function": "list_generation_logs",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1969,
+      "line": 1996,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6078,7 +6086,7 @@
       "summary": "AI 匹配脚本/分镜参考卡",
       "function": "match_reference_assets",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1394,
+      "line": 1419,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6094,7 +6102,7 @@
       "summary": "查询项目叙事关系图谱",
       "function": "get_narrative_graph",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1004,
+      "line": 1021,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6110,7 +6118,7 @@
       "summary": "配置并启动受控叙事自动推进",
       "function": "configure_narrative_autopilot",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 591,
+      "line": 606,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6126,7 +6134,7 @@
       "summary": "预览下一章叙事上下文包",
       "function": "preview_narrative_context",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 854,
+      "line": 871,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6142,7 +6150,7 @@
       "summary": "检查小说叙事数据健康状态",
       "function": "get_narrative_health",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 843,
+      "line": 860,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6158,7 +6166,7 @@
       "summary": "按正式章节顺序重建叙事状态",
       "function": "rebuild_narrative_state",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 945,
+      "line": 962,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6174,7 +6182,7 @@
       "summary": "列出项目叙事运行记录",
       "function": "list_narrative_runs",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 549,
+      "line": 564,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6190,7 +6198,7 @@
       "summary": "创建后台叙事批次运行",
       "function": "create_narrative_batch_run",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 566,
+      "line": 581,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6206,7 +6214,7 @@
       "summary": "控制叙事批次运行",
       "function": "control_narrative_run",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 623,
+      "line": 638,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6222,7 +6230,7 @@
       "summary": "读取创作导演生产计划",
       "function": "get_production_plan",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 811,
+      "line": 828,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6238,7 +6246,7 @@
       "summary": "保存创作导演生产计划新版本",
       "function": "save_production_plan",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 826,
+      "line": 843,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6254,7 +6262,7 @@
       "summary": "保存章节到番茄草稿",
       "function": "publish_to_fanqie",
       "file": "backend/app/api/v1/creative_fanqie.py",
-      "line": 125,
+      "line": 124,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6270,7 +6278,7 @@
       "summary": "按中文要求微调章节正文",
       "function": "refine_novel_body",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1270,
+      "line": 1292,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6286,7 +6294,7 @@
       "summary": "只重生成单话细纲场景",
       "function": "regenerate_chapter_outline_scenes",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1911,
+      "line": 1938,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6302,7 +6310,7 @@
       "summary": "Run creative project production pipeline",
       "function": "run_pipeline",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1190,
+      "line": 1209,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6318,7 +6326,7 @@
       "summary": "拆分漫画页",
       "function": "split_comic_pages",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1352,
+      "line": 1377,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6334,7 +6342,7 @@
       "summary": "查看项目动态状态当前值",
       "function": "get_project_state",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 869,
+      "line": 886,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6350,7 +6358,7 @@
       "summary": "查看项目动态状态按章变化轨迹",
       "function": "get_project_state_timeline",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 881,
+      "line": 898,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6366,7 +6374,7 @@
       "summary": "同步大纲角色到角色库",
       "function": "sync_project_characters",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 2064,
+      "line": 2091,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6382,7 +6390,7 @@
       "summary": "从故事大纲同步项目圣经和世界资产",
       "function": "sync_project_bible",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1128,
+      "line": 1145,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6398,7 +6406,7 @@
       "summary": "读取项目视觉基准",
       "function": "get_visual_baseline",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1945,
+      "line": 1972,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6414,7 +6422,7 @@
       "summary": "设置项目视觉基准（一个项目一张，重设即替换）",
       "function": "set_visual_baseline",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1952,
+      "line": 1979,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6430,7 +6438,7 @@
       "summary": "清除项目视觉基准",
       "function": "clear_visual_baseline",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1963,
+      "line": 1990,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6478,7 +6486,7 @@
       "summary": "Promote writer-room prose to latest novel body",
       "function": "promote_writer_room_content",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1334,
+      "line": 1359,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6494,7 +6502,7 @@
       "summary": "Run selected novel writer-room steps",
       "function": "run_writer_room",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1305,
+      "line": 1329,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6510,7 +6518,7 @@
       "summary": "Run one novel writer-room step",
       "function": "run_writer_room_step",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 1287,
+      "line": 1310,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6526,7 +6534,7 @@
       "summary": "检查写作阶段前置条件",
       "function": "get_writing_preflight",
       "file": "backend/app/api/v1/creative_projects.py",
-      "line": 909,
+      "line": 926,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6654,7 +6662,7 @@
       "summary": "封面图代理（弃用，请使用 /api/v1/proxy/image）",
       "function": "cover_proxy",
       "file": "backend/app/api/v1/download.py",
-      "line": 2125,
+      "line": 2182,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6670,7 +6678,7 @@
       "summary": "通过 yt-dlp 下载视频（返回文件流）",
       "function": "download_video",
       "file": "backend/app/api/v1/download.py",
-      "line": 1552,
+      "line": 1554,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6686,7 +6694,7 @@
       "summary": "下载图集图片到本地",
       "function": "download_images",
       "file": "backend/app/api/v1/download.py",
-      "line": 2156,
+      "line": 2213,
       "response_model": "DownloadImagesResponse",
       "include_in_schema": true
     },
@@ -6699,10 +6707,10 @@
       "tags": [
         "Download"
       ],
-      "summary": "打开文件夹并选中文件（容器环境改为返回宿主机路径）",
+      "summary": "打开文件夹并选中文件（Windows/macOS/桌面 Linux）",
       "function": "open_folder",
       "file": "backend/app/api/v1/download.py",
-      "line": 2114,
+      "line": 2122,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6718,7 +6726,7 @@
       "summary": "解析视频链接",
       "function": "parse_download_url",
       "file": "backend/app/api/v1/download.py",
-      "line": 519,
+      "line": 520,
       "response_model": "ParseResponse",
       "include_in_schema": true
     },
@@ -6734,7 +6742,7 @@
       "summary": "列出未完成的下载（可续传）",
       "function": "list_resumable",
       "file": "backend/app/api/v1/download.py",
-      "line": 1088,
+      "line": 1090,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6750,7 +6758,7 @@
       "summary": "删除未完成的下载记录",
       "function": "delete_resumable_download",
       "file": "backend/app/api/v1/download.py",
-      "line": 1148,
+      "line": 1150,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6766,7 +6774,7 @@
       "summary": "续传未完成的下载",
       "function": "resume_download",
       "file": "backend/app/api/v1/download.py",
-      "line": 1182,
+      "line": 1184,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6782,7 +6790,7 @@
       "summary": "创建下载任务（后台，后台轮询）",
       "function": "create_download_task",
       "file": "backend/app/api/v1/download.py",
-      "line": 2058,
+      "line": 2066,
       "response_model": "",
       "include_in_schema": true
     },
@@ -6798,7 +6806,7 @@
       "summary": "查询下载任务状态",
       "function": "get_download_task",
       "file": "backend/app/api/v1/download.py",
-      "line": 2090,
+      "line": 2098,
       "response_model": "",
       "include_in_schema": true
     },
@@ -7310,7 +7318,7 @@
       "summary": "",
       "function": "add_image_watermark_api",
       "file": "backend/app/api/v1/image_editor.py",
-      "line": 79,
+      "line": 80,
       "response_model": "",
       "include_in_schema": true
     },
@@ -7326,7 +7334,7 @@
       "summary": "",
       "function": "add_text_watermark_api",
       "file": "backend/app/api/v1/image_editor.py",
-      "line": 16,
+      "line": 17,
       "response_model": "",
       "include_in_schema": true
     },
@@ -7454,7 +7462,7 @@
       "summary": "可用图像后端列表",
       "function": "list_backends",
       "file": "backend/app/api/v1/images.py",
-      "line": 564,
+      "line": 567,
       "response_model": "ImageBackendsResponse",
       "include_in_schema": true
     },
@@ -7470,7 +7478,7 @@
       "summary": "生成图片",
       "function": "generate_image",
       "file": "backend/app/api/v1/images.py",
-      "line": 848,
+      "line": 858,
       "response_model": "ImageResponse",
       "include_in_schema": true
     },
@@ -7486,7 +7494,7 @@
       "summary": "批量生成多平台图片",
       "function": "batch_generate_endpoint",
       "file": "backend/app/api/v1/images.py",
-      "line": 1924,
+      "line": 1949,
       "response_model": "BatchGenerateResponse",
       "include_in_schema": true
     },
@@ -7502,7 +7510,7 @@
       "summary": "单张图片重生成",
       "function": "batch_retry_endpoint",
       "file": "backend/app/api/v1/images.py",
-      "line": 1855,
+      "line": 1880,
       "response_model": "BatchRetryResponse",
       "include_in_schema": true
     },
@@ -7518,7 +7526,7 @@
       "summary": "多主题批量生成",
       "function": "batch_topics_generate_endpoint",
       "file": "backend/app/api/v1/images.py",
-      "line": 1961,
+      "line": 1986,
       "response_model": "BatchTopicGenerateResponse",
       "include_in_schema": true
     },
@@ -7534,7 +7542,7 @@
       "summary": "多平台大纲生成",
       "function": "generate_outline_endpoint",
       "file": "backend/app/api/v1/images.py",
-      "line": 1791,
+      "line": 1816,
       "response_model": "GenerateOutlineResponse",
       "include_in_schema": true
     },
@@ -7646,7 +7654,7 @@
       "summary": "用 LLM 优化生图提示词",
       "function": "optimize_prompt",
       "file": "backend/app/api/v1/images.py",
-      "line": 777,
+      "line": 787,
       "response_model": "ImagePromptOptimizeResponse",
       "include_in_schema": true
     },
@@ -7662,7 +7670,7 @@
       "summary": "可用平台/Prompt 模板列表",
       "function": "list_platform_templates",
       "file": "backend/app/api/v1/images.py",
-      "line": 1662,
+      "line": 1687,
       "response_model": "dict",
       "include_in_schema": true
     },
@@ -7678,7 +7686,7 @@
       "summary": "新增平台模板",
       "function": "create_platform_template",
       "file": "backend/app/api/v1/images.py",
-      "line": 1693,
+      "line": 1718,
       "response_model": "dict",
       "include_in_schema": true
     },
@@ -7694,7 +7702,7 @@
       "summary": "更新平台模板",
       "function": "update_platform_template",
       "file": "backend/app/api/v1/images.py",
-      "line": 1723,
+      "line": 1748,
       "response_model": "dict",
       "include_in_schema": true
     },
@@ -7710,7 +7718,7 @@
       "summary": "删除平台模板",
       "function": "delete_platform_template",
       "file": "backend/app/api/v1/images.py",
-      "line": 1761,
+      "line": 1786,
       "response_model": "dict",
       "include_in_schema": true
     },
@@ -7726,7 +7734,7 @@
       "summary": "预览真正会发送的完整生图提示词（含系统自动拼接部分）",
       "function": "preview_image_prompt",
       "file": "backend/app/api/v1/images.py",
-      "line": 716,
+      "line": 726,
       "response_model": "ImagePromptPreviewResponse",
       "include_in_schema": true
     },
@@ -7742,7 +7750,7 @@
       "summary": "反推参考图的生图提示词（复现整图 / 借画风 / 借构图，vision LLM）",
       "function": "reverse_prompt",
       "file": "backend/app/api/v1/images.py",
-      "line": 818,
+      "line": 828,
       "response_model": "ImageReversePromptResponse",
       "include_in_schema": true
     },
@@ -7758,7 +7766,7 @@
       "summary": "轮询图像生成任务",
       "function": "poll_image_task",
       "file": "backend/app/api/v1/images.py",
-      "line": 1200,
+      "line": 1219,
       "response_model": "ImageResponse",
       "include_in_schema": true
     },
@@ -8030,7 +8038,7 @@
       "summary": "列出 Live2D 模型",
       "function": "list_models",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 738,
+      "line": 742,
       "response_model": "Live2DModelListResponse",
       "include_in_schema": true
     },
@@ -8046,7 +8054,7 @@
       "summary": "创建 Live2D 模型（上传图片）",
       "function": "create_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 632,
+      "line": 636,
       "response_model": "Live2DModelResponse",
       "include_in_schema": true
     },
@@ -8062,7 +8070,7 @@
       "summary": "列出 API 密钥",
       "function": "list_api_keys",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 324,
+      "line": 328,
       "response_model": "ApiKeyListResponse",
       "include_in_schema": true
     },
@@ -8078,7 +8086,7 @@
       "summary": "创建 API 密钥",
       "function": "create_api_key",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 379,
+      "line": 383,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8094,7 +8102,7 @@
       "summary": "获取 API 密钥详情",
       "function": "get_api_key",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 431,
+      "line": 435,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8110,7 +8118,7 @@
       "summary": "更新 API 密钥",
       "function": "update_api_key",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 457,
+      "line": 461,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8126,7 +8134,7 @@
       "summary": "删除 API 密钥",
       "function": "delete_api_key",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 505,
+      "line": 509,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8142,7 +8150,7 @@
       "summary": "测试 API 密钥",
       "function": "test_api_key",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 520,
+      "line": 524,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8158,7 +8166,7 @@
       "summary": "获取所有批量队列",
       "function": "list_batch_queues",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2652,
+      "line": 2663,
       "response_model": "BatchQueueListResponse",
       "include_in_schema": true
     },
@@ -8174,7 +8182,7 @@
       "summary": "创建批量处理队列",
       "function": "create_batch_queue",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2635,
+      "line": 2646,
       "response_model": "BatchQueueResponse",
       "include_in_schema": true
     },
@@ -8190,7 +8198,7 @@
       "summary": "获取队列详情",
       "function": "get_batch_queue",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2664,
+      "line": 2675,
       "response_model": "BatchQueueResponse",
       "include_in_schema": true
     },
@@ -8206,7 +8214,7 @@
       "summary": "删除批量队列",
       "function": "delete_batch_queue",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2810,
+      "line": 2821,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8222,7 +8230,7 @@
       "summary": "取消批量队列",
       "function": "cancel_batch_queue",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2795,
+      "line": 2806,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8238,7 +8246,7 @@
       "summary": "启动批量队列处理",
       "function": "start_batch_queue",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2688,
+      "line": 2699,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8254,7 +8262,7 @@
       "summary": "获取队列统计",
       "function": "get_batch_queue_stats",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2676,
+      "line": 2687,
       "response_model": "BatchQueueStatsResponse",
       "include_in_schema": true
     },
@@ -8270,7 +8278,7 @@
       "summary": "获取可选角色列表",
       "function": "get_characters_for_live2d",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2336,
+      "line": 2340,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8286,7 +8294,7 @@
       "summary": "获取处理模式配置",
       "function": "get_processing_modes",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 254,
+      "line": 258,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8302,7 +8310,7 @@
       "summary": "更新处理模式配置",
       "function": "update_processing_modes",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 297,
+      "line": 301,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8318,7 +8326,7 @@
       "summary": "从素材库图片创建 Live2D 模型",
       "function": "create_from_asset",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 700,
+      "line": 704,
       "response_model": "Live2DModelResponse",
       "include_in_schema": true
     },
@@ -8334,7 +8342,7 @@
       "summary": "从角色创建 Live2D 模型",
       "function": "create_from_character",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2438,
+      "line": 2449,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8350,7 +8358,7 @@
       "summary": "获取状态选项",
       "function": "get_status_options",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 242,
+      "line": 246,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8366,7 +8374,7 @@
       "summary": "获取风格模式选项",
       "function": "get_style_options",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 234,
+      "line": 238,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8382,7 +8390,7 @@
       "summary": "获取动作预设列表",
       "function": "get_motion_presets",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2222,
+      "line": 2226,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8398,7 +8406,7 @@
       "summary": "获取指定动作预设",
       "function": "get_motion_preset",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2262,
+      "line": 2266,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8414,7 +8422,7 @@
       "summary": "获取 Live2D 模型详情",
       "function": "get_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 795,
+      "line": 799,
       "response_model": "Live2DModelResponse",
       "include_in_schema": true
     },
@@ -8430,7 +8438,7 @@
       "summary": "更新 Live2D 模型",
       "function": "update_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 807,
+      "line": 811,
       "response_model": "Live2DModelResponse",
       "include_in_schema": true
     },
@@ -8446,7 +8454,7 @@
       "summary": "删除 Live2D 模型",
       "function": "delete_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 840,
+      "line": 844,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8462,7 +8470,7 @@
       "summary": "获取模型关联的角色",
       "function": "get_model_character",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2373,
+      "line": 2377,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8478,7 +8486,7 @@
       "summary": "下载模型文件",
       "function": "download_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1736,
+      "line": 1740,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8494,7 +8502,7 @@
       "summary": "导出 YLCraft 角色配置包",
       "function": "export_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1656,
+      "line": 1660,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8510,7 +8518,7 @@
       "summary": "AI 遮挡补全",
       "function": "inpaint_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1297,
+      "line": 1301,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8526,7 +8534,7 @@
       "summary": "关联角色到模型",
       "function": "link_character_to_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2397,
+      "line": 2401,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8542,7 +8550,7 @@
       "summary": "获取口型动画",
       "function": "get_lip_sync",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2194,
+      "line": 2198,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8558,7 +8566,7 @@
       "summary": "生成口型动画",
       "function": "generate_lip_sync",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2116,
+      "line": 2120,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8574,7 +8582,7 @@
       "summary": "预留：自动生成网格（未实现）",
       "function": "generate_mesh",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1568,
+      "line": 1572,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8590,7 +8598,7 @@
       "summary": "生成待机动作",
       "function": "generate_motion",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1592,
+      "line": 1596,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8606,7 +8614,7 @@
       "summary": "预留：配置物理模拟（未实现）",
       "function": "configure_physics",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1580,
+      "line": 1584,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8622,7 +8630,7 @@
       "summary": "一键生成流水线",
       "function": "run_pipeline",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1797,
+      "line": 1801,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8638,7 +8646,7 @@
       "summary": "应用动作预设到模型",
       "function": "apply_motion_preset",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 2291,
+      "line": 2295,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8654,7 +8662,7 @@
       "summary": "AI 抠图（去除背景）",
       "function": "rembg_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 861,
+      "line": 865,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8670,7 +8678,7 @@
       "summary": "自动骨骼绑定",
       "function": "rig_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1310,
+      "line": 1314,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8686,7 +8694,7 @@
       "summary": "更新表情",
       "function": "update_expression",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1484,
+      "line": 1488,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8702,7 +8710,7 @@
       "summary": "更新视线跟踪",
       "function": "update_eye_tracking",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1530,
+      "line": 1534,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8718,7 +8726,7 @@
       "summary": "获取绑骨状态",
       "function": "get_rigging_state",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1443,
+      "line": 1447,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8734,7 +8742,7 @@
       "summary": "AI 图像分割（自动分层）",
       "function": "segment_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1149,
+      "line": 1153,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8750,7 +8758,7 @@
       "summary": "风格转换（真人转二次元）",
       "function": "style_transfer_model",
       "file": "backend/app/api/v1/live2d.py",
-      "line": 1003,
+      "line": 1007,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8782,7 +8790,7 @@
       "summary": "LLM 对话",
       "function": "chat",
       "file": "backend/app/api/v1/llm.py",
-      "line": 162,
+      "line": 169,
       "response_model": "ChatResponse",
       "include_in_schema": true
     },
@@ -8878,7 +8886,7 @@
       "summary": "Configured 3D connectors (generation / rigging)",
       "function": "list_model3d_backends",
       "file": "backend/app/api/v1/model3d_workspace.py",
-      "line": 267,
+      "line": 266,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8894,7 +8902,7 @@
       "summary": "Submit configured image-to-3D task",
       "function": "generate_model3d",
       "file": "backend/app/api/v1/model3d_workspace.py",
-      "line": 279,
+      "line": 278,
       "response_model": "Model3DTaskResponse",
       "include_in_schema": true
     },
@@ -8910,7 +8918,7 @@
       "summary": "Durable 3D workspace history",
       "function": "model3d_history",
       "file": "backend/app/api/v1/model3d_workspace.py",
-      "line": 427,
+      "line": 426,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8926,7 +8934,7 @@
       "summary": "通用动作库：把另一个模型的动作套到目标模型上",
       "function": "retarget_model3d",
       "file": "backend/app/api/v1/model3d_workspace.py",
-      "line": 805,
+      "line": 804,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8942,7 +8950,7 @@
       "summary": "Submit auto-rigging task (skeleton-only or preset motion)",
       "function": "rig_model3d",
       "file": "backend/app/api/v1/model3d_workspace.py",
-      "line": 548,
+      "line": 547,
       "response_model": "Model3DTaskResponse",
       "include_in_schema": true
     },
@@ -8958,7 +8966,7 @@
       "summary": "Poll image-to-3D task",
       "function": "poll_model3d_task",
       "file": "backend/app/api/v1/model3d_workspace.py",
-      "line": 353,
+      "line": 352,
       "response_model": "Model3DTaskResponse",
       "include_in_schema": true
     },
@@ -9326,7 +9334,7 @@
       "summary": "",
       "function": "add_to_bookshelf",
       "file": "backend/app/api/v1/novels.py",
-      "line": 550,
+      "line": 551,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9342,7 +9350,7 @@
       "summary": "",
       "function": "get_bookshelf_item",
       "file": "backend/app/api/v1/novels.py",
-      "line": 699,
+      "line": 700,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9358,7 +9366,7 @@
       "summary": "",
       "function": "get_catalog",
       "file": "backend/app/api/v1/novels.py",
-      "line": 508,
+      "line": 509,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9374,7 +9382,7 @@
       "summary": "",
       "function": "get_chapter_content",
       "file": "backend/app/api/v1/novels.py",
-      "line": 570,
+      "line": 571,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9390,7 +9398,7 @@
       "summary": "",
       "function": "download_chapters",
       "file": "backend/app/api/v1/novels.py",
-      "line": 720,
+      "line": 721,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9406,7 +9414,7 @@
       "summary": "停止小说下载任务",
       "function": "cancel_novel_download",
       "file": "backend/app/api/v1/novels.py",
-      "line": 951,
+      "line": 958,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9422,7 +9430,7 @@
       "summary": "",
       "function": "get_local_chapter",
       "file": "backend/app/api/v1/novels.py",
-      "line": 614,
+      "line": 615,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9438,7 +9446,7 @@
       "summary": "",
       "function": "sync_local_chapters",
       "file": "backend/app/api/v1/novels.py",
-      "line": 643,
+      "line": 644,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9454,7 +9462,7 @@
       "summary": "",
       "function": "search_novels",
       "file": "backend/app/api/v1/novels.py",
-      "line": 485,
+      "line": 486,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9470,7 +9478,7 @@
       "summary": "",
       "function": "get_source_catalog",
       "file": "backend/app/api/v1/novels.py",
-      "line": 988,
+      "line": 1002,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9486,7 +9494,7 @@
       "summary": "",
       "function": "get_sources",
       "file": "backend/app/api/v1/novels.py",
-      "line": 971,
+      "line": 985,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9502,7 +9510,7 @@
       "summary": "列出所有平台连接",
       "function": "list_connections",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 141,
+      "line": 148,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9518,7 +9526,7 @@
       "summary": "创建平台连接",
       "function": "create_connection",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 169,
+      "line": 176,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9534,7 +9542,7 @@
       "summary": "获取支持的平台列表",
       "function": "get_supported_platforms",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 116,
+      "line": 117,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9550,7 +9558,7 @@
       "summary": "获取连接详情",
       "function": "get_connection",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 154,
+      "line": 161,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9566,7 +9574,7 @@
       "summary": "更新平台连接",
       "function": "update_connection",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 186,
+      "line": 193,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9582,7 +9590,7 @@
       "summary": "删除平台连接",
       "function": "delete_connection",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 203,
+      "line": 210,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9598,7 +9606,7 @@
       "summary": "获取 Netscape 格式 Cookie",
       "function": "get_cookie_content",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 421,
+      "line": 428,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9614,7 +9622,7 @@
       "summary": "保存 Netscape 格式 Cookie",
       "function": "save_cookie_content",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 447,
+      "line": 454,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9630,7 +9638,7 @@
       "summary": "停用连接（风控冷却等）",
       "function": "disable_connection",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 218,
+      "line": 225,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9646,7 +9654,7 @@
       "summary": "启用连接（恢复使用）",
       "function": "enable_connection",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 275,
+      "line": 282,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9662,7 +9670,7 @@
       "summary": "通过指定平台连接发布内容",
       "function": "publish_content",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 363,
+      "line": 370,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9678,7 +9686,7 @@
       "summary": "测试连接有效性",
       "function": "test_connection",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 308,
+      "line": 315,
       "response_model": "",
       "include_in_schema": true
     },
@@ -9694,7 +9702,7 @@
       "summary": "标记为已使用",
       "function": "mark_used",
       "file": "backend/app/api/v1/platforms.py",
-      "line": 322,
+      "line": 329,
       "response_model": "",
       "include_in_schema": true
     },
@@ -10292,6 +10300,198 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/puppet-motion",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "列出木偶动图项目",
+      "function": "list_projects",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 249,
+      "response_model": "PuppetProjectListResponse",
+      "include_in_schema": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/puppet-motion",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "创建木偶动图项目（上传场照）",
+      "function": "create_project",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 202,
+      "response_model": "PuppetProjectResponse",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/puppet-motion/connectors",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/connectors",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "可选连接器（视觉分析 LLM / 拆图图像模型）",
+      "function": "get_connectors",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 192,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/puppet-motion/presets",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/presets",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "获取部位类别与动效预设",
+      "function": "get_presets",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 181,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/puppet-motion/{project_id}",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "获取木偶动图项目详情",
+      "function": "get_project",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 270,
+      "response_model": "PuppetProjectResponse",
+      "include_in_schema": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/puppet-motion/{project_id}",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "删除木偶动图项目",
+      "function": "delete_project",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 277,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/puppet-motion/{project_id}/calibration",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}/calibration",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "更新对位校准（每层 x/y/缩放/旋转/锚点）",
+      "function": "update_calibration",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 416,
+      "response_model": "PuppetProjectResponse",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/puppet-motion/{project_id}/file/{rel_path:path}",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}/file/{rel_path:path}",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "访问项目文件（原图 / 底图 / 透明零件 / 蒙版 / 原始返回 / 导出产物）",
+      "function": "get_project_file",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 501,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/puppet-motion/{project_id}/motion",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}/motion",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "更新动效配置",
+      "function": "update_motion",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 399,
+      "response_model": "PuppetProjectResponse",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/puppet-motion/{project_id}/output/{kind}",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}/output/{kind}",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "下载导出产物（gif/webp/mp4）",
+      "function": "download_output",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 522,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/puppet-motion/{project_id}/render",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}/render",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "合成动图（接收前端渲染帧）",
+      "function": "render_project",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 433,
+      "response_model": "PuppetProjectResponse",
+      "include_in_schema": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/puppet-motion/{project_id}/split",
+      "router": "puppet_motion",
+      "prefix": "/api/v1/puppet-motion",
+      "local_path": "/{project_id}/split",
+      "tags": [
+        "木偶动图"
+      ],
+      "summary": "AI 拆层（逐层 RGBA 透明零件 + 补全干净底图）",
+      "function": "split_project",
+      "file": "backend/app/api/v1/puppet_motion.py",
+      "line": 290,
+      "response_model": "PuppetProjectResponse",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/reader/asset",
       "router": "reader",
       "prefix": "/api/v1/reader",
@@ -10302,7 +10502,7 @@
       "summary": "读取本地文档图片资源",
       "function": "read_local_document_asset",
       "file": "backend/app/api/v1/reader.py",
-      "line": 124,
+      "line": 127,
       "response_model": "",
       "include_in_schema": true
     },
@@ -10318,7 +10518,7 @@
       "summary": "浏览下载目录中的可阅读文件",
       "function": "browse_local_documents",
       "file": "backend/app/api/v1/reader.py",
-      "line": 82,
+      "line": 85,
       "response_model": "ReaderBrowseResponse",
       "include_in_schema": true
     },
@@ -10334,7 +10534,7 @@
       "summary": "删除下载目录内的本地文档或文件夹",
       "function": "delete_local_document",
       "file": "backend/app/api/v1/reader.py",
-      "line": 115,
+      "line": 118,
       "response_model": "ReaderDeleteResponse",
       "include_in_schema": true
     },
@@ -10350,7 +10550,7 @@
       "summary": "读取本地下载文档用于预览",
       "function": "read_local_document",
       "file": "backend/app/api/v1/reader.py",
-      "line": 94,
+      "line": 97,
       "response_model": "ReaderFileResponse",
       "include_in_schema": true
     },
@@ -10366,7 +10566,7 @@
       "summary": "读取多个本地下载文档用于合集预览",
       "function": "read_local_documents",
       "file": "backend/app/api/v1/reader.py",
-      "line": 106,
+      "line": 109,
       "response_model": "ReaderFileResponse",
       "include_in_schema": true
     },
@@ -10478,7 +10678,7 @@
       "summary": "获取系统设置",
       "function": "get_all_settings",
       "file": "backend/app/api/v1/settings.py",
-      "line": 231,
+      "line": 241,
       "response_model": "SettingsResponse",
       "include_in_schema": true
     },
@@ -10494,7 +10694,7 @@
       "summary": "批量更新设置",
       "function": "update_all_settings",
       "file": "backend/app/api/v1/settings.py",
-      "line": 268,
+      "line": 286,
       "response_model": "SettingsResponse",
       "include_in_schema": true
     },
@@ -10510,7 +10710,7 @@
       "summary": "获取下载保存路径",
       "function": "get_download_path",
       "file": "backend/app/api/v1/settings.py",
-      "line": 359,
+      "line": 389,
       "response_model": "DownloadPathResponse",
       "include_in_schema": true
     },
@@ -10526,7 +10726,7 @@
       "summary": "获取 FFmpeg 路径",
       "function": "get_ffmpeg",
       "file": "backend/app/api/v1/settings.py",
-      "line": 366,
+      "line": 396,
       "response_model": "FFmpegPathResponse",
       "include_in_schema": true
     },
@@ -10542,7 +10742,7 @@
       "summary": "获取所有存储路径",
       "function": "get_all_storage_paths",
       "file": "backend/app/api/v1/settings.py",
-      "line": 330,
+      "line": 354,
       "response_model": "StoragePathsResponse",
       "include_in_schema": true
     },
@@ -10558,7 +10758,7 @@
       "summary": "列出故事列表",
       "function": "list_stories",
       "file": "backend/app/api/v1/story.py",
-      "line": 307,
+      "line": 308,
       "response_model": "StoryListResponse",
       "include_in_schema": true
     },
@@ -10574,7 +10774,7 @@
       "summary": "保存角色到角色库",
       "function": "save_characters",
       "file": "backend/app/api/v1/story.py",
-      "line": 136,
+      "line": 137,
       "response_model": "dict",
       "include_in_schema": true
     },
@@ -10590,7 +10790,7 @@
       "summary": "生成故事结构",
       "function": "generate_story",
       "file": "backend/app/api/v1/story.py",
-      "line": 83,
+      "line": 84,
       "response_model": "StoryGenerateResponse",
       "include_in_schema": true
     },
@@ -10606,7 +10806,7 @@
       "summary": "生成角色肖像",
       "function": "generate_portrait",
       "file": "backend/app/api/v1/story.py",
-      "line": 193,
+      "line": 194,
       "response_model": "dict",
       "include_in_schema": true
     },
@@ -10622,7 +10822,7 @@
       "summary": "获取故事详情",
       "function": "get_story",
       "file": "backend/app/api/v1/story.py",
-      "line": 261,
+      "line": 262,
       "response_model": "dict",
       "include_in_schema": true
     },
@@ -10638,7 +10838,7 @@
       "summary": "拆分分镜",
       "function": "split_storyboard",
       "file": "backend/app/api/v1/storyboard.py",
-      "line": 271,
+      "line": 273,
       "response_model": "StoryboardSplitResponse",
       "include_in_schema": true
     },
@@ -11022,7 +11222,7 @@
       "summary": "任务列表",
       "function": "list_tasks",
       "file": "backend/app/api/v1/tasks.py",
-      "line": 918,
+      "line": 913,
       "response_model": "TaskListResponse",
       "include_in_schema": true
     },
@@ -11038,7 +11238,7 @@
       "summary": "任务统计",
       "function": "get_task_stats",
       "file": "backend/app/api/v1/tasks.py",
-      "line": 963,
+      "line": 958,
       "response_model": "TaskStatsResponse",
       "include_in_schema": true
     },
@@ -11054,7 +11254,7 @@
       "summary": "任务详情",
       "function": "get_task_detail",
       "file": "backend/app/api/v1/tasks.py",
-      "line": 1041,
+      "line": 1036,
       "response_model": "TaskDetailResponse",
       "include_in_schema": true
     },
@@ -11070,7 +11270,7 @@
       "summary": "删除任务",
       "function": "delete_task",
       "file": "backend/app/api/v1/tasks.py",
-      "line": 1250,
+      "line": 1245,
       "response_model": "TaskActionResponse",
       "include_in_schema": true
     },
@@ -11086,7 +11286,7 @@
       "summary": "取消任务",
       "function": "cancel_task",
       "file": "backend/app/api/v1/tasks.py",
-      "line": 1075,
+      "line": 1070,
       "response_model": "TaskActionResponse",
       "include_in_schema": true
     },
@@ -11102,7 +11302,7 @@
       "summary": "重试失败任务",
       "function": "retry_task",
       "file": "backend/app/api/v1/tasks.py",
-      "line": 1138,
+      "line": 1133,
       "response_model": "TaskRetryResponse",
       "include_in_schema": true
     },
@@ -11518,7 +11718,7 @@
       "summary": "创作者中心：账号总览（仅号主可见的运营数据）",
       "function": "get_creator_overview",
       "file": "backend/app/api/v1/users.py",
-      "line": 618,
+      "line": 619,
       "response_model": "",
       "include_in_schema": true
     },
@@ -11534,7 +11734,7 @@
       "summary": "创作者中心：作品列表（含完播率等深度指标）",
       "function": "get_creator_works",
       "file": "backend/app/api/v1/users.py",
-      "line": 743,
+      "line": 744,
       "response_model": "",
       "include_in_schema": true
     },
@@ -11550,7 +11750,7 @@
       "summary": "小红书创作服务平台：粉丝数据",
       "function": "get_xhs_creator_fans",
       "file": "backend/app/api/v1/users.py",
-      "line": 720,
+      "line": 721,
       "response_model": "",
       "include_in_schema": true
     },
@@ -11566,7 +11766,7 @@
       "summary": "小红书创作服务平台：账号总览",
       "function": "get_xhs_creator_overview",
       "file": "backend/app/api/v1/users.py",
-      "line": 677,
+      "line": 678,
       "response_model": "",
       "include_in_schema": true
     },
@@ -11582,7 +11782,7 @@
       "summary": "获取「正在关注」作品流（目前只有 X）",
       "function": "get_home_feed",
       "file": "backend/app/api/v1/users.py",
-      "line": 1015,
+      "line": 1016,
       "response_model": "UserLikesResponse",
       "include_in_schema": true
     },
@@ -11598,7 +11798,7 @@
       "summary": "获取我点赞过的内容（目前只有 X）",
       "function": "get_my_likes",
       "file": "backend/app/api/v1/users.py",
-      "line": 900,
+      "line": 901,
       "response_model": "UserLikesResponse",
       "include_in_schema": true
     },
@@ -11614,7 +11814,7 @@
       "summary": "获取自己账号的资料（抖音/小红书）",
       "function": "get_self_profile",
       "file": "backend/app/api/v1/users.py",
-      "line": 544,
+      "line": 545,
       "response_model": "UserProfileResponse",
       "include_in_schema": true
     },
@@ -11630,7 +11830,7 @@
       "summary": "获取用户资料（抖音/小红书）",
       "function": "get_user_profile",
       "file": "backend/app/api/v1/users.py",
-      "line": 786,
+      "line": 787,
       "response_model": "UserProfileResponse",
       "include_in_schema": true
     },
@@ -11646,7 +11846,7 @@
       "summary": "搜索用户（抖音/小红书）",
       "function": "search_users",
       "file": "backend/app/api/v1/users.py",
-      "line": 510,
+      "line": 511,
       "response_model": "UserSearchResponse",
       "include_in_schema": true
     },
@@ -11662,7 +11862,7 @@
       "summary": "获取用户作品列表（抖音/小红书/微博/X/B站）",
       "function": "get_user_videos",
       "file": "backend/app/api/v1/users.py",
-      "line": 823,
+      "line": 824,
       "response_model": "UserVideosResponse",
       "include_in_schema": true
     },
@@ -11822,7 +12022,7 @@
       "summary": "将已下载文章导入素材库",
       "function": "import_articles_to_assets",
       "file": "backend/app/api/v1/wechat_mp.py",
-      "line": 324,
+      "line": 329,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12238,7 +12438,7 @@
       "summary": "列出写作风格档案",
       "function": "list_style_profiles",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 57,
+      "line": 58,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12254,7 +12454,7 @@
       "summary": "创建写作风格档案草稿",
       "function": "create_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 69,
+      "line": 70,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12270,7 +12470,7 @@
       "summary": "从来源快照提取风格档案草稿（只出 draft，不自动激活）",
       "function": "extract_style_from_source",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 216,
+      "line": 217,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12286,7 +12486,7 @@
       "summary": "从 Markdown Skill 草稿导入风格档案（恒为 draft）",
       "function": "import_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 192,
+      "line": 193,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12302,7 +12502,7 @@
       "summary": "获取项目绑定的写作风格",
       "function": "list_project_style_profiles",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 86,
+      "line": 87,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12318,7 +12518,7 @@
       "summary": "绑定写作风格到项目",
       "function": "bind_project_style",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 94,
+      "line": 95,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12334,7 +12534,7 @@
       "summary": "解绑项目写作风格",
       "function": "unbind_project_style",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 103,
+      "line": 104,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12350,7 +12550,7 @@
       "summary": "审阅正文与已激活风格档案的偏差（只报告，不改正文）",
       "function": "review_prose_deviation",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 164,
+      "line": 165,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12366,7 +12566,7 @@
       "summary": "获取写作风格档案",
       "function": "get_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 109,
+      "line": 110,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12382,7 +12582,7 @@
       "summary": "编辑写作风格档案草稿",
       "function": "update_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 117,
+      "line": 118,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12398,7 +12598,7 @@
       "summary": "激活写作风格档案",
       "function": "activate_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 134,
+      "line": 135,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12414,7 +12614,7 @@
       "summary": "归档写作风格档案",
       "function": "archive_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 142,
+      "line": 143,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12430,7 +12630,7 @@
       "summary": "导出风格档案为 Markdown Skill 草稿",
       "function": "export_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 182,
+      "line": 183,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12446,7 +12646,7 @@
       "summary": "列出绑定了该风格档案的项目",
       "function": "list_profile_projects",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 78,
+      "line": 79,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12462,7 +12662,7 @@
       "summary": "取消归档（恢复为草稿）",
       "function": "restore_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 150,
+      "line": 151,
       "response_model": "",
       "include_in_schema": true
     },
@@ -12478,7 +12678,7 @@
       "summary": "审核写作风格档案",
       "function": "review_style_profile",
       "file": "backend/app/api/v1/writing_styles.py",
-      "line": 126,
+      "line": 127,
       "response_model": "",
       "include_in_schema": true
     },

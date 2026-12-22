@@ -7,10 +7,12 @@ YLCraft - Gemini Image Backend
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import mimetypes
 import re
 import time
+import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
@@ -95,7 +97,7 @@ class GeminiImageBackend:
             )
 
             latency_ms = (time.perf_counter() - start_time) * 1000
-            saved_paths = self._extract_and_save_images(response)
+            saved_paths = await self._extract_and_save_images(response)
 
             if not saved_paths:
                 text_parts: list[str] = []
@@ -170,7 +172,7 @@ class GeminiImageBackend:
             return mime
         return "image/png"
 
-    def _extract_and_save_images(self, response) -> list[str]:
+    async def _extract_and_save_images(self, response) -> list[str]:
         saved_paths: list[str] = []
         if not response.candidates:
             return saved_paths
@@ -190,7 +192,11 @@ class GeminiImageBackend:
                 # 明明出图了也会被判成"API 未返回图片数据"。
                 for url in re.findall(r"!\[[^\]]*\]\((https?://[^)\s]+)\)", part.text):
                     try:
-                        resp = httpx.get(url, follow_redirects=True, timeout=60)
+                        # 放线程池：同步 httpx.get 会阻塞事件循环，木偶拆层并发抠层时
+                        # 会把其他层的协程一起卡住。
+                        resp = await asyncio.to_thread(
+                            httpx.get, url, follow_redirects=True, timeout=60
+                        )
                         resp.raise_for_status()
                         mime_type = resp.headers.get("content-type", "image/jpeg").split(";")[0] or "image/jpeg"
                         local_path = self._save_image_bytes(
@@ -207,7 +213,8 @@ class GeminiImageBackend:
             self._save_dir.mkdir(parents=True, exist_ok=True)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             ext = self._ext_from_mime(mime_type)
-            filename = f"{timestamp}_gemini_{index}{ext}"
+            # 加 uuid 后缀：并发/重试时同一秒、同一 index 的两个响应不会互相覆盖
+            filename = f"{timestamp}_gemini_{index}_{uuid.uuid4().hex[:8]}{ext}"
             local_path = self._save_dir / filename
             local_path.write_bytes(img_bytes)
             return str(local_path)

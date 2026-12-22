@@ -541,6 +541,13 @@ def _register_routes():
     except Exception as e:
         _route_load_failed("live2d", e)
 
+    # 木偶动图路由（cos 场照 → 会动的循环动图；与 Live2D 皮套是两条线）
+    try:
+        from app.api.v1 import puppet_motion
+        app.include_router(puppet_motion.router, prefix="/api/v1/puppet-motion", tags=["木偶动图"])
+    except Exception as e:
+        _route_load_failed("puppet_motion", e)
+
     # ComfyUI 管理路由
     try:
         from app.api.v1 import comfyui
