@@ -37,7 +37,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlmodel import select, func, col
 
-from app.db.database import get_session
+from app.db.database import get_async_session as get_session
 
 logger = logging.getLogger("ylcraft.api.live2d")
 from app.db.models.live2d import (

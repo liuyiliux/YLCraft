@@ -273,6 +273,14 @@
       ]
     },
     {
+      "name": "live2d_parts",
+      "file": "backend/app/api/v1/live2d_parts.py",
+      "prefix": "/api/v1/live2d",
+      "tags": [
+        "Live2D 工厂"
+      ]
+    },
+    {
       "name": "puppet_motion",
       "file": "backend/app/api/v1/puppet_motion.py",
       "prefix": "/api/v1/puppet-motion",
@@ -8508,6 +8516,38 @@
     },
     {
       "method": "POST",
+      "path": "/api/v1/live2d/{model_id}/export-psd",
+      "router": "live2d_parts",
+      "prefix": "/api/v1/live2d",
+      "local_path": "/{model_id}/export-psd",
+      "tags": [
+        "Live2D 工厂"
+      ],
+      "summary": "导出规范分层 PSD + rig_hints + ZIP（给 Cubism Editor / PSD2Live）",
+      "function": "export_psd",
+      "file": "backend/app/api/v1/live2d_parts.py",
+      "line": 172,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/live2d/{model_id}/file/{rel_path:path}",
+      "router": "live2d_parts",
+      "prefix": "/api/v1/live2d",
+      "local_path": "/{model_id}/file/{rel_path:path}",
+      "tags": [
+        "Live2D 工厂"
+      ],
+      "summary": "访问 Live2D 拆层 / 导出产物",
+      "function": "get_model_file",
+      "file": "backend/app/api/v1/live2d_parts.py",
+      "line": 244,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "POST",
       "path": "/api/v1/live2d/{model_id}/inpaint",
       "router": "live2d",
       "prefix": "/api/v1/live2d",
@@ -8744,6 +8784,38 @@
       "file": "backend/app/api/v1/live2d.py",
       "line": 1153,
       "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/live2d/{model_id}/source",
+      "router": "live2d_parts",
+      "prefix": "/api/v1/live2d",
+      "local_path": "/{model_id}/source",
+      "tags": [
+        "Live2D 工厂"
+      ],
+      "summary": "访问 Live2D 模型原图（走 API，dev 下可用）",
+      "function": "get_source_file",
+      "file": "backend/app/api/v1/live2d_parts.py",
+      "line": 233,
+      "response_model": "",
+      "include_in_schema": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/live2d/{model_id}/split-parts",
+      "router": "live2d_parts",
+      "prefix": "/api/v1/live2d",
+      "local_path": "/{model_id}/split-parts",
+      "tags": [
+        "Live2D 工厂"
+      ],
+      "summary": "AI 拆层：拆出 Live2D 固定部位（后发/身体/脸部基底/前发/左右眼/嘴/眉）",
+      "function": "split_parts",
+      "file": "backend/app/api/v1/live2d_parts.py",
+      "line": 73,
+      "response_model": "Live2DModelResponse",
       "include_in_schema": true
     },
     {

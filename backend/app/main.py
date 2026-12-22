@@ -541,6 +541,13 @@ def _register_routes():
     except Exception as e:
         _route_load_failed("live2d", e)
 
+    # Live2D 皮套工作台（拆层 / PSD 导出 / 文件访问；与上面老实验接口同前缀）
+    try:
+        from app.api.v1 import live2d_parts
+        app.include_router(live2d_parts.router, prefix="/api/v1/live2d", tags=["Live2D 工厂"])
+    except Exception as e:
+        _route_load_failed("live2d_parts", e)
+
     # 木偶动图路由（cos 场照 → 会动的循环动图；与 Live2D 皮套是两条线）
     try:
         from app.api.v1 import puppet_motion

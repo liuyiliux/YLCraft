@@ -6,9 +6,9 @@
 
 ## Summary
 
-- Router mounts: 67
-- Endpoints: 762
-- Public schema endpoints: 761
+- Router mounts: 68
+- Endpoints: 766
+- Public schema endpoints: 765
 - Hidden compatibility endpoints: 1
 
 ## Router Mounts
@@ -57,6 +57,7 @@
 | `/api/v1/images` | Images | `images` | `backend/app/api/v1/images.py` |
 | `/api/v1/images` | Images | `motion_gif` | `backend/app/api/v1/motion_gif.py` |
 | `/api/v1/live2d` | Live2D Factory | `live2d` | `backend/app/api/v1/live2d.py` |
+| `/api/v1/live2d` | Live2D 工厂 | `live2d_parts` | `backend/app/api/v1/live2d_parts.py` |
 | `/api/v1/llm` | LLM | `llm` | `backend/app/api/v1/llm.py` |
 | `/api/v1/logs` | Logs | `logs` | `backend/app/api/v1/logs.py` |
 | `/api/v1/model-3d` | Image to 3D | `model3d_workspace` | `backend/app/api/v1/model3d_workspace.py` |
@@ -804,6 +805,15 @@
 | `GET` | `/api/v1/live2d/{model_id}/rigging/state` | 获取绑骨状态 | `get_rigging_state` | `backend/app/api/v1/live2d.py:1447` |
 | `POST` | `/api/v1/live2d/{model_id}/segment` | AI 图像分割（自动分层） | `segment_model` | `backend/app/api/v1/live2d.py:1153` |
 | `POST` | `/api/v1/live2d/{model_id}/style-transfer` | 风格转换（真人转二次元） | `style_transfer_model` | `backend/app/api/v1/live2d.py:1007` |
+
+### Live2D 工厂
+
+| Method | Path | Summary | Handler | Source |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/v1/live2d/{model_id}/export-psd` | 导出规范分层 PSD + rig_hints + ZIP（给 Cubism Editor / PSD2Live） | `export_psd` | `backend/app/api/v1/live2d_parts.py:172` |
+| `GET` | `/api/v1/live2d/{model_id}/file/{rel_path:path}` | 访问 Live2D 拆层 / 导出产物 | `get_model_file` | `backend/app/api/v1/live2d_parts.py:244` |
+| `GET` | `/api/v1/live2d/{model_id}/source` | 访问 Live2D 模型原图（走 API，dev 下可用） | `get_source_file` | `backend/app/api/v1/live2d_parts.py:233` |
+| `POST` | `/api/v1/live2d/{model_id}/split-parts` | AI 拆层：拆出 Live2D 固定部位（后发/身体/脸部基底/前发/左右眼/嘴/眉） | `split_parts` | `backend/app/api/v1/live2d_parts.py:73` |
 
 ### Logs
 
