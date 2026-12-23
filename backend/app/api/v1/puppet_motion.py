@@ -17,13 +17,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field
 from sqlmodel import col, func, select
 
 from app.core.error_envelope import internal_error
+from app.core.user_auth import AuthenticatedPrincipal, get_authenticated_principal_optional
 from app.db.database import get_async_session
 from app.db.models.puppet import PuppetProject, PuppetStatus
 from app.services.ai.tracking import ai_task
@@ -62,6 +63,7 @@ class SplitRequest(BaseModel):
     provider: Optional[str] = Field(default=None, description="指定图像连接器名称（默认自动挑 Banana 系）")
     vision_provider: Optional[str] = Field(default=None, description="指定视觉 LLM 连接器（默认自动挑支持视觉的）")
     base_provider: Optional[str] = Field(default=None, description="指定底图补全连接器（默认用拆图模型，被内容安全拦截时自动切 gpt-image-2 兜底）")
+    base_prompt_extra: Optional[str] = Field(default=None, description="底图提示词补充约束（最多 600 字，如强调保留某处细节）")
 
 
 class MotionUpdateRequest(BaseModel):
@@ -92,6 +94,7 @@ class PuppetProjectResponse(BaseModel):
     motion: dict[str, Any]
     calibration: dict[str, Any]
     outputs: dict[str, Any]
+    prompts: list[dict[str, Any]]
     created_at: datetime
     updated_at: datetime
 
@@ -145,6 +148,15 @@ def _outputs_payload(project: PuppetProject) -> dict[str, Any]:
     }
 
 
+def _prompts_payload(project: PuppetProject) -> list[dict[str, Any]]:
+    path = UPLOAD_ROOT / project.id / "raw" / "prompts.json"
+    if not path.is_file():
+        return []
+    data = _loads(path.read_text(encoding="utf-8", errors="replace"), {})
+    steps = data.get("steps") if isinstance(data, dict) else []
+    return [step for step in steps if isinstance(step, dict)] if isinstance(steps, list) else []
+
+
 def project_to_response(project: PuppetProject) -> PuppetProjectResponse:
     return PuppetProjectResponse(
         id=project.id,
@@ -163,6 +175,7 @@ def project_to_response(project: PuppetProject) -> PuppetProjectResponse:
         motion=_loads(project.motion_json, {}),
         calibration=_loads(project.calibration_json, {}),
         outputs=_outputs_payload(project),
+        prompts=_prompts_payload(project),
         created_at=project.created_at,
         updated_at=project.updated_at,
     )
@@ -315,6 +328,7 @@ async def split_project(project_id: str, body: Optional[SplitRequest] = None):
                 provider=(body.provider if body else None),
                 vision_provider=(body.vision_provider if body else None),
                 base_provider=(body.base_provider if body else None),
+                base_prompt_extra=(body.base_prompt_extra if body else None) or "",
             )
             task["result"] = {
                 "analysis_ok": bool(analysis.get("ok")),
@@ -532,3 +546,86 @@ async def download_output(project_id: str, kind: str):
         project = await _get_project_or_404(session, project_id)
         safe_name = (project.name or "puppet").replace("/", "_").replace("\\", "_")[:60]
     return FileResponse(path=str(path), media_type=media_type, filename=f"{safe_name}-动图.{kind}")
+
+
+class SaveAssetsRequest(BaseModel):
+    """把木偶动图产物保存到素材库（Asset Hub）。"""
+    include: list[str] = Field(
+        default_factory=lambda: ["source", "base", "parts", "output"],
+        description="要入库的产物类别：source / base / parts / output",
+    )
+
+
+@router.post("/{project_id}/save-to-assets", summary="把项目产物保存到素材库")
+async def save_to_assets(
+    project_id: str,
+    body: Optional[SaveAssetsRequest] = None,
+    principal: AuthenticatedPrincipal | None = Depends(get_authenticated_principal_optional),
+):
+    """把原图、干净底图、各透明零件、已导出动图导入 Asset Hub，返回入库结果。
+
+    复用资产中枢的 create_imported_file，带上谱系信息（来源 puppet-motion 项目），
+    让后续在素材库 / 创作画布 / 智能体里都能引用这些产物。
+    """
+    from app.core.resource_auth import principal_owner_user_id
+    from app.db.models.asset_hub import AssetType
+    from app.services.asset_hub import AssetHubFacade
+
+    owner = principal_owner_user_id(principal) if principal else None
+
+    async with get_async_session() as session:
+        project = await _get_project_or_404(session, project_id)
+        project_dir = UPLOAD_ROOT / project_id
+        include = set((body.include if body else None) or ["source", "base", "parts", "output"])
+
+        # 收集 (文件路径, 标题, 标签)
+        items: list[tuple[Path, str, list[str]]] = []
+        safe_name = (project.name or "木偶动图")[:60]
+
+        if "source" in include and project.source_image_path and Path(project.source_image_path).is_file():
+            items.append((Path(project.source_image_path), f"{safe_name}·原图", ["puppet-motion", "source"]))
+
+        if "base" in include and project.base_image_path and Path(project.base_image_path).is_file():
+            items.append((Path(project.base_image_path), f"{safe_name}·干净底图", ["puppet-motion", "base"]))
+
+        if "parts" in include:
+            layers = _loads(project.layers_json, [])
+            for layer in layers:
+                if layer.get("status") != "ok" or not layer.get("part_path"):
+                    continue
+                part_path = Path(layer["part_path"])
+                if part_path.is_file():
+                    label = layer.get("label") or layer.get("id") or "零件"
+                    items.append((part_path, f"{safe_name}·{label}", ["puppet-motion", "part"]))
+
+        if "output" in include:
+            for kind, (filename, _mime) in OUTPUT_MEDIA.items():
+                out_path = project_dir / "out" / filename
+                if out_path.is_file():
+                    items.append((out_path, f"{safe_name}·动图{kind.upper()}", ["puppet-motion", "output"]))
+                    break
+
+        facade = AssetHubFacade(session)
+        saved: list[dict[str, Any]] = []
+        failed: list[dict[str, str]] = []
+        for path, title, tags in items:
+            ext = path.suffix.lower()
+            asset_type = AssetType.VIDEO if ext in {".mp4", ".mov", ".webm"} else AssetType.IMAGE
+            try:
+                created = await facade.create_imported_file(
+                    file_path=str(path),
+                    title=title[:120],
+                    asset_type=asset_type,
+                    source="puppet-motion",
+                    source_url="",
+                    thumbnail_url="",
+                    metadata={"puppet_project_id": project_id, "origin": "puppet-motion"},
+                    tags=["puppet-motion"] + tags,
+                    owner_user_id=owner,
+                )
+                saved.append({"title": title, "asset_id": created.node_id, "asset_type": asset_type.value})
+            except Exception as exc:  # noqa: BLE001 - 单个产物失败不影响其它
+                logger.warning("[puppet] save-to-assets failed for %s: %s", title, exc)
+                failed.append({"title": title, "error": str(exc)[:200]})
+
+        return {"saved": saved, "failed": failed, "saved_count": len(saved)}

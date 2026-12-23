@@ -73,6 +73,15 @@ export interface PuppetOutputs {
   mp4_skipped_reason?: string
 }
 
+/** 拆层过程实际用到的每一步提示词（视觉分析 / 批量拆件 / 单层补抠 / 干净底图） */
+export interface PuppetPromptStep {
+  step: string
+  provider: string
+  prompt: string
+  ok: boolean
+  note?: string
+}
+
 export interface PuppetProject {
   id: string
   name: string
@@ -91,8 +100,15 @@ export interface PuppetProject {
   motion: PuppetMotion
   calibration?: PuppetCalibration
   outputs: PuppetOutputs
+  prompts: PuppetPromptStep[]
   created_at: string
   updated_at: string
+}
+
+export interface SavePuppetAssetsResult {
+  saved: { title: string; asset_id: string; asset_type: string }[]
+  failed: { title: string; error: string }[]
+  saved_count: number
 }
 
 export interface PuppetProjectList {
@@ -159,18 +175,38 @@ export async function getPuppetConnectors(): Promise<PuppetConnectors> {
 
 export async function splitPuppetProject(
   id: string,
-  opts?: { provider?: string; visionProvider?: string; baseProvider?: string },
+  opts?: {
+    provider?: string
+    visionProvider?: string
+    baseProvider?: string
+    basePromptExtra?: string
+  },
 ): Promise<PuppetProject> {
   const body: Record<string, string> = {}
   if (opts?.provider) body.provider = opts.provider
   if (opts?.visionProvider) body.vision_provider = opts.visionProvider
   if (opts?.baseProvider) body.base_provider = opts.baseProvider
+  if (opts?.basePromptExtra) body.base_prompt_extra = opts.basePromptExtra
   return parse<PuppetProject>(
     await fetch(`${BASE}/${id}/split`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+    }),
+  )
+}
+
+export async function savePuppetProjectToAssets(
+  id: string,
+  include: string[] = ['source', 'base', 'parts', 'output'],
+): Promise<SavePuppetAssetsResult> {
+  return parse<SavePuppetAssetsResult>(
+    await fetch(`${BASE}/${id}/save-to-assets`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ include }),
     }),
   )
 }

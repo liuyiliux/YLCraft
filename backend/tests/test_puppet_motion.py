@@ -1217,3 +1217,41 @@ def test_split_base_explicit_provider(tmp_path: Path, monkeypatch):
     ))
     assert base["status"] == "ok"
     assert base_providers == ["My-Custom-Base"]
+
+
+def test_split_records_prompts_and_supports_base_extra(tmp_path: Path):
+    """拆层把实际提示词落盘 raw/prompts.json，并支持底图补充词。"""
+    source_path = _prepare_source(tmp_path)
+    chat, _ = _fake_chat(_analysis_json(parts=[
+        {"id": "bangs", "kind": "hair", "label": "刘海", "description": "straight dark bangs"},
+    ]))
+    gen, calls = _scripted_generator(tmp_path)
+    out_dir = tmp_path / "out"
+    _layers, _analysis, base = asyncio.run(split_project_layers(
+        source_path=source_path,
+        output_dir=out_dir,
+        url_prefix="/api/v1/puppet-motion/prompt/file",
+        image_generator=gen,
+        chat_generator=chat,
+        native_alpha=True,
+        base_prompt_extra="Keep the collar embroidery unchanged",
+    ))
+    assert base["status"] == "ok"
+    base_prompt = next(p for p in calls if BASE_PROMPT_MARKER in p)
+    assert "Additional user instructions: Keep the collar embroidery unchanged" in base_prompt
+    prompts_file = out_dir / "raw" / "prompts.json"
+    assert prompts_file.is_file()
+    data = json.loads(prompts_file.read_text(encoding="utf-8"))
+    assert data["schema"] == "puppet-prompts-v1"
+    steps = data["steps"]
+    assert any(step["step"] == "视觉分析" for step in steps)
+    assert any(BASE_PROMPT_MARKER in step["prompt"] for step in steps)
+    assert all(step["ok"] for step in steps)
+
+
+def test_build_base_prompt_extra_truncated():
+    """底图补充词最多 600 字，避免超长注入。"""
+    prompt = build_base_prompt(["bangs"], extra="x" * 1000)
+    assert "Additional user instructions:" in prompt
+    assert "x" * 600 in prompt
+    assert "x" * 601 not in prompt

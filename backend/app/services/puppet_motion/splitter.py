@@ -550,17 +550,18 @@ def build_batch_layer_prompt(descriptions: Sequence[str]) -> str:
 BASE_PROMPT_MARKER = "Remove ONLY these foreground parts from the image"
 
 
-def build_base_prompt(part_descriptions: Sequence[str]) -> str:
+def build_base_prompt(part_descriptions: Sequence[str], extra: str = "") -> str:
     """干净底图提示词：把可动部位从原图分离掉并自然补全被挡区域（中性措辞，避免内容安全拦截）。
 
     实测要点：写「Use the reference photo as-is / Keep the character exactly as she is」，
     并逐一列出「Do not change any other pixel / face / eyes ...」，模型才会把全局画风漂移压到最低；
     不说 "Erase skin / extending neighbouring skin"，避免被判成编辑人体或着装。
+    `extra` 为页面追加的补充约束（最多 600 字）。
     """
     joined = "; ".join(
         f"({i + 1}) {_base_desc(desc)}" for i, desc in enumerate(part_descriptions)
     )
-    return (
+    prompt = (
         "Use the reference photo as-is and make a minimal local edit only. "
         f"{BASE_PROMPT_MARKER}: {joined}. "
         "Fill the vacated regions by naturally continuing the surrounding hair, clothing and background, "
@@ -571,6 +572,10 @@ def build_base_prompt(part_descriptions: Sequence[str]) -> str:
         "no beauty filter, no zoom, no crop, no relighting, no added elements. "
         "Output only the edited photo."
     )
+    extra = (extra or "").strip()[:600]
+    if extra:
+        prompt += f"\nAdditional user instructions: {extra}"
+    return prompt
 
 
 def derive_alpha(
@@ -743,6 +748,7 @@ async def split_project_layers(
     provider: str | None = None,
     vision_provider: str | None = None,
     base_provider: str | None = None,
+    base_prompt_extra: str = "",
     native_alpha: bool | None = None,
     image_generator: ImageGenerator | None = None,
     chat_generator: ChatGenerator | None = None,
@@ -792,6 +798,10 @@ async def split_project_layers(
     native_alpha = _supports_native_alpha(connector_info) if native_alpha is None else bool(native_alpha)
 
     def _publish() -> None:
+        (raw_dir / "prompts.json").write_text(
+            json.dumps({"schema": "puppet-prompts-v1", "steps": prompt_log}, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
         for name in ("parts", "masks", "raw"):
             final = output_dir / name
             if final.is_dir():
@@ -813,8 +823,21 @@ async def split_project_layers(
         if asyncio.iscoroutine(maybe):
             await maybe
 
+    #: 记录每一步真正发给模型的提示词（步骤 / 连接器 / 提示词 / 结果），落盘 raw/prompts.json
+    #: 让页面上的「提示词」面板看到的就是实际跑的提示词，而非另一份说明文字。
+    prompt_log: list[dict[str, Any]] = []
+
+    def _record_prompt(step: str, provider: str, prompt: str, *, ok: bool, note: str = "") -> None:
+        prompt_log.append({
+            "step": step,
+            "provider": provider,
+            "prompt": prompt,
+            "ok": ok,
+            "note": note[:300],
+        })
+
     async def _call_images(
-        prompt: str, *, timeout: float, provider_override: str | None = None
+        prompt: str, *, timeout: float, provider_override: str | None = None, step: str = "图像调用"
     ) -> list[Image.Image]:
         """调用图像模型并返回**全部**返回图；对中转站偶发的 503/429/超时/连接断开自动重试。
 
@@ -845,6 +868,7 @@ async def split_project_layers(
                     )
                     await asyncio.sleep(RETRY_DELAY * attempt)
                     continue
+                _record_prompt(step, call_provider, prompt, ok=False, note=str(exc) or type(exc).__name__)
                 raise
             paths = list(getattr(result, "all_local_paths", None) or [])
             local_path = getattr(result, "local_path", "") or ""
@@ -857,6 +881,7 @@ async def split_project_layers(
                         img.load()
                         images.append(img.copy())
                 if images:
+                    _record_prompt(step, call_provider, prompt, ok=True)
                     return images
             error = getattr(result, "error", "") or "图像模型未返回图片"
             last_error = RuntimeError(error)
@@ -867,18 +892,26 @@ async def split_project_layers(
                 )
                 await asyncio.sleep(RETRY_DELAY * attempt)
                 continue
+            _record_prompt(step, call_provider, prompt, ok=False, note=error)
             raise last_error
+        _record_prompt(step, call_provider, prompt, ok=False, note=str(last_error or "图像模型未返回图片"))
         raise last_error or RuntimeError("图像模型未返回图片")
 
     async def _call_image(
-        prompt: str, *, timeout: float, provider_override: str | None = None
+        prompt: str, *, timeout: float, provider_override: str | None = None, step: str = "图像调用"
     ) -> Image.Image:
         """只要第一张返回图（单层抠图 / 底图补全都用它）。"""
-        images = await _call_images(prompt, timeout=timeout, provider_override=provider_override)
+        images = await _call_images(
+            prompt, timeout=timeout, provider_override=provider_override, step=step
+        )
         return images[0]
 
     # ---- 1. 视觉 LLM 前置分析（不抛异常） ----
     await _progress(0, "视觉分析场照中（自动识别可动部位）…")
+    _record_prompt(
+        "视觉分析", vision_provider or "(自动视觉 LLM)", ANALYSIS_SYSTEM + "\n\n" + build_analysis_prompt(),
+        ok=True,
+    )
     analysis = await analyze_image(
         source_path, vision_provider=vision_provider, chat_generator=chat_generator
     )
@@ -946,12 +979,12 @@ async def split_project_layers(
         describe = layer["description"]
         try:
             prompt = build_layer_prompt(describe, key_hex, native_alpha=native_alpha)
-            raw_img = await _call_image(prompt, timeout=LAYER_CALL_TIMEOUT)
+            raw_img = await _call_image(prompt, timeout=LAYER_CALL_TIMEOUT, step=f"单层补抠·{layer['label']}")
             if native_alpha and not _has_usable_alpha(raw_img):
                 # NB3 偶尔仍回不透明图：退回绿幕提示词再试一次
                 logger.warning("[puppet] layer %s native alpha missing, retry with chroma key", layer_id)
                 fallback_prompt = build_layer_prompt(describe, key_hex, native_alpha=False)
-                raw_img = await _call_image(fallback_prompt, timeout=LAYER_CALL_TIMEOUT)
+                raw_img = await _call_image(fallback_prompt, timeout=LAYER_CALL_TIMEOUT, step=f"单层补抠(绿幕)·{layer['label']}")
             _accept_image(layer, raw_img, require_native_alpha=False)
         except Exception as exc:  # noqa: BLE001 - 单层失败不能拖垮整张图
             logger.warning("[puppet] layer %s failed: %s", layer_id, exc)
@@ -982,6 +1015,7 @@ async def split_project_layers(
                 batch_images = await _call_images(
                     build_batch_layer_prompt([part["description"] for part in parts]),
                     timeout=BATCH_CALL_TIMEOUT,
+                    step="批量多层拆件",
                 )
             except Exception as exc:  # noqa: BLE001 - 批量失败就逐层单抠
                 logger.warning("[puppet] batch split failed, fall back to single layers: %s", exc)
@@ -1072,7 +1106,7 @@ async def split_project_layers(
         if ok_layers:
             await _progress(total + 1, "补全干净底图（去掉可动部位）…")
             final_base_path = output_dir / "base.png"
-            prompt = build_base_prompt(isolated_descriptions)
+            prompt = build_base_prompt(isolated_descriptions, extra=base_prompt_extra)
             candidates: list[str | None] = [base_provider] if base_provider else [connector_name or None]
             if not base_provider:
                 # 查兜底连接器（无 DB / 测试环境查不到就跳过，不影响主流程）
@@ -1090,7 +1124,8 @@ async def split_project_layers(
             for candidate in candidates:
                 try:
                     clean_raw = await _call_image(
-                        prompt, timeout=BASE_CALL_TIMEOUT, provider_override=candidate
+                        prompt, timeout=BASE_CALL_TIMEOUT, provider_override=candidate,
+                        step=f"干净底图·{candidate or connector_name or '(自动)'}",
                     )
                     used_provider = candidate or connector_name or ""
                     break

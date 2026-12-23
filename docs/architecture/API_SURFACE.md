@@ -7,8 +7,8 @@
 ## Summary
 
 - Router mounts: 68
-- Endpoints: 766
-- Public schema endpoints: 765
+- Endpoints: 767
+- Public schema endpoints: 766
 - Hidden compatibility endpoints: 1
 
 ## Router Mounts
@@ -1174,18 +1174,19 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `GET` | `/api/v1/puppet-motion` | 列出木偶动图项目 | `list_projects` | `backend/app/api/v1/puppet_motion.py:250` |
-| `POST` | `/api/v1/puppet-motion` | 创建木偶动图项目（上传场照） | `create_project` | `backend/app/api/v1/puppet_motion.py:203` |
-| `GET` | `/api/v1/puppet-motion/connectors` | 可选连接器（视觉分析 LLM / 拆图图像模型） | `get_connectors` | `backend/app/api/v1/puppet_motion.py:193` |
-| `GET` | `/api/v1/puppet-motion/presets` | 获取部位类别与动效预设 | `get_presets` | `backend/app/api/v1/puppet_motion.py:182` |
-| `GET` | `/api/v1/puppet-motion/{project_id}` | 获取木偶动图项目详情 | `get_project` | `backend/app/api/v1/puppet_motion.py:271` |
-| `DELETE` | `/api/v1/puppet-motion/{project_id}` | 删除木偶动图项目 | `delete_project` | `backend/app/api/v1/puppet_motion.py:278` |
-| `PATCH` | `/api/v1/puppet-motion/{project_id}/calibration` | 更新对位校准（每层 x/y/缩放/旋转/锚点） | `update_calibration` | `backend/app/api/v1/puppet_motion.py:418` |
-| `GET` | `/api/v1/puppet-motion/{project_id}/file/{rel_path:path}` | 访问项目文件（原图 / 底图 / 透明零件 / 蒙版 / 原始返回 / 导出产物） | `get_project_file` | `backend/app/api/v1/puppet_motion.py:503` |
-| `PATCH` | `/api/v1/puppet-motion/{project_id}/motion` | 更新动效配置 | `update_motion` | `backend/app/api/v1/puppet_motion.py:401` |
-| `GET` | `/api/v1/puppet-motion/{project_id}/output/{kind}` | 下载导出产物（gif/webp/mp4） | `download_output` | `backend/app/api/v1/puppet_motion.py:524` |
-| `POST` | `/api/v1/puppet-motion/{project_id}/render` | 合成动图（接收前端渲染帧） | `render_project` | `backend/app/api/v1/puppet_motion.py:435` |
-| `POST` | `/api/v1/puppet-motion/{project_id}/split` | AI 拆层（逐层 RGBA 透明零件 + 补全干净底图） | `split_project` | `backend/app/api/v1/puppet_motion.py:291` |
+| `GET` | `/api/v1/puppet-motion` | 列出木偶动图项目 | `list_projects` | `backend/app/api/v1/puppet_motion.py:263` |
+| `POST` | `/api/v1/puppet-motion` | 创建木偶动图项目（上传场照） | `create_project` | `backend/app/api/v1/puppet_motion.py:216` |
+| `GET` | `/api/v1/puppet-motion/connectors` | 可选连接器（视觉分析 LLM / 拆图图像模型） | `get_connectors` | `backend/app/api/v1/puppet_motion.py:206` |
+| `GET` | `/api/v1/puppet-motion/presets` | 获取部位类别与动效预设 | `get_presets` | `backend/app/api/v1/puppet_motion.py:195` |
+| `GET` | `/api/v1/puppet-motion/{project_id}` | 获取木偶动图项目详情 | `get_project` | `backend/app/api/v1/puppet_motion.py:284` |
+| `DELETE` | `/api/v1/puppet-motion/{project_id}` | 删除木偶动图项目 | `delete_project` | `backend/app/api/v1/puppet_motion.py:291` |
+| `PATCH` | `/api/v1/puppet-motion/{project_id}/calibration` | 更新对位校准（每层 x/y/缩放/旋转/锚点） | `update_calibration` | `backend/app/api/v1/puppet_motion.py:432` |
+| `GET` | `/api/v1/puppet-motion/{project_id}/file/{rel_path:path}` | 访问项目文件（原图 / 底图 / 透明零件 / 蒙版 / 原始返回 / 导出产物） | `get_project_file` | `backend/app/api/v1/puppet_motion.py:517` |
+| `PATCH` | `/api/v1/puppet-motion/{project_id}/motion` | 更新动效配置 | `update_motion` | `backend/app/api/v1/puppet_motion.py:415` |
+| `GET` | `/api/v1/puppet-motion/{project_id}/output/{kind}` | 下载导出产物（gif/webp/mp4） | `download_output` | `backend/app/api/v1/puppet_motion.py:538` |
+| `POST` | `/api/v1/puppet-motion/{project_id}/render` | 合成动图（接收前端渲染帧） | `render_project` | `backend/app/api/v1/puppet_motion.py:449` |
+| `POST` | `/api/v1/puppet-motion/{project_id}/save-to-assets` | 把项目产物保存到素材库 | `save_to_assets` | `backend/app/api/v1/puppet_motion.py:560` |
+| `POST` | `/api/v1/puppet-motion/{project_id}/split` | AI 拆层（逐层 RGBA 透明零件 + 补全干净底图） | `split_project` | `backend/app/api/v1/puppet_motion.py:304` |
 
 ## Update Rules
 

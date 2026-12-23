@@ -1,13 +1,17 @@
 /**
- * YLCraft — 木偶动图（`/puppet-motion`）
+ * YLCraft — 木偶动图工作台（`/puppet-motion`）
  *
- * A 线：一张 cos 场照 → AI 按部位拆蒙版（前发 / 饰品 / 衣摆）→
- * 套动效（左右摆动 / 上下浮动 / 缩放抖动 + 星光粒子）→ WebGL2 实时预览 →
- * 前端逐帧渲染、后端合成 GIF / WebP / MP4。
+ * 三栏工作台：
+ *   左：场照项目库（上传 / 切换 / 删除）
+ *   中：实时预览舞台（动效 / 原图 / 干净底图切换 + 对位校准 + 导出结果）
+ *   右：工作流面板（拆层配置 / 元素 / 提示词 / 动效 / 对位 / 交付）
  *
- * 与 `/live2d`（真 Live2D 皮套，实验）是两条独立产品线：这里不拆 40 层、不绑骨、不面捕。
+ * A 线：一张 cos 场照 → AI 识别可动部位 → 批量抠 RGBA 透明零件 + 补干净底图 →
+ * WebGL2 分层叠画 + 阻尼弹簧 → 前端逐帧渲染、后端合成 GIF / WebP / MP4。
+ * 与 `/live2d`（真 Live2D 皮套）是两条独立产品线：这里不拆 40 层、不绑骨、不面捕。
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Alert,
   Button,
@@ -16,10 +20,12 @@ import {
   Empty,
   Popconfirm,
   Row,
+  Segmented,
   Select,
   Slider,
   Space,
   Switch,
+  Tabs,
   Tag,
   Typography,
   Upload,
@@ -29,11 +35,17 @@ import {
   CloudUploadOutlined,
   DeleteOutlined,
   DownloadOutlined,
+  FullscreenExitOutlined,
+  FullscreenOutlined,
   ScissorOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
 import { useTheme } from '../../constants/theme'
+import { useFullscreenWorkspace } from '../../components/layout/AppLayout'
 import PuppetStage, { PuppetStageHandle } from '../../components/puppet/PuppetStage'
+import ElementsPanel from './components/ElementsPanel'
+import PromptsPanel from './components/PromptsPanel'
+import DeliveryPanel from './components/DeliveryPanel'
 import * as puppetApi from '../../api/puppetMotion'
 import type {
   PuppetCalibration,
@@ -41,9 +53,10 @@ import type {
   PuppetLayer,
   PuppetMotion,
   PuppetProject,
+  SavePuppetAssetsResult,
 } from '../../api/puppetMotion'
 
-const { Text, Title, Paragraph } = Typography
+const { Text, Paragraph } = Typography
 
 const STATUS_COLOR: Record<string, string> = {
   draft: 'default',
@@ -60,6 +73,8 @@ const FALLBACK_PRESETS = [
   { value: 'pulse', label: '缩放抖动' },
 ]
 
+const DEFAULT_INCLUDE = ['source', 'base', 'parts', 'output']
+
 function motionFromProject(project: PuppetProject | null): PuppetMotion {
   const raw: any = project?.motion || {}
   return {
@@ -72,6 +87,8 @@ function motionFromProject(project: PuppetProject | null): PuppetMotion {
 
 export default function PuppetMotionPage() {
   const { theme: THEME } = useTheme()
+  const { fullscreen, toggleFullscreen } = useFullscreenWorkspace()
+  const navigate = useNavigate()
   const stageRef = useRef<PuppetStageHandle>(null)
 
   const [projects, setProjects] = useState<PuppetProject[]>([])
@@ -86,26 +103,45 @@ export default function PuppetMotionPage() {
   const [visionProvider, setVisionProvider] = useState<string | undefined>(undefined)
   const [imageProvider, setImageProvider] = useState<string | undefined>(undefined)
   const [baseProvider, setBaseProvider] = useState<string | undefined>(undefined)
+  const [basePromptExtra, setBasePromptExtra] = useState('')
 
   const [listLoading, setListLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [splitting, setSplitting] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportNote, setExportNote] = useState('')
+  const [activeTab, setActiveTab] = useState('split')
+  const [stageView, setStageView] = useState<'motion' | 'source' | 'base'>('motion')
+  const [selectedLayerId, setSelectedLayerId] = useState<string>('')
+  const [include, setInclude] = useState<string[]>(DEFAULT_INCLUDE)
+  const [savingAssets, setSavingAssets] = useState(false)
+  const [lastSaved, setLastSaved] = useState<SavePuppetAssetsResult | null>(null)
 
   const okLayers = useMemo<PuppetLayer[]>(
     () => (project?.layers || []).filter((layer) => layer.status === 'ok' && layer.part_url),
     [project],
   )
-  const fallbackLayers = useMemo<PuppetLayer[]>(
-    () => (project?.layers || []).filter((layer) => layer.status === 'fallback'),
-    [project],
-  )
+  // 把视觉分析里的部位描述合并进 layer，元素面板 tooltip 能直接看到
+  const displayLayers = useMemo<PuppetLayer[]>(() => {
+    const analysisLayers = project?.analysis?.layers || {}
+    return (project?.layers || []).map((layer) => ({
+      ...layer,
+      description:
+        layer.description ||
+        analysisLayers[layer.kind]?.description ||
+        analysisLayers[layer.id]?.description ||
+        '',
+    }))
+  }, [project])
   const analysis = project?.analysis
   const analysisFailed = Boolean(analysis && analysis.ok === false && analysis.reason)
   const stageLayers = useMemo(
     () => okLayers.map((layer) => ({ layer_id: layer.id, partUrl: layer.part_url as string })),
     [okLayers],
+  )
+  const selectedLayer = useMemo(
+    () => displayLayers.find((l) => l.id === selectedLayerId) || null,
+    [displayLayers, selectedLayerId],
   )
 
   const refreshList = async (selectFirst = false) => {
@@ -145,6 +181,10 @@ export default function PuppetMotionPage() {
     setDraftCalibration(target.calibration || { layers: {} })
     setCalibrating(false)
     setExportNote('')
+    setSelectedLayerId('')
+    setStageView('motion')
+    setLastSaved(null)
+    setActiveTab((target.layers || []).some((l) => l.status === 'ok') ? 'elements' : 'split')
   }
 
   const handleUpload = async (file: File) => {
@@ -153,6 +193,7 @@ export default function PuppetMotionPage() {
       const created = await puppetApi.createPuppetProject(file)
       setProjects((prev) => [created, ...prev.filter((p) => p.id !== created.id)])
       selectProject(created)
+      setActiveTab('split')
       message.success('已创建，点「AI 拆层」开始')
     } catch (err: any) {
       message.error(err?.message || '上传失败')
@@ -166,11 +207,13 @@ export default function PuppetMotionPage() {
     if (!project) return
     setSplitting(true)
     setExportNote('')
+    setLastSaved(null)
     try {
       const updated = await puppetApi.splitPuppetProject(project.id, {
         provider: imageProvider,
         visionProvider,
         baseProvider,
+        basePromptExtra,
       })
       setProject(updated)
       setDraftMotion(motionFromProject(updated))
@@ -179,7 +222,8 @@ export default function PuppetMotionPage() {
       setProjects((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
       const okCount = updated.layers.filter((layer) => layer.status === 'ok').length
       if (okCount > 0) {
-        message.success(`拆出 ${okCount} 个部位，可以调动效了`)
+        setActiveTab('elements')
+        message.success(`拆出 ${okCount} 个部位，可以在右侧调元素、动效与提示词`)
       } else {
         message.warning(updated.error_message || '所有部位都没拆出来')
       }
@@ -288,7 +332,6 @@ export default function PuppetMotionPage() {
     setExporting(true)
     setExportNote('保存动效与对位配置…')
     try {
-      // 动效 / 对位并行保存；对位没改过就不重复发请求
       const calibrationChanged =
         JSON.stringify(draftCalibration.layers || {}) !==
         JSON.stringify(project.calibration?.layers || {})
@@ -307,13 +350,43 @@ export default function PuppetMotionPage() {
       setProject(rendered)
       setProjects((prev) => prev.map((item) => (item.id === rendered.id ? rendered : item)))
       setDraftMotion(motionFromProject(rendered))
-      message.success('导出完成')
+      message.success('导出完成，可在「交付」页下载或保存到素材库')
     } catch (err: any) {
       message.error(err?.message || '导出失败')
     } finally {
       setExporting(false)
       setExportNote('')
     }
+  }
+
+  const handleSaveToAssets = async (
+    categories?: string[],
+  ): Promise<SavePuppetAssetsResult | null> => {
+    if (!project) return null
+    setSavingAssets(true)
+    try {
+      const res = await puppetApi.savePuppetProjectToAssets(project.id, categories || include)
+      setLastSaved(res)
+      return res
+    } catch (err: any) {
+      message.error(err?.message || '保存到素材库失败')
+      return null
+    } finally {
+      setSavingAssets(false)
+    }
+  }
+
+  /** 下游入口：先把产物入库，确保画布 / 智能体里能引用，再跳转 */
+  const handleHandoff = async (target: '/canvas' | '/agent') => {
+    if (!project) return
+    const res = await handleSaveToAssets(DEFAULT_INCLUDE)
+    if (!res) return
+    if (res.saved_count > 0) {
+      message.success(`已存 ${res.saved_count} 项到素材库，过去后从素材库选取即可`)
+    } else {
+      message.info('已打开，先完成拆层后把产物存进素材库即可引用')
+    }
+    navigate(target)
   }
 
   const renderMotionControls = () => {
@@ -427,53 +500,358 @@ export default function PuppetMotionPage() {
     )
   }
 
+  const renderSplitTab = () => (
+    <Space direction="vertical" size={12} style={{ width: '100%' }}>
+      <Paragraph type="secondary" style={{ fontSize: 12, margin: 0, lineHeight: 1.6 }}>
+        视觉模型列出可动部位 → 一次请求批量抠出 RGBA 透明零件（不合格的自动单抠补齐）→
+        补一张去掉可动部位的干净底图（被内容安全拦下会自动切 gpt-image-2 兜底）。正常 2~4 层约 2~3 次调用。
+      </Paragraph>
+      <Row gutter={[8, 8]}>
+        <Col xs={24}>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            视觉分析 LLM
+          </Text>
+          <Select
+            allowClear
+            size="small"
+            style={{ width: '100%' }}
+            placeholder="自动（优先支持视觉的 LLM）"
+            value={visionProvider}
+            onChange={setVisionProvider}
+            notFoundContent="没有启用且勾选「支持视觉输入」的 LLM 连接器"
+            options={connectors.vision.map((item) => ({
+              value: item.name,
+              label: item.model ? `${item.name} · ${item.model}` : item.name,
+            }))}
+          />
+        </Col>
+        <Col xs={24}>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            拆图图像模型
+          </Text>
+          <Select
+            allowClear
+            size="small"
+            style={{ width: '100%' }}
+            placeholder="自动（优先 Banana）"
+            value={imageProvider}
+            onChange={setImageProvider}
+            notFoundContent="没有启用的图像连接器"
+            options={connectors.image.map((item) => ({
+              value: item.name,
+              label: item.model ? `${item.name} · ${item.model}` : item.name,
+            }))}
+          />
+        </Col>
+        <Col xs={24}>
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            底图补全模型
+          </Text>
+          <Select
+            allowClear
+            size="small"
+            style={{ width: '100%' }}
+            placeholder="自动（被拦自动切 gpt-image-2）"
+            value={baseProvider}
+            onChange={setBaseProvider}
+            notFoundContent="没有启用的图像连接器"
+            options={connectors.image.map((item) => ({
+              value: item.name,
+              label: item.model ? `${item.name} · ${item.model}` : item.name,
+            }))}
+          />
+        </Col>
+      </Row>
+      <Button
+        block
+        type="primary"
+        icon={<ScissorOutlined />}
+        loading={splitting}
+        onClick={() => void handleSplit()}
+        disabled={splitting}
+      >
+        {splitting ? 'AI 拆层中（请稍等…）' : okLayers.length ? '重新 AI 拆层' : 'AI 拆层'}
+      </Button>
+
+      {!!displayLayers.length && (
+        <div>
+          <Text strong style={{ fontSize: 13 }}>
+            部位识别结果
+          </Text>
+          <Space wrap size={6} style={{ marginTop: 6 }}>
+            {displayLayers.map((layer) => (
+              <Tag
+                key={layer.id}
+                color={layer.status === 'ok' ? 'cyan' : layer.status === 'absent' ? 'default' : 'orange'}
+                title={[layer.message, layer.description].filter(Boolean).join('\n')}
+              >
+                {layer.label}
+                {layer.status === 'ok'
+                  ? ` · ${((layer.coverage ?? 0) * 100).toFixed(1)}%`
+                  : layer.status === 'absent'
+                    ? ' · 无此部位'
+                    : ' · 未拆出'}
+              </Tag>
+            ))}
+          </Space>
+        </div>
+      )}
+      {analysis?.suitable === false && (
+        <Alert
+          type="warning"
+          showIcon
+          message={`视觉分析：这张图不太适合做动图${analysis.reason ? `（${analysis.reason}）` : ''}`}
+        />
+      )}
+      {analysisFailed && analysis?.suitable !== false && (
+        <Alert type="info" showIcon message={analysis?.reason || '视觉分析不可用，已按默认部位继续'} />
+      )}
+      {project?.base_status === 'fallback' && (
+        <Alert
+          type="warning"
+          showIcon
+          message={project.base_message || '底图补全失败，暂用原图作底，移动时可能有残影'}
+        />
+      )}
+      {project?.base_status === 'ok' && (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          干净底图已补全：{project.base_message}
+        </Text>
+      )}
+    </Space>
+  )
+
+  const renderCalibrationControls = () => {
+    if (!draftMotion) return null
+    return (
+      <Space direction="vertical" size={10} style={{ width: '100%' }}>
+        <Space>
+          <Switch
+            size="small"
+            checked={calibrating}
+            onChange={(checked) => {
+              setCalibrating(checked)
+              if (checked) {
+                setStageView('motion')
+                stageRef.current?.pause()
+              }
+            }}
+          />
+          <Text style={{ fontSize: 12 }}>对位校准（叠 45% 原图参考线）</Text>
+          {calibrating && (
+            <Button size="small" loading={savingCalibration} onClick={() => void handleSaveCalibration()}>
+              保存对位
+            </Button>
+          )}
+        </Space>
+        {calibrating &&
+          okLayers.map((layer) => {
+            const cal = draftCalibration.layers?.[layer.id] || {}
+            const x = Number(cal.x ?? 0)
+            const y = Number(cal.y ?? 0)
+            const scale = Number(cal.scale ?? 1)
+            const rotation = Number(cal.rotation ?? 0)
+            const anchorX = Number(cal.anchor_x ?? layer.anchor?.[0] ?? 0.5)
+            const anchorY = Number(cal.anchor_y ?? layer.anchor?.[1] ?? 0.5)
+            return (
+              <Card key={layer.id} size="small" title={layer.label}>
+                <Row gutter={[12, 4]} align="middle">
+                  <Col span={12}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>左右 X {x.toFixed(0)}px</Text>
+                    <Slider min={-120} max={120} step={1} value={x} onChange={(v) => patchCalibration(layer.id, { x: v })} />
+                  </Col>
+                  <Col span={12}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>上下 Y {y.toFixed(0)}px</Text>
+                    <Slider min={-120} max={120} step={1} value={y} onChange={(v) => patchCalibration(layer.id, { y: v })} />
+                  </Col>
+                  <Col span={12}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>缩放 {scale.toFixed(2)}×</Text>
+                    <Slider min={0.8} max={1.25} step={0.01} value={scale} onChange={(v) => patchCalibration(layer.id, { scale: v })} />
+                  </Col>
+                  <Col span={12}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>旋转 {rotation.toFixed(0)}°</Text>
+                    <Slider min={-30} max={30} step={1} value={rotation} onChange={(v) => patchCalibration(layer.id, { rotation: v })} />
+                  </Col>
+                  <Col span={12}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>锚点 X {(anchorX * 100).toFixed(0)}%</Text>
+                    <Slider min={0} max={1} step={0.01} value={anchorX} onChange={(v) => patchCalibration(layer.id, { anchor_x: v })} />
+                  </Col>
+                  <Col span={12}>
+                    <Text type="secondary" style={{ fontSize: 12 }}>锚点 Y {(anchorY * 100).toFixed(0)}%</Text>
+                    <Slider min={0} max={1} step={0.01} value={anchorY} onChange={(v) => patchCalibration(layer.id, { anchor_y: v })} />
+                  </Col>
+                </Row>
+              </Card>
+            )
+          })}
+      </Space>
+    )
+  }
+
   const outputs = project?.outputs || {}
+  const tabItems = [
+    { key: 'split', label: '拆层', children: renderSplitTab() },
+    {
+      key: 'elements',
+      label: '元素',
+      children: project ? (
+        <ElementsPanel
+          layers={displayLayers}
+          baseImageUrl={project.base_image_url || project.source_image_url}
+          baseStatus={project.base_status}
+          baseMessage={project.base_message}
+          selectedLayerId={selectedLayerId}
+          onSelectLayer={setSelectedLayerId}
+          onSaveParts={() => handleSaveToAssets(['parts'])}
+          savingAssets={savingAssets}
+        />
+      ) : null,
+    },
+    {
+      key: 'prompts',
+      label: '提示词',
+      children: (
+        <PromptsPanel
+          steps={project?.prompts || []}
+          basePromptExtra={basePromptExtra}
+          onBasePromptExtraChange={setBasePromptExtra}
+          onResplit={() => void handleSplit()}
+          splitting={splitting}
+        />
+      ),
+    },
+    { key: 'motion', label: '动效', children: renderMotionControls() },
+    { key: 'calibration', label: '对位', children: renderCalibrationControls() },
+    {
+      key: 'delivery',
+      label: '交付',
+      children: project ? (
+        <DeliveryPanel
+          project={project}
+          include={include}
+          onIncludeChange={setInclude}
+          onSaveToAssets={() => handleSaveToAssets()}
+          savingAssets={savingAssets}
+          lastSaved={lastSaved}
+          exporting={exporting}
+          exportNote={exportNote}
+          onExport={() => void handleExport()}
+          onSendToCanvas={() => void handleHandoff('/canvas')}
+          onSendToAgent={() => void handleHandoff('/agent')}
+        />
+      ) : null,
+    },
+  ]
 
   return (
-    <div style={{ padding: '24px 28px', maxWidth: 1440, margin: '0 auto' }}>
-      <Space direction="vertical" size={4} style={{ marginBottom: 16 }}>
-        <Title level={3} style={{ margin: 0 }}>
-          木偶动图
-        </Title>
-        <Paragraph type="secondary" style={{ margin: 0, maxWidth: 880 }}>
-          把一张 cos 场照做成会动的循环动图：AI 自己识别画面里的可动部位（刘海 / 发束 / 饰品 / 衣摆 / 兽耳 / 尾巴…），
-          逐层抠成透明零件并补出干净底图，前端把零件分层叠在底图上、由阻尼弹簧各自摆动（可调对位 / 旋转 / 锚点），
-          再叠星光粒子，最后导出 GIF / WebP / MP4。圈内也叫「live2d 动图 / 木偶动画」——不绑骨、不面捕。
-        </Paragraph>
-      </Space>
-
-      <Row gutter={16}>
-        {/* 左：项目列表 */}
-        <Col xs={24} md={7} lg={6}>
-          <Card
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: fullscreen ? '100vh' : 'calc(100vh - 84px)',
+        minHeight: 620,
+        padding: fullscreen ? '12px 16px' : '0 0 8px',
+        gap: 10,
+      }}
+    >
+      {/* 顶部工具条 */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
+          padding: '10px 16px',
+          background: THEME.bgCard,
+          border: `1px solid ${THEME.borderLight}`,
+          borderRadius: THEME.radiusMD,
+        }}
+      >
+        <Space size={10} wrap>
+          <Text strong style={{ fontSize: 17 }}>
+            木偶动图工作台
+          </Text>
+          {project && (
+            <>
+              <Tag color={STATUS_COLOR[project.status] || 'default'}>{project.status_label}</Tag>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {project.name} · {project.width}×{project.height} · {okLayers.length} 个可动零件
+              </Text>
+            </>
+          )}
+        </Space>
+        <Space size={8} wrap>
+          <Button
             size="small"
-            title="我的场照"
-            extra={
-              <Upload
-                accept="image/png,image/jpeg,image/webp"
-                showUploadList={false}
-                beforeUpload={(file) => {
-                  void handleUpload(file as unknown as File)
-                  return false
-                }}
-              >
-                <Button
-                  type="primary"
-                  size="small"
-                  icon={<CloudUploadOutlined />}
-                  loading={uploading}
-                >
-                  新建
-                </Button>
-              </Upload>
-            }
+            icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+            onClick={toggleFullscreen}
+            title={fullscreen ? '退出全屏工作台' : '全屏工作台'}
+          />
+          <Button
+            size="small"
+            icon={<ScissorOutlined />}
+            loading={splitting}
+            disabled={!project || splitting}
+            onClick={() => void handleSplit()}
           >
+            {splitting ? '拆层中…' : okLayers.length ? '重新拆层' : 'AI 拆层'}
+          </Button>
+          <Button
+            size="small"
+            type="primary"
+            icon={<ThunderboltOutlined />}
+            loading={exporting}
+            disabled={!okLayers.length || exporting}
+            onClick={() => void handleExport()}
+          >
+            {exporting ? '导出中…' : '导出动图'}
+          </Button>
+        </Space>
+      </div>
+
+      {project?.error_message && project.status === 'error' && (
+        <Alert type="warning" showIcon message={project.error_message} />
+      )}
+
+      {/* 三栏主体 */}
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, gap: 10 }}>
+        {/* 左：场照项目库 */}
+        <div
+          style={{
+            width: 220,
+            flexShrink: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            background: THEME.bgCard,
+            border: `1px solid ${THEME.borderLight}`,
+            borderRadius: THEME.radiusMD,
+            padding: 12,
+            overflow: 'hidden',
+          }}
+        >
+          <Space style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+            <Text strong style={{ fontSize: 13 }}>我的场照</Text>
+            <Upload
+              accept="image/png,image/jpeg,image/webp"
+              showUploadList={false}
+              beforeUpload={(file) => {
+                void handleUpload(file as unknown as File)
+                return false
+              }}
+            >
+              <Button type="primary" size="small" icon={<CloudUploadOutlined />} loading={uploading}>
+                新建
+              </Button>
+            </Upload>
+          </Space>
+          <div style={{ flex: 1, overflowY: 'auto' }}>
             {listLoading && !projects.length ? (
-              <Text type="secondary">加载中…</Text>
+              <Text type="secondary" style={{ fontSize: 12 }}>加载中…</Text>
             ) : !projects.length ? (
-              <Empty description="点「新建」上传一张场照" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty description="点「新建」上传场照" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (
-              <Space direction="vertical" size={8} style={{ width: '100%', maxHeight: 560, overflowY: 'auto' }}>
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 {projects.map((item) => {
                   const active = item.id === selectedId
                   return (
@@ -482,20 +860,21 @@ export default function PuppetMotionPage() {
                       onClick={() => selectProject(item)}
                       style={{
                         display: 'flex',
-                        gap: 10,
+                        gap: 8,
                         alignItems: 'center',
                         padding: 6,
                         borderRadius: 8,
                         cursor: 'pointer',
                         border: `1px solid ${active ? THEME.primary : THEME.borderLight}`,
+                        background: active ? THEME.primaryAlpha(0.06) : 'transparent',
                       }}
                     >
                       <img
                         src={item.source_image_url}
                         alt={item.name}
                         style={{
-                          width: 44,
-                          height: 56,
+                          width: 40,
+                          height: 52,
                           objectFit: 'cover',
                           borderRadius: 6,
                           flexShrink: 0,
@@ -505,7 +884,7 @@ export default function PuppetMotionPage() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div
                           style={{
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: 600,
                             color: THEME.textPrimary,
                             whiteSpace: 'nowrap',
@@ -515,7 +894,7 @@ export default function PuppetMotionPage() {
                         >
                           {item.name}
                         </div>
-                        <Tag color={STATUS_COLOR[item.status] || 'default'} style={{ marginTop: 4 }}>
+                        <Tag color={STATUS_COLOR[item.status] || 'default'} style={{ marginTop: 4, fontSize: 10 }}>
                           {item.status_label}
                         </Tag>
                       </div>
@@ -540,403 +919,192 @@ export default function PuppetMotionPage() {
                 })}
               </Space>
             )}
-          </Card>
-        </Col>
+          </div>
+        </div>
 
-        {/* 右：工作区 */}
-        <Col xs={24} md={17} lg={18}>
+        {/* 中：预览舞台 */}
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            background: THEME.bgCard,
+            border: `1px solid ${THEME.borderLight}`,
+            borderRadius: THEME.radiusMD,
+            padding: 14,
+            overflowY: 'auto',
+          }}
+        >
           {!project || !draftMotion ? (
-            <Card>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Empty description="先在左边选一张场照，或点「新建」上传" />
-            </Card>
+            </div>
           ) : (
-            <Space direction="vertical" size={14} style={{ width: '100%' }}>
-              {project.error_message && project.status === 'error' && (
-                <Alert type="warning" showIcon message={project.error_message} />
-              )}
-
-              <Card
-                size="small"
-                title={
-                  <Space size={8}>
-                    <span>① 原图</span>
-                    <Tag color={STATUS_COLOR[project.status] || 'default'}>{project.status_label}</Tag>
-                  </Space>
-                }
-                extra={
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    {project.width} × {project.height}
-                  </Text>
-                }
-              >
-                <Row gutter={16}>
-                  <Col xs={24} md={10}>
-                    <img
-                      src={project.source_image_url}
-                      alt={project.name}
-                      style={{
-                        width: '100%',
-                        maxHeight: 360,
-                        objectFit: 'contain',
-                        borderRadius: 8,
-                        background: '#0b0b0e',
-                      }}
-                    />
-                  </Col>
-                  <Col xs={24} md={14}>
-                    <Paragraph style={{ marginTop: 0 }}>
-                      <b>② 拆层</b>：先让视觉模型看一遍场照（判断适不适合、<b>自己列出画面里能摆动的部位</b>，1~4 个），
-                      再<b>一次请求批量抠出 RGBA 透明零件</b>（不合格的层自动逐层单抠补齐，并算根部锚点），
-                      最后补一张<b>去掉可动部位的干净底图</b>（1 次调用，被挡的皮肤/背景由 AI 补全；
-                      若被内容安全审核拦下，会自动换 <b>gpt-image-2</b> 兜底，也可在下方单独指定底图模型）。
-                      预览时底图不动、零件分层叠上去由阻尼弹簧驱动各自摆动——头发动只动头发，不会再拖着胳膊/腿。
-                      正常 2~4 层约 2~3 次图像调用（约 1~2 分钟）。
-                    </Paragraph>
-                    <Row gutter={10} style={{ marginBottom: 10 }}>
-                      <Col xs={24} sm={8}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                          视觉分析 LLM
-                        </Text>
-                        <Select
-                          allowClear
-                          size="small"
-                          style={{ width: '100%' }}
-                          placeholder="自动（优先支持视觉的 LLM）"
-                          value={visionProvider}
-                          onChange={(value) => setVisionProvider(value)}
-                          notFoundContent="没有启用且勾选「支持视觉输入」的 LLM 连接器"
-                          options={connectors.vision.map((item) => ({
-                            value: item.name,
-                            label: item.model ? `${item.name} · ${item.model}` : item.name,
-                          }))}
-                        />
-                      </Col>
-                      <Col xs={24} sm={8}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                          拆图图像模型
-                        </Text>
-                        <Select
-                          allowClear
-                          size="small"
-                          style={{ width: '100%' }}
-                          placeholder="自动（优先 Banana）"
-                          value={imageProvider}
-                          onChange={(value) => setImageProvider(value)}
-                          notFoundContent="没有启用的图像连接器"
-                          options={connectors.image.map((item) => ({
-                            value: item.name,
-                            label: item.model ? `${item.name} · ${item.model}` : item.name,
-                          }))}
-                        />
-                      </Col>
-                      <Col xs={24} sm={8}>
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                          底图补全模型
-                        </Text>
-                        <Select
-                          allowClear
-                          size="small"
-                          style={{ width: '100%' }}
-                          placeholder="自动（被拦自动切 gpt-image-2）"
-                          value={baseProvider}
-                          onChange={(value) => setBaseProvider(value)}
-                          notFoundContent="没有启用的图像连接器"
-                          options={connectors.image.map((item) => ({
-                            value: item.name,
-                            label: item.model ? `${item.name} · ${item.model}` : item.name,
-                          }))}
-                        />
-                      </Col>
-                    </Row>
-                    <Button
-                      type="primary"
-                      icon={<ScissorOutlined />}
-                      loading={splitting}
-                      onClick={() => void handleSplit()}
-                      disabled={splitting}
-                    >
-                      {splitting ? 'AI 拆层中（请稍等…）' : okLayers.length ? '重新 AI 拆层' : 'AI 拆层'}
-                    </Button>
-
-                    {!!(project.layers || []).length && (
-                      <div style={{ marginTop: 12 }}>
-                        <Space wrap size={6}>
-                          {(project.layers || []).map((layer) => {
-                            const desc =
-                              layer.description ||
-                              analysis?.layers?.[layer.kind]?.description ||
-                              analysis?.layers?.[layer.id]?.description ||
-                              ''
-                            const statusText =
-                              layer.status === 'ok'
-                                ? ` · ${((layer.coverage ?? 0) * 100).toFixed(1)}%`
-                                : layer.status === 'absent'
-                                  ? ' · 无此部位'
-                                  : ' · 未拆出'
-                            return (
-                              <Tag
-                                key={layer.id}
-                                color={layer.status === 'ok' ? 'cyan' : layer.status === 'absent' ? 'default' : 'orange'}
-                                title={[layer.message, desc].filter(Boolean).join('\n')}
-                              >
-                                {layer.label}
-                                {statusText}
-                              </Tag>
-                            )
-                          })}
-                        </Space>
-                      </div>
-                    )}
-                    {analysis?.suitable === false && (
-                      <Alert
-                        style={{ marginTop: 10 }}
-                        type="warning"
-                        showIcon
-                        message={`视觉分析：这张图不太适合做动图${analysis.reason ? `（${analysis.reason}）` : ''}`}
-                      />
-                    )}
-                    {analysisFailed && analysis?.suitable !== false && (
-                      <Alert
-                        style={{ marginTop: 10 }}
-                        type="info"
-                        showIcon
-                        message={analysis?.reason || '视觉分析不可用，已按默认部位继续'}
-                      />
-                    )}
-                    {!!fallbackLayers.length && okLayers.length > 0 && (
-                      <Alert
-                        style={{ marginTop: 10 }}
-                        type="info"
-                        showIcon
-                        message="部分部位没有抠出来，已自动跳过；可以换张更清晰/背景更干净的正面场照再试。"
-                      />
-                    )}
-                    {project.base_status === 'fallback' && (
-                      <Alert
-                        style={{ marginTop: 10 }}
-                        type="warning"
-                        showIcon
-                        message={project.base_message || '底图补全失败，暂用原图作底，移动时可能有残影'}
-                      />
-                    )}
-                    {project.base_status === 'ok' && (
-                      <Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
-                        干净底图已补全：{project.base_message}
-                      </Text>
-                    )}
-                  </Col>
-                </Row>
-              </Card>
-
-              {!!okLayers.length && (
-                <Card size="small" title="③ 调动作（阻尼弹簧 + 摇头驱动，右边预览实时生效）">
-                  {renderMotionControls()}
-                </Card>
-              )}
-
-              {!!okLayers.length && (
-                <Card
+            <Space direction="vertical" size={12} style={{ width: '100%' }}>
+              <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
+                <Segmented
                   size="small"
-                  title="④ 预览与导出"
-                  extra={
-                    <Button
-                      type="primary"
-                      icon={<ThunderboltOutlined />}
-                      loading={exporting}
-                      onClick={() => void handleExport()}
-                    >
-                      {exporting ? '导出中…' : '导出动图'}
-                    </Button>
-                  }
-                >
-                  <Space size={12} wrap style={{ marginBottom: 10 }}>
-                    <Space size={6}>
-                      <Switch
-                        size="small"
-                        checked={calibrating}
-                        onChange={(checked) => {
-                          setCalibrating(checked)
-                          if (checked) stageRef.current?.pause()
-                        }}
-                      />
-                      <Text style={{ fontSize: 12 }}>对位校准（叠 45% 原图参考线）</Text>
-                    </Space>
-                    {calibrating && (
-                      <Button
-                        size="small"
-                        loading={savingCalibration}
-                        onClick={() => void handleSaveCalibration()}
-                      >
-                        保存对位
-                      </Button>
-                    )}
-                  </Space>
+                  value={stageView}
+                  onChange={(v) => setStageView(v as 'motion' | 'source' | 'base')}
+                  options={[
+                    { label: '动效预览', value: 'motion' },
+                    { label: '原图', value: 'source' },
+                    { label: '干净底图', value: 'base' },
+                  ]}
+                />
+                <Space size={6}>
+                  <Switch
+                    size="small"
+                    checked={calibrating}
+                    onChange={(checked) => {
+                      setCalibrating(checked)
+                      if (checked) {
+                        setStageView('motion')
+                        stageRef.current?.pause()
+                      }
+                    }}
+                  />
+                  <Text style={{ fontSize: 12 }}>对位参考线</Text>
                   {calibrating && (
-                    <div style={{ marginBottom: 12 }}>
-                      {okLayers.map((layer) => {
-                        const cal = draftCalibration.layers?.[layer.id] || {}
-                        const x = Number(cal.x ?? 0)
-                        const y = Number(cal.y ?? 0)
-                        const scale = Number(cal.scale ?? 1)
-                        const rotation = Number(cal.rotation ?? 0)
-                        const anchorX = Number(cal.anchor_x ?? layer.anchor?.[0] ?? 0.5)
-                        const anchorY = Number(cal.anchor_y ?? layer.anchor?.[1] ?? 0.5)
-                        return (
-                          <Card key={layer.id} size="small" style={{ marginBottom: 8 }}>
-                            <Row gutter={[12, 4]} align="middle">
-                              <Col xs={24} sm={6}>
-                                <Text strong style={{ fontSize: 13 }}>
-                                  {layer.label}
-                                </Text>
-                              </Col>
-                              <Col xs={12} sm={5}>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                  左右 X {x.toFixed(0)}px
-                                </Text>
-                                <Slider
-                                  min={-120}
-                                  max={120}
-                                  step={1}
-                                  value={x}
-                                  onChange={(value) => patchCalibration(layer.id, { x: value })}
-                                />
-                              </Col>
-                              <Col xs={12} sm={5}>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                  上下 Y {y.toFixed(0)}px
-                                </Text>
-                                <Slider
-                                  min={-120}
-                                  max={120}
-                                  step={1}
-                                  value={y}
-                                  onChange={(value) => patchCalibration(layer.id, { y: value })}
-                                />
-                              </Col>
-                              <Col xs={12} sm={4}>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                  缩放 {scale.toFixed(2)}×
-                                </Text>
-                                <Slider
-                                  min={0.8}
-                                  max={1.25}
-                                  step={0.01}
-                                  value={scale}
-                                  onChange={(value) => patchCalibration(layer.id, { scale: value })}
-                                />
-                              </Col>
-                              <Col xs={12} sm={4}>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                  旋转 {rotation.toFixed(0)}°
-                                </Text>
-                                <Slider
-                                  min={-30}
-                                  max={30}
-                                  step={1}
-                                  value={rotation}
-                                  onChange={(value) => patchCalibration(layer.id, { rotation: value })}
-                                />
-                              </Col>
-                              <Col xs={12} sm={6}>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                  锚点 X {(anchorX * 100).toFixed(0)}%
-                                </Text>
-                                <Slider
-                                  min={0}
-                                  max={1}
-                                  step={0.01}
-                                  value={anchorX}
-                                  onChange={(value) => patchCalibration(layer.id, { anchor_x: value })}
-                                />
-                              </Col>
-                              <Col xs={12} sm={6}>
-                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                  锚点 Y {(anchorY * 100).toFixed(0)}%
-                                </Text>
-                                <Slider
-                                  min={0}
-                                  max={1}
-                                  step={0.01}
-                                  value={anchorY}
-                                  onChange={(value) => patchCalibration(layer.id, { anchor_y: value })}
-                                />
-                              </Col>
-                            </Row>
-                          </Card>
-                        )
-                      })}
-                    </div>
+                    <Button size="small" loading={savingCalibration} onClick={() => void handleSaveCalibration()}>
+                      保存对位
+                    </Button>
                   )}
-                  <Row gutter={16}>
-                    <Col xs={24} md={11}>
-                      <PuppetStage
-                        ref={stageRef}
-                        sourceUrl={project.base_image_url || project.source_image_url}
-                        originalUrl={project.source_image_url}
-                        layers={stageLayers}
-                        motion={draftMotion}
-                        calibration={draftCalibration}
-                        overlayOriginal={calibrating}
-                      />
-                    </Col>
-                    <Col xs={24} md={13}>
-                      {exporting && (
-                        <Alert type="info" showIcon message={exportNote || '正在导出…'} style={{ marginBottom: 10 }} />
-                      )}
-                      {!outputs.gif_url && !exporting && (
-                        <Text type="secondary" style={{ fontSize: 13 }}>
-                          调好动作后点右上角「导出动图」，会按 {draftMotion.fps ?? 24} FPS ×{' '}
-                          {Number(draftMotion.duration ?? 2).toFixed(1)}s 逐帧渲染并合成三种格式。
-                        </Text>
-                      )}
-                      {(outputs.gif_url || outputs.webp_url || outputs.mp4_url) && (
-                        <Space direction="vertical" size={10} style={{ width: '100%' }}>
-                          <Text strong>导出结果</Text>
-                          {outputs.gif_url && (
-                            <img
-                              src={outputs.gif_url}
-                              alt="动图预览"
-                              style={{ width: '100%', maxHeight: 300, objectFit: 'contain', borderRadius: 8, background: '#0b0b0e' }}
-                            />
-                          )}
-                          <Space wrap>
-                            {outputs.gif_url && (
-                              <Button size="small" icon={<DownloadOutlined />} href={outputs.gif_url} target="_blank">
-                                下载 GIF
-                              </Button>
-                            )}
-                            {outputs.webp_url && (
-                              <Button size="small" icon={<DownloadOutlined />} href={outputs.webp_url} target="_blank">
-                                下载 WebP
-                              </Button>
-                            )}
-                            {outputs.mp4_url && (
-                              <Button size="small" icon={<DownloadOutlined />} href={outputs.mp4_url} target="_blank">
-                                下载 MP4
-                              </Button>
-                            )}
-                          </Space>
-                          {outputs.mp4_skipped_reason && (
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                              MP4 未导出：{outputs.mp4_skipped_reason}
-                            </Text>
-                          )}
-                          {!!outputs.frames && (
-                            <Text type="secondary" style={{ fontSize: 12 }}>
-                              共 {outputs.frames} 帧 · {outputs.fps} FPS
-                              {outputs.output_size ? ` · ${outputs.output_size[0]}×${outputs.output_size[1]}` : ''}
-                            </Text>
-                          )}
-                        </Space>
-                      )}
-                    </Col>
-                  </Row>
-                </Card>
+                </Space>
+              </Space>
+
+              {stageView === 'motion' && (
+                <PuppetStage
+                  ref={stageRef}
+                  sourceUrl={project.base_image_url || project.source_image_url}
+                  originalUrl={project.source_image_url}
+                  layers={stageLayers}
+                  motion={draftMotion}
+                  calibration={draftCalibration}
+                  overlayOriginal={calibrating}
+                />
               )}
+              {stageView === 'source' && (
+                <img
+                  src={project.source_image_url}
+                  alt="原图"
+                  style={{ width: '100%', maxHeight: 520, objectFit: 'contain', borderRadius: 10, background: '#0b0b0e' }}
+                />
+              )}
+              {stageView === 'base' && (
+                project.base_image_url ? (
+                  <img
+                    src={project.base_image_url}
+                    alt="干净底图"
+                    style={{ width: '100%', maxHeight: 520, objectFit: 'contain', borderRadius: 10, background: '#0b0b0e' }}
+                  />
+                ) : (
+                  <Empty description="干净底图会在拆层时生成" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                )
+              )}
+
+              {/* 选中元素速览 */}
+              {selectedLayer && (
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 12,
+                    alignItems: 'center',
+                    padding: 10,
+                    borderRadius: 8,
+                    border: `1px solid ${THEME.primary}`,
+                    background: THEME.primaryAlpha(0.05),
+                  }}
+                >
+                  {selectedLayer.part_url ? (
+                    <img
+                      src={selectedLayer.part_url}
+                      alt={selectedLayer.label}
+                      style={{ width: 56, height: 56, objectFit: 'contain', background: 'repeating-conic-gradient(rgba(140,140,150,0.22) 0% 25%, transparent 0% 50%) 50% / 10px 10px', borderRadius: 6 }}
+                    />
+                  ) : null}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <Space size={6}>
+                      <Text strong style={{ fontSize: 13 }}>{selectedLayer.label}</Text>
+                      {selectedLayer.status === 'ok' ? (
+                        <Tag color="cyan">覆盖率 {((selectedLayer.coverage ?? 0) * 100).toFixed(1)}%</Tag>
+                      ) : (
+                        <Tag color="orange">{selectedLayer.message || '未拆出'}</Tag>
+                      )}
+                    </Space>
+                    <div style={{ fontSize: 11, color: THEME.textSecondary, marginTop: 3 }}>
+                      {selectedLayer.description || '—'}
+                    </div>
+                  </div>
+                  {selectedLayer.part_url && (
+                    <Button size="small" icon={<DownloadOutlined />} href={selectedLayer.part_url} target="_blank">
+                      下载零件
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* 导出结果条 */}
+              {(outputs.gif_url || outputs.webp_url || outputs.mp4_url) && (
+                <div
+                  style={{
+                    borderTop: `1px solid ${THEME.borderLight}`,
+                    paddingTop: 12,
+                  }}
+                >
+                  <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
+                    <Text strong style={{ fontSize: 13 }}>已导出动图</Text>
+                    <Space wrap size={6}>
+                      {outputs.gif_url && <Button size="small" icon={<DownloadOutlined />} href={outputs.gif_url} target="_blank">GIF</Button>}
+                      {outputs.webp_url && <Button size="small" icon={<DownloadOutlined />} href={outputs.webp_url} target="_blank">WebP</Button>}
+                      {outputs.mp4_url && <Button size="small" icon={<DownloadOutlined />} href={outputs.mp4_url} target="_blank">MP4</Button>}
+                    </Space>
+                  </Space>
+                  <img
+                    src={outputs.gif_url || outputs.webp_url}
+                    alt="动图预览"
+                    style={{ width: '100%', maxHeight: 240, objectFit: 'contain', borderRadius: 8, background: '#0b0b0e', marginTop: 8 }}
+                  />
+                  {!!outputs.frames && (
+                    <Text type="secondary" style={{ fontSize: 11 }}>
+                      共 {outputs.frames} 帧 · {outputs.fps} FPS
+                    </Text>
+                  )}
+                </div>
+              )}
+              {exporting && <Alert type="info" showIcon message={exportNote || '正在导出…'} />}
             </Space>
           )}
-        </Col>
-      </Row>
+        </div>
+
+        {/* 右：工作流面板 */}
+        <div
+          style={{
+            width: 380,
+            flexShrink: 0,
+            background: THEME.bgCard,
+            border: `1px solid ${THEME.borderLight}`,
+            borderRadius: THEME.radiusMD,
+            padding: '8px 12px 12px',
+            overflowY: 'auto',
+          }}
+        >
+          {!project ? (
+            <div style={{ padding: '32px 0', textAlign: 'center' }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>选一张场照后开启工作台</Text>
+            </div>
+          ) : (
+            <Tabs
+              size="small"
+              activeKey={activeTab}
+              onChange={setActiveTab}
+              items={tabItems}
+              destroyOnHidden={false}
+            />
+          )}
+        </div>
+      </div>
     </div>
   )
 }
