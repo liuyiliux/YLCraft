@@ -810,9 +810,9 @@
 
 | Method | Path | Summary | Handler | Source |
 | --- | --- | --- | --- | --- |
-| `POST` | `/api/v1/live2d/{model_id}/export-psd` | 导出规范分层 PSD + rig_hints + ZIP（给 Cubism Editor / PSD2Live） | `export_psd` | `backend/app/api/v1/live2d_parts.py:172` |
-| `GET` | `/api/v1/live2d/{model_id}/file/{rel_path:path}` | 访问 Live2D 拆层 / 导出产物 | `get_model_file` | `backend/app/api/v1/live2d_parts.py:244` |
-| `GET` | `/api/v1/live2d/{model_id}/source` | 访问 Live2D 模型原图（走 API，dev 下可用） | `get_source_file` | `backend/app/api/v1/live2d_parts.py:233` |
+| `POST` | `/api/v1/live2d/{model_id}/export-psd` | 导出规范分层 PSD + rig_hints + ZIP（给 Cubism Editor / PSD2Live） | `export_psd` | `backend/app/api/v1/live2d_parts.py:173` |
+| `GET` | `/api/v1/live2d/{model_id}/file/{rel_path:path}` | 访问 Live2D 拆层 / 导出产物 | `get_model_file` | `backend/app/api/v1/live2d_parts.py:245` |
+| `GET` | `/api/v1/live2d/{model_id}/source` | 访问 Live2D 模型原图（走 API，dev 下可用） | `get_source_file` | `backend/app/api/v1/live2d_parts.py:234` |
 | `POST` | `/api/v1/live2d/{model_id}/split-parts` | AI 拆层：拆出 Live2D 固定部位（后发/身体/脸部基底/前发/左右眼/嘴/眉） | `split_parts` | `backend/app/api/v1/live2d_parts.py:73` |
 
 ### Logs

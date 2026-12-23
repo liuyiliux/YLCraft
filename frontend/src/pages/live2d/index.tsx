@@ -30,6 +30,15 @@ const { Title, Text, Paragraph } = Typography
 
 const API = '/api/v1/live2d'
 
+interface Live2DEyeSublayer {
+  id: string
+  role: 'white' | 'iris'
+  part_url: string
+  anchor?: [number, number]
+  bbox?: [number, number, number, number]
+  coverage?: number
+}
+
 interface Live2DLayerInfo {
   id: string
   label: string
@@ -42,6 +51,8 @@ interface Live2DLayerInfo {
   anchor?: [number, number]
   bbox?: [number, number, number, number]
   message?: string
+  sublayers?: Live2DEyeSublayer[]
+  eye_detail_confidence?: number
 }
 
 interface Live2DPartsInfo {
@@ -50,6 +61,7 @@ interface Live2DPartsInfo {
   height: number
   ok_count: number
   total: number
+  eye_detail_layers?: number
   composite_url: string
   manifest_url: string
   created_at: string
@@ -241,18 +253,37 @@ export default function Live2DPage() {
 
   const stageLayers: Live2DStageLayer[] = useMemo(() => {
     const layers = partsInfo?.layers || []
-    return layers
-      .filter((layer) => layer.status === 'ok' && layer.part_url)
-      .map((layer) => ({
-        id: layer.id,
-        kind: layer.kind,
-        label: layer.label,
-        z: layer.z,
-        partUrl: layer.part_url,
-        anchor: layer.anchor || [0.5, 0.5],
-        bbox: layer.bbox || [0, 0, 1, 1],
-      }))
-      .sort((a, b) => a.z - b.z)
+    const out: Live2DStageLayer[] = []
+    for (const layer of layers) {
+      if (layer.status !== 'ok') continue
+      // 有眼睛精拆子层时用「眼白 + 虹膜」替代整眼（避免重复叠加，才能出果冻眼）
+      if (layer.sublayers && layer.sublayers.length > 0) {
+        for (const sub of layer.sublayers) {
+          out.push({
+            id: sub.id,
+            kind: layer.kind,
+            label: `${layer.label}·${sub.role === 'white' ? '眼白' : '虹膜'}`,
+            z: layer.z + (sub.role === 'iris' ? 0.1 : 0),
+            partUrl: sub.part_url,
+            anchor: sub.anchor || [0.5, 0.5],
+            bbox: sub.bbox || [0, 0, 1, 1],
+            role: sub.role === 'white' ? 'eye_white' : 'eye_iris',
+            parentId: layer.id,
+          })
+        }
+      } else if (layer.part_url) {
+        out.push({
+          id: layer.id,
+          kind: layer.kind,
+          label: layer.label,
+          z: layer.z,
+          partUrl: layer.part_url,
+          anchor: layer.anchor || [0.5, 0.5],
+          bbox: layer.bbox || [0, 0, 1, 1],
+        })
+      }
+    }
+    return out.sort((a, b) => a.z - b.z)
   }, [partsInfo])
 
   const renderList = () => (
@@ -310,6 +341,7 @@ export default function Live2DPage() {
                         ) : (
                           <Tag>未拆层</Tag>
                         )}
+                        {info && !!info.eye_detail_layers && <Tag color="purple">果冻眼</Tag>}
                         {model.metadata?.psd_export && <Tag color="blue">已导出 PSD</Tag>}
                       </Space>
                     }
@@ -338,6 +370,7 @@ export default function Live2DPage() {
             <Button onClick={() => setSelectedId('')}>← 返回列表</Button>
             <Title level={5} style={{ margin: 0 }}>{detail.name || '未命名皮套'}</Title>
             {info && info.ok_count > 0 && <Tag color="green">已拆层 {info.ok_count}/{info.total}</Tag>}
+            {info && !!info.eye_detail_layers && <Tag color="purple">果冻眼 {info.eye_detail_layers} 层</Tag>}
           </Space>
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => fetchDetail(detail.id)}>刷新</Button>
@@ -358,7 +391,8 @@ export default function Live2DPage() {
                 <div>
                   <Text type="secondary" style={{ fontSize: 12 }}>
                     NB3 拆出 8 个部位：后发 / 身体 / 脸部基底（无五官）/ 前发 一次批量出，
-                    左右眼 / 嘴 / 眉逐层单抠（五官面积小，批量易糊）；不达标的层会自动补抠，全程约 2~4 分钟。
+                    左右眼 / 嘴 / 眉逐层单抠（五官面积小，批量易糊）；五官拆不全会自动聚焦补抠，
+                    眼睛还会自动分出眼白 / 虹膜两层做「果冻眼」，全程约 2~4 分钟。
                   </Text>
                 </div>
               </div>
@@ -459,7 +493,7 @@ export default function Live2DPage() {
         onOk={handleCreate}
         okText="创建并开始拆层"
         confirmLoading={creating}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form form={form} layout="vertical" initialValues={{ style_mode: 'anime' }}>
           <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>

@@ -35,6 +35,24 @@ LAYER_NAMES: dict[str, str] = {
     "front_hair": "front_hair 前发",
 }
 
+#: 眼睛精拆子层（果冻眼）的显示名与绑定提示
+EYE_SUBLAYER_NAMES: dict[str, str] = {
+    "white": "眼白",
+    "iris": "虹膜",
+}
+EYE_SUBLAYER_RIG: dict[str, dict[str, Any]] = {
+    "white": {
+        "deformer": "warp",
+        "parameters": ["ParamAngleX", "ParamAngleY", "ParamEyeLOpen", "ParamEyeBallX", "ParamEyeBallY"],
+        "note": "眼白层：眨眼时纵向压扁，虹膜与高光在其上保持圆润（果冻眼）",
+    },
+    "iris": {
+        "deformer": "warp",
+        "parameters": ["ParamAngleX", "ParamAngleY", "ParamEyeLOpen", "ParamEyeBallX", "ParamEyeBallY"],
+        "note": "虹膜+瞳孔+高光层：眨眼压扁幅度小、视线移动相对眼白平移",
+    },
+}
+
 #: 每层建议挂的参数与变形器类型（Cubism 里的常见做法）
 LAYER_RIG_HINTS: dict[str, dict[str, Any]] = {
     "back_hair": {
@@ -125,17 +143,58 @@ README_TEXT = """YLCraft Live2D 皮套导出包
 
 
 def layer_display_name(layer: dict[str, Any]) -> str:
+    if layer.get("_sublayer_role"):
+        return f"{layer['id']} {EYE_SUBLAYER_NAMES.get(layer['_sublayer_role'], layer['_sublayer_role'])}"
     return LAYER_NAMES.get(layer["id"], layer["id"])
+
+
+def _expand_layers(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """按 z 序展开 ok 层：带眼睛子层的层用 white/iris 两个虚拟层替代整眼（避免重复叠加）。
+
+    子层继承父层 z 并附 `_sublayer_role`，用稳定排序保证 white 在 iris 之下、
+    两层都仍在父眼原来的层级位置（前发之前）。没有子层时行为与旧版完全一致。
+    """
+    ok = [layer for layer in manifest.get("layers", []) if layer.get("status") == "ok"]
+    expanded: list[dict[str, Any]] = []
+    for layer in ok:
+        sublayers = layer.get("sublayers") or []
+        if sublayers:
+            for sub in sublayers:
+                expanded.append({
+                    "id": sub["id"],
+                    "kind": layer.get("kind", "eye"),
+                    "label": f"{layer.get('label', '眼')}·{EYE_SUBLAYER_NAMES.get(sub.get('role'), sub.get('role', ''))}",
+                    "z": int(layer.get("z", 0)),
+                    "anchor": sub.get("anchor") or [0.5, 0.5],
+                    "bbox": sub.get("bbox") or [0.0, 0.0, 1.0, 1.0],
+                    "coverage": sub.get("coverage", 0.0),
+                    "part_path": sub.get("part_path", ""),
+                    "part_url": sub.get("part_url", ""),
+                    "status": "ok",
+                    "_sublayer_role": sub.get("role"),
+                    "_parent_id": layer["id"],
+                })
+        else:
+            expanded.append(layer)
+    rank = {"white": 0, "iris": 1}
+    expanded.sort(key=lambda layer: (int(layer.get("z", 0)), rank.get(layer.get("_sublayer_role"), 2)))
+    return expanded
+
+
+def _rig_hint_for(layer: dict[str, Any]) -> dict[str, Any]:
+    role = layer.get("_sublayer_role")
+    if role:
+        return EYE_SUBLAYER_RIG.get(role, {})
+    return LAYER_RIG_HINTS.get(layer["id"], {})
 
 
 def build_rig_hints(manifest: dict[str, Any]) -> dict[str, Any]:
     """根据拆层 manifest 生成绑定提示（纯数据，便于单测）。"""
-    layers = [layer for layer in manifest.get("layers", []) if layer.get("status") == "ok"]
-    layers.sort(key=lambda layer: int(layer.get("z", 0)))
+    layers = _expand_layers(manifest)
     hinted_layers: list[dict[str, Any]] = []
     for layer in layers:
         layer_id = layer["id"]
-        hint = LAYER_RIG_HINTS.get(layer_id, {})
+        hint = _rig_hint_for(layer)
         hinted_layers.append({
             "id": layer_id,
             "psd_layer_name": layer_display_name(layer),
@@ -170,8 +229,7 @@ def write_psd(manifest: dict[str, Any], psd_path: Path) -> list[str]:
 
     width = int(manifest["width"])
     height = int(manifest["height"])
-    layers = [layer for layer in manifest.get("layers", []) if layer.get("status") == "ok"]
-    layers.sort(key=lambda layer: int(layer.get("z", 0)))
+    layers = _expand_layers(manifest)
     if not layers:
         raise ValueError("没有可写入 PSD 的透明层")
 
@@ -188,7 +246,7 @@ def write_psd(manifest: dict[str, Any], psd_path: Path) -> list[str]:
         name = layer_display_name(layer)
         # create_pixel_layer 的 name 走 mac_roman Pascal 字符串，中文会炸；
         # 先用 ASCII 占位创建，再通过 name setter 写 luni（Unicode 图层名）块。
-        created = psd.create_pixel_layer(rgba, name=layer["id"], top=0, left=0)
+        created = psd.create_pixel_layer(rgba, name=layer["id"].replace("__", "_"), top=0, left=0)
         created.name = name
         written.append(name)
 
@@ -218,10 +276,7 @@ def export_psd_package(
 
     layer_names = write_psd(manifest, psd_path)
 
-    ok_layers = sorted(
-        (layer for layer in manifest.get("layers", []) if layer.get("status") == "ok"),
-        key=lambda layer: int(layer.get("z", 0)),
-    )
+    ok_layers = _expand_layers(manifest)
     layer_lines = "\n".join(
         f"  {i + 1}. {layer_display_name(layer)}（{layer.get('label', '')}，z={layer.get('z')}）"
         for i, layer in enumerate(ok_layers)

@@ -20,6 +20,10 @@ export interface Live2DStageLayer {
   partUrl: string
   anchor: [number, number]
   bbox: [number, number, number, number]
+  /** 眼睛精拆子层角色：eye_white / eye_iris（有则替代整眼，做果冻眼分层驱动） */
+  role?: 'eye_white' | 'eye_iris'
+  /** 所属眼睛 id（left_eye / right_eye） */
+  parentId?: string
 }
 
 export interface Live2DParams {
@@ -445,7 +449,9 @@ export class Live2DStageRenderer {
     const id = layer.id
     const breath = this.autoIdle ? state.breathIdle : p.breath
 
-    const isHead = id === 'face_base' || id === 'left_eye' || id === 'right_eye'
+    const isEye = id === 'left_eye' || id === 'right_eye'
+      || layer.role === 'eye_white' || layer.role === 'eye_iris'
+    const isHead = id === 'face_base' || isEye
       || id === 'mouth' || id === 'eyebrows' || id === 'front_hair' || id === 'back_hair'
     const headWeight = id === 'back_hair' ? 0.6 : id === 'front_hair' ? 0.88 : 1
     const bodyWeight = id === 'body' ? 1 : id === 'back_hair' ? 0.5 : 0.25
@@ -471,15 +477,24 @@ export class Live2DStageRenderer {
       }
 
       // 2) 五官局部变形（眨眼 / 张嘴 / 视线 / 眉毛）
-      if (id === 'left_eye' || id === 'right_eye') {
-        const open = id === 'left_eye' ? p.eyeLOpen : p.eyeROpen
+      if (isEye) {
+        const eyeId = layer.parentId || id
+        const open = eyeId === 'left_eye' ? p.eyeLOpen : p.eyeROpen
         const [bx0, by0, bx1, by1] = layer.bbox
         const cx = (bx0 + bx1) / 2
         const cy = (by0 + by1) / 2
-        const sy = Math.max(0.06, open * state.blink)
-        const [sx2, sy2] = scaleAround(x, y, cx, cy, 1 + 0.03 * open, sy)
-        x = sx2 + p.eyeBallX * (bx1 - bx0) * 0.12
-        y = sy2 + p.eyeBallY * (by1 - by0) * 0.12
+        // 果冻眼：眼白按眨眼压扁；虹膜压扁幅度更小、保持圆润，视线平移幅度更大
+        if (layer.role === 'eye_iris') {
+          const sy = Math.max(0.18, 0.35 + 0.65 * open * state.blink)
+          const [sx2, sy2] = scaleAround(x, y, cx, cy, 1 + 0.02 * open, sy)
+          x = sx2 + p.eyeBallX * (bx1 - bx0) * 0.20
+          y = sy2 + p.eyeBallY * (by1 - by0) * 0.20
+        } else {
+          const sy = Math.max(0.06, open * state.blink)
+          const [sx2, sy2] = scaleAround(x, y, cx, cy, 1 + 0.03 * open, sy)
+          x = sx2 + p.eyeBallX * (bx1 - bx0) * 0.10
+          y = sy2 + p.eyeBallY * (by1 - by0) * 0.10
+        }
       } else if (id === 'mouth') {
         const [bx0, by0, bx1, by1] = layer.bbox
         const cx = (bx0 + bx1) / 2

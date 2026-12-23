@@ -30,6 +30,7 @@ from typing import Any, Awaitable, Callable, Sequence
 import numpy as np
 from PIL import Image
 
+from app.services.live2d.eye_detail import derive_eye_sublayers
 from app.services.puppet_motion import splitter as puppet
 from app.services.puppet_motion.splitter import (
     BATCH_CALL_TIMEOUT,
@@ -52,6 +53,18 @@ logger = logging.getLogger("ylcraft.live2d.parts")
 
 #: 拆层结果 schema 版本（前端 / PSD 导出 / 网页皮套按它判断字段）
 MANIFEST_SCHEMA = "ylcraft/live2d-parts/v1"
+
+#: 五官单抠质量不达标（覆盖率过低/过高、无透明通道）时的聚焦重试次数。
+#: 只针对 features 组，避免结构大件成本翻倍；成功即返回，不额外调用。
+FEATURE_QUALITY_RETRIES = 2
+
+#: 五官聚焦重试时追加的约束：强调完整形状、唯一部位、不串到相邻五官
+FEATURE_FOCUS_HINT = (
+    " Focus on ONLY this exact feature and include its COMPLETE outline — "
+    "do not omit any edge, do not shrink it to a tiny fragment, "
+    "and do not include the other eye, eyebrows, mouth or surrounding skin. "
+    "If part of this feature is hidden by hair, still extract the full visible feature cleanly."
+)
 
 #: Live2D 固定部位目录（顺序 = 拆分轮次内顺序；z 越大越靠上）
 #: - group: structural 大件（第一轮批量）/ features 五官（第二轮批量）
@@ -125,8 +138,8 @@ LIVE2D_PARTS: tuple[dict[str, Any], ...] = (
             "the single eye on the LEFT side of the image (viewer's left): the whole eye "
             "including iris, pupil, eyelashes and eyelid, with nothing else"
         ),
-        "min_coverage": 0.0008,
-        "batch_min_coverage": 0.001,
+        "min_coverage": 0.0005,
+        "batch_min_coverage": 0.0008,
         "max_coverage": 0.2,
     },
     {
@@ -139,8 +152,8 @@ LIVE2D_PARTS: tuple[dict[str, Any], ...] = (
             "the single eye on the RIGHT side of the image (viewer's right): the whole eye "
             "including iris, pupil, eyelashes and eyelid, with nothing else"
         ),
-        "min_coverage": 0.0008,
-        "batch_min_coverage": 0.001,
+        "min_coverage": 0.0005,
+        "batch_min_coverage": 0.0008,
         "max_coverage": 0.2,
     },
     {
@@ -152,8 +165,8 @@ LIVE2D_PARTS: tuple[dict[str, Any], ...] = (
         "description": (
             "the mouth only: lips and the inside of the mouth, with nothing else"
         ),
-        "min_coverage": 0.0008,
-        "batch_min_coverage": 0.001,
+        "min_coverage": 0.0005,
+        "batch_min_coverage": 0.0008,
         "max_coverage": 0.2,
     },
     {
@@ -165,8 +178,8 @@ LIVE2D_PARTS: tuple[dict[str, Any], ...] = (
         "description": (
             "the eyebrows only: both eyebrows, with nothing else"
         ),
-        "min_coverage": 0.0008,
-        "batch_min_coverage": 0.001,
+        "min_coverage": 0.0005,
+        "batch_min_coverage": 0.0008,
         "max_coverage": 0.2,
     },
 )
@@ -403,19 +416,34 @@ async def split_live2d_parts(
         layer = _blank_layer(part)
         layer_id = layer["id"]
         describe = layer["description"]
-        try:
-            prompt = build_layer_prompt(describe, key_hex, native_alpha=native_alpha)
-            raw_img = await _call_image(prompt, timeout=LAYER_CALL_TIMEOUT)
-            if native_alpha and not _has_usable_alpha(raw_img):
-                logger.warning("[live2d] layer %s native alpha missing, retry with chroma key", layer_id)
-                raw_img = await _call_image(
-                    build_layer_prompt(describe, key_hex, native_alpha=False), timeout=LAYER_CALL_TIMEOUT
+        is_feature = part["group"] == "features"
+        attempts = 1 + (FEATURE_QUALITY_RETRIES if is_feature else 0)
+        last_error: Exception | None = None
+        for attempt in range(1, attempts + 1):
+            # 五官拆不全（覆盖率低/无透明）时，换更强约束的聚焦提示词重抠；
+            # 成功即返回，不额外调用；结构大件仍保持单次，成本不翻倍。
+            focused = describe if attempt == 1 else f"{describe}{FEATURE_FOCUS_HINT}"
+            try:
+                prompt = build_layer_prompt(focused, key_hex, native_alpha=native_alpha)
+                raw_img = await _call_image(prompt, timeout=LAYER_CALL_TIMEOUT)
+                if native_alpha and not _has_usable_alpha(raw_img):
+                    logger.warning("[live2d] layer %s native alpha missing, retry with chroma key", layer_id)
+                    raw_img = await _call_image(
+                        build_layer_prompt(focused, key_hex, native_alpha=False), timeout=LAYER_CALL_TIMEOUT
+                    )
+                _accept_image(layer, raw_img, require_native_alpha=False, batch=False)
+                if attempt > 1:
+                    layer["message"] = f"透明零件（聚焦补抠 第{attempt}次）"
+                    logger.info("[live2d] layer %s succeeded on focused attempt %s", layer_id, attempt)
+                return layer
+            except Exception as exc:  # noqa: BLE001 - 单层失败不能拖垮整张图
+                last_error = exc
+                _discard_layer_files(layer_id)
+                logger.warning(
+                    "[live2d] layer %s attempt %s/%s failed: %s",
+                    layer_id, attempt, attempts, exc,
                 )
-            _accept_image(layer, raw_img, require_native_alpha=False, batch=False)
-        except Exception as exc:  # noqa: BLE001 - 单层失败不能拖垮整张图
-            logger.warning("[live2d] layer %s failed: %s", layer_id, exc)
-            _discard_layer_files(layer_id)
-            layer.update({"status": "fallback", "message": str(exc)[:300]})
+        layer.update({"status": "fallback", "message": str(last_error or "未抠出")[:300]})
         return layer
 
     layers_by_id: dict[str, dict[str, Any]] = {}
@@ -532,6 +560,43 @@ async def split_live2d_parts(
                 continue
             accepted_masks.append((layer_id, layer["label"], layer["group"], mask_arr))
 
+        # 眼睛精拆（果冻眼）：从已抠好的整眼派生「眼白 / 虹膜」两层，
+        # 零额外 AI 调用、与主层 100% 对齐；检测不到清晰圆形虹膜时优雅降级（无子层）。
+        eye_detail_count = 0
+        for layer in layers:
+            if layer["status"] != "ok" or layer["kind"] != "eye":
+                continue
+            eye_path = parts_dir / f"{layer['id']}.png"
+            if not eye_path.is_file():
+                continue
+            try:
+                with Image.open(eye_path) as eye_img:
+                    derived = derive_eye_sublayers(eye_img.convert("RGBA"), layer["bbox"])
+            except Exception as exc:  # noqa: BLE001 - 派生失败不影响整眼主层
+                logger.warning("[live2d] eye detail %s failed: %s", layer["id"], exc)
+                continue
+            if not derived:
+                continue
+            sublayers: list[dict[str, Any]] = []
+            for suffix, info in derived["layers"].items():
+                name = f"{layer['id']}__{suffix}"
+                sub_path = parts_dir / f"{name}.png"
+                info["image"].save(sub_path, format="PNG")
+                alpha_arr = np.asarray(info["image"].getchannel("A")).astype(np.float32) / 255.0
+                sublayers.append({
+                    "id": name,
+                    "role": suffix,
+                    "part_path": str(output_dir / "parts" / f"{name}.png"),
+                    "part_url": f"{url_prefix}/parts/{name}.png",
+                    "bbox": info["bbox"],
+                    "coverage": info["coverage"],
+                    "anchor": compute_anchor(alpha_arr, "eye"),
+                })
+            if sublayers:
+                layer["sublayers"] = sublayers
+                layer["eye_detail_confidence"] = derived["confidence"]
+                eye_detail_count += len(sublayers)
+
         ok_layers = [layer for layer in layers if layer["status"] == "ok"]
         if ok_layers:
             composite = compose_layers(target_size, layers, parts_dir=parts_dir)
@@ -546,6 +611,7 @@ async def split_live2d_parts(
                 "composite_url": f"{url_prefix}/composite.png",
                 "layers": layers,
                 "ok_count": len(ok_layers),
+                "eye_detail_layers": eye_detail_count,
             }
             (staging / "manifest.json").write_text(
                 json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"

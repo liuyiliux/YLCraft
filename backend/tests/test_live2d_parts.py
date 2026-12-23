@@ -11,6 +11,7 @@ from PIL import Image
 
 from app.services.ai.types import ImageGenerationResult
 from app.services.live2d.part_splitter import (
+    FEATURE_FOCUS_HINT,
     LIVE2D_PARTS,
     MANIFEST_SCHEMA,
     PART_BY_ID,
@@ -409,3 +410,141 @@ def test_write_psd_rejects_empty_layers(tmp_path: Path):
         assert "没有可写入" in str(exc)
     else:  # pragma: no cover
         raise AssertionError("空层应报错")
+
+
+# ---------------------------------------------------------------------------
+# 阶段 1-A：五官拆不全时聚焦补抠
+# ---------------------------------------------------------------------------
+
+
+def test_feature_focus_retry_recovers_low_coverage(tmp_path: Path):
+    """五官首次拆不全（非瞬态失败）→ 换聚焦提示词重抠，第二次成功后采纳。"""
+    import app.services.puppet_motion.splitter as puppet_mod
+
+    old_delay = puppet_mod.RETRY_DELAY
+    puppet_mod.RETRY_DELAY = 0
+    try:
+        source_path = _prepare_source(tmp_path)
+        out_dir = tmp_path / "out"
+        gen, calls = _scripted_generator(tmp_path)
+        eyebrow_attempts = {"n": 0}
+
+        # 眉毛首次返回「拆不全」（非瞬态，不触发 _call_images 内部重试），
+        # 聚焦重试（prompt 带 FEATURE_FOCUS_HINT）时走正常假生成器成功。
+        async def _gen(req):
+            if "the eyebrows only" in req.prompt.lower():
+                eyebrow_attempts["n"] += 1
+                if "Focus on ONLY" not in req.prompt:
+                    return ImageGenerationResult(success=False, error="模拟五官拆不全")
+            return await gen(req)
+
+        manifest = asyncio.run(split_live2d_parts(
+            source_path=source_path,
+            output_dir=out_dir,
+            url_prefix="/api/v1/live2d/f1/file",
+            image_generator=_gen,
+            native_alpha=True,
+        ))
+    finally:
+        puppet_mod.RETRY_DELAY = old_delay
+
+    by_id = {l["id"]: l for l in manifest["layers"]}
+    assert by_id["eyebrows"]["status"] == "ok"
+    assert "聚焦补抠" in by_id["eyebrows"]["message"]
+    assert eyebrow_attempts["n"] >= 2, "眉毛应至少调用两次（首次 + 聚焦重试）"
+    assert any("Focus on ONLY" in p for p in calls)
+    assert manifest["ok_count"] == 8
+
+
+def test_feature_focus_hint_has_complete_outline_constraint():
+    assert "COMPLETE outline" in FEATURE_FOCUS_HINT
+    assert "other eye" in FEATURE_FOCUS_HINT
+
+
+# ---------------------------------------------------------------------------
+# 阶段 1-B：眼睛精拆（果冻眼）
+# ---------------------------------------------------------------------------
+
+
+def _synthetic_eye_image(has_iris: bool = True) -> tuple[Image.Image, list[float]]:
+    """合成一张 100x100 全画布透明眼图：中央白色眼白 + 可选深色圆形虹膜。"""
+    img = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    arr = np.zeros((SIZE, SIZE, 4), dtype=np.uint8)
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE]
+    eye = ((xx - 50) / 30) ** 2 + ((yy - 50) / 18) ** 2 <= 1
+    arr[eye] = (225, 225, 225, 255)
+    iris = ((xx - 50) ** 2 + (yy - 50) ** 2) <= 14 ** 2
+    if has_iris:
+        arr[iris] = (55, 55, 55, 255)
+        arr[((xx - 50) ** 2 + (yy - 50) ** 2) <= 4 ** 2] = (15, 15, 15, 255)
+    return Image.fromarray(arr, "RGBA"), [0.2, 0.32, 0.8, 0.68]
+
+
+def test_derive_eye_sublayers_white_and_iris_recompose_original():
+    from app.services.live2d.eye_detail import derive_eye_sublayers
+
+    eye, bbox = _synthetic_eye_image(has_iris=True)
+    result = derive_eye_sublayers(eye, bbox)
+    assert result is not None
+    assert set(result["layers"]) == {"white", "iris"}
+    assert 0 < result["confidence"] <= 1.0
+    # 眼白层虹膜中心已填成浅色（不是深灰），虹膜层对应位置仍是深色
+    white = result["layers"]["white"]["image"]
+    iris = result["layers"]["iris"]["image"]
+    assert white.getpixel((50, 50))[0] > 170
+    assert iris.getpixel((50, 50))[0] < 100
+    # 两层叠起来等价原整眼
+    recomposed = Image.alpha_composite(white, iris)
+    assert np.abs(np.asarray(eye).astype(int) - np.asarray(recomposed).astype(int)).mean() < 1.0
+
+
+def test_derive_eye_sublayers_degrades_when_no_clear_iris():
+    from app.services.live2d.eye_detail import derive_eye_sublayers
+
+    eye, bbox = _synthetic_eye_image(has_iris=False)
+    assert derive_eye_sublayers(eye, bbox) is None
+
+
+def test_split_live2d_parts_creates_eye_sublayers_and_psd_expands(tmp_path: Path):
+    """拆层自动派生眼睛子层，且 PSD 导出把子层写进图层与 rig_hints（不重复叠加整眼）。"""
+    from psd_tools import PSDImage
+
+    source_path = _prepare_source(tmp_path)
+    out_dir = tmp_path / "out"
+    eye_img, _ = _synthetic_eye_image(has_iris=True)
+    gen, _ = _scripted_generator(tmp_path)
+
+    # 左右眼单抠直接返回合成眼图（构造带清晰虹膜的真实输入），其余走默认生成器
+    async def _gen(req):
+        if "the single eye on the left" in req.prompt.lower() or "the single eye on the right" in req.prompt.lower():
+            out = tmp_path / f"synth-eye-{len(req.prompt)}.png"
+            eye_img.save(out)
+            return ImageGenerationResult(success=True, local_path=str(out))
+        return await gen(req)
+
+    manifest = asyncio.run(split_live2d_parts(
+        source_path=source_path,
+        output_dir=out_dir,
+        url_prefix="/api/v1/live2d/e1/file",
+        image_generator=_gen,
+        native_alpha=True,
+    ))
+    by_id = {l["id"]: l for l in manifest["layers"]}
+    assert manifest["eye_detail_layers"] == 4, "左右眼各派生眼白+虹膜 2 层"
+    for eye_id in ("left_eye", "right_eye"):
+        subs = by_id[eye_id].get("sublayers") or []
+        assert {s["role"] for s in subs} == {"white", "iris"}
+        for s in subs:
+            assert Path(s["part_path"]).is_file()
+
+    # PSD 导出：8 大部位 - 2 整眼 + 4 子层 = 10 层
+    psd_result = export_psd_package(manifest, tmp_path / "export", "果冻眼 测试")
+    assert len(psd_result["layers"]) == 10
+    assert any("left_eye__white" in name for name in psd_result["layer_names"])
+    assert any("right_eye__iris" in name for name in psd_result["layer_names"])
+    psd = PSDImage.open(psd_result["psd_path"])
+    assert len(list(psd)) == 10
+    hints = json.loads(Path(psd_result["hints_path"]).read_text(encoding="utf-8"))
+    assert len(hints["layers"]) == 10
+    iris_hint = next(l for l in hints["layers"] if l["id"] == "left_eye__iris")
+    assert "ParamEyeBallX" in iris_hint["parameters"]

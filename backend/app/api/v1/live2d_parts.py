@@ -136,6 +136,7 @@ async def split_parts(model_id: str, body: Optional[SplitPartsRequest] = None):
             "height": manifest["height"],
             "ok_count": manifest["ok_count"],
             "total": len(LIVE2D_PARTS),
+            "eye_detail_layers": manifest.get("eye_detail_layers", 0),
             "composite_url": _file_url(model_id, "composite.png"),
             "manifest_url": _file_url(model_id, "manifest.json"),
             "created_at": manifest["created_at"],
