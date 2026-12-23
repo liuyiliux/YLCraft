@@ -33,11 +33,23 @@ const API = '/api/v1/live2d'
 
 interface Live2DEyeSublayer {
   id: string
-  role: 'white' | 'iris'
+  role: 'white' | 'iris' | 'highlight' | 'lash' | 'closed'
   part_url: string
   anchor?: [number, number]
   bbox?: [number, number, number, number]
   coverage?: number
+}
+
+/** 眼睛子层：显示名 / 叠画顺序（越大越在上面） / 渲染器角色 */
+const EYE_SUBLAYER_META: Record<
+  Live2DEyeSublayer['role'],
+  { label: string; z: number; stageRole: 'eye_white' | 'eye_iris' | 'eye_highlight' | 'eye_lash' | 'eye_closed' }
+> = {
+  white: { label: '眼白', z: 0, stageRole: 'eye_white' },
+  iris: { label: '虹膜', z: 0.1, stageRole: 'eye_iris' },
+  highlight: { label: '高光', z: 0.2, stageRole: 'eye_highlight' },
+  lash: { label: '睫毛', z: 0.3, stageRole: 'eye_lash' },
+  closed: { label: '闭眼', z: 0.4, stageRole: 'eye_closed' },
 }
 
 interface Live2DLayerInfo {
@@ -257,18 +269,19 @@ export default function Live2DPage() {
     const out: Live2DStageLayer[] = []
     for (const layer of layers) {
       if (layer.status !== 'ok') continue
-      // 有眼睛精拆子层时用「眼白 + 虹膜」替代整眼（避免重复叠加，才能出果冻眼）
+      // 有眼睛精拆子层时用「眼白 / 虹膜 / 高光 / 睫毛」替代整眼（避免重复叠加，才能出果冻眼）
       if (layer.sublayers && layer.sublayers.length > 0) {
         for (const sub of layer.sublayers) {
+          const meta = EYE_SUBLAYER_META[sub.role] || EYE_SUBLAYER_META.iris
           out.push({
             id: sub.id,
             kind: layer.kind,
-            label: `${layer.label}·${sub.role === 'white' ? '眼白' : '虹膜'}`,
-            z: layer.z + (sub.role === 'iris' ? 0.1 : 0),
+            label: `${layer.label}·${meta.label}`,
+            z: layer.z + meta.z,
             partUrl: sub.part_url,
             anchor: sub.anchor || [0.5, 0.5],
             bbox: normalizeSublayerBox(sub.bbox, layer.bbox),
-            role: sub.role === 'white' ? 'eye_white' : 'eye_iris',
+            role: meta.stageRole,
             parentId: layer.id,
           })
         }
@@ -393,7 +406,7 @@ export default function Live2DPage() {
                   <Text type="secondary" style={{ fontSize: 12 }}>
                     NB3 拆出 8 个部位：后发 / 身体 / 脸部基底（无五官）/ 前发 一次批量出，
                     左右眼 / 嘴 / 眉逐层单抠（五官面积小，批量易糊）；五官拆不全会自动聚焦补抠，
-                    眼睛还会自动分出眼白 / 虹膜两层做「果冻眼」，全程约 2~4 分钟。
+                    眼睛还会自动分出眼白 / 虹膜 / 高光 / 睫毛 / 闭眼弧（检测得到才拆）做「果冻眼」，全程约 2~4 分钟。
                   </Text>
                 </div>
               </div>

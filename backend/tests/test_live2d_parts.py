@@ -498,6 +498,61 @@ def test_derive_eye_sublayers_white_and_iris_recompose_original():
     assert np.abs(np.asarray(eye).astype(int) - np.asarray(recomposed).astype(int)).mean() < 1.0
 
 
+def _synthetic_eye_with_detail() -> tuple[Image.Image, list[float]]:
+    """合成一张带「高光点 + 上睫毛描边」的眼睛：验证高光/睫毛子层能被单独拆出。"""
+    arr = np.zeros((SIZE, SIZE, 4), dtype=np.uint8)
+    yy, xx = np.mgrid[0:SIZE, 0:SIZE]
+    ellipse = ((xx - 50) / 30) ** 2 + ((yy - 50) / 18) ** 2
+    eye = ellipse <= 1
+    arr[eye] = (225, 225, 225, 255)
+    iris = ((xx - 50) ** 2 + (yy - 50) ** 2) <= 14 ** 2
+    arr[iris] = (55, 55, 55, 255)
+    arr[((xx - 50) ** 2 + (yy - 50) ** 2) <= 4 ** 2] = (15, 15, 15, 255)
+    # 高光点：虹膜内左上方一小块亮斑
+    arr[((xx - 44) ** 2 + (yy - 44) ** 2) <= 3.5 ** 2] = (250, 250, 250, 255)
+    # 上睫毛：眼睛上缘一圈深色描边
+    lash = eye & (ellipse >= 0.8) & (yy < 50)
+    arr[lash] = (25, 25, 25, 255)
+    return Image.fromarray(arr, "RGBA"), [0.2, 0.32, 0.8, 0.68]
+
+
+def test_derive_eye_sublayers_extracts_highlight_and_lash():
+    from app.services.live2d.eye_detail import derive_eye_sublayers
+
+    eye, bbox = _synthetic_eye_with_detail()
+    result = derive_eye_sublayers(eye, bbox)
+    assert result is not None
+    assert set(result["layers"]) == {"white", "iris", "highlight", "lash", "closed"}
+
+    white = np.asarray(result["layers"]["white"]["image"])
+    iris = np.asarray(result["layers"]["iris"]["image"])
+    highlight = np.asarray(result["layers"]["highlight"]["image"])
+    lash = np.asarray(result["layers"]["lash"]["image"])
+    closed = np.asarray(result["layers"]["closed"]["image"])
+
+    # 高光点被单独拆出；虹膜层对应位置已用底色补平（不再是亮斑）
+    assert highlight[44, 44, 3] == 255 and highlight[44, 44, 0] > 200
+    assert iris[44, 44, 0] < 120
+    # 睫毛描边被单独拆出；眼白层该处不再重复画（避免闭眼时双重描边）
+    assert lash[33, 50, 3] == 255 and lash[33, 50, 0] < 60
+    assert white[33, 50, 3] == 0
+    # 闭眼弧随睫毛一起生成：有像素、颜色接近睫毛（深色），且不参与睁眼叠画
+    closed_px = closed[closed[..., 3] > 0]
+    assert closed_px.shape[0] >= 8
+    assert float(closed_px[:, :3].mean()) < 90
+    # 四层按 眼白→虹膜→高光→睫毛 叠起来等价原整眼（闭眼弧只在闭眼时显示）
+    recomposed = Image.alpha_composite(
+        Image.alpha_composite(
+            Image.alpha_composite(
+                result["layers"]["white"]["image"], result["layers"]["iris"]["image"]
+            ),
+            result["layers"]["highlight"]["image"],
+        ),
+        result["layers"]["lash"]["image"],
+    )
+    assert np.abs(np.asarray(eye).astype(int) - np.asarray(recomposed).astype(int)).mean() < 1.0
+
+
 def test_derive_eye_sublayers_degrades_when_no_clear_iris():
     from app.services.live2d.eye_detail import derive_eye_sublayers
 

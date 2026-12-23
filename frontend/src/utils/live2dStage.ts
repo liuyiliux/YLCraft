@@ -32,8 +32,8 @@ export interface Live2DStageLayer {
   partUrl: string
   anchor: [number, number]
   bbox: [number, number, number, number]
-  /** 眼睛精拆子层角色：eye_white / eye_iris（有则替代整眼，做果冻眼分层驱动） */
-  role?: 'eye_white' | 'eye_iris'
+  /** 眼睛精拆子层角色：eye_white / eye_iris / eye_highlight / eye_lash（有则替代整眼，做果冻眼分层驱动） */
+  role?: 'eye_white' | 'eye_iris' | 'eye_highlight' | 'eye_lash' | 'eye_closed'
   /** 所属眼睛 id（left_eye / right_eye） */
   parentId?: string
 }
@@ -238,11 +238,18 @@ export class Live2DStageRenderer {
   private headRig: HeadRig = buildHeadRig([])
   /** 脸部边缘遮罩（由 face_base 的 alpha 生成，钉住脸皮轮廓） */
   private faceMask: EdgeMask | undefined
+  /** 带独立闭眼弧子层的眼睛 id（新 manifest）：这些眼睛闭眼时用闭眼弧替换睁眼各层 */
+  private closedEyes = new Set<string>()
 
   async load(): Promise<void> {
     const gl = this.gl
     const sorted = this.sourceLayers
     this.headRig = buildHeadRig(sorted)
+    this.closedEyes = new Set(
+      sorted
+        .filter((layer) => layer.role === 'eye_closed' && !!layer.parentId)
+        .map((layer) => layer.parentId as string),
+    )
     const imgs = await Promise.all(sorted.map((layer) => loadImage(layer.partUrl)))
     this.images = imgs
     if (this.disposed) return
@@ -476,6 +483,8 @@ export class Live2DStageRenderer {
 
     const isEye = id === 'left_eye' || id === 'right_eye'
       || layer.role === 'eye_white' || layer.role === 'eye_iris'
+      || layer.role === 'eye_highlight' || layer.role === 'eye_lash'
+      || layer.role === 'eye_closed'
     const headRole = classifyHeadLayer(id, layer.role)
     const isHead = headRole !== 'none'
     const bodyWeight = id === 'body' ? 1 : id === 'back_hair' ? 0.5 : 0.25
@@ -503,17 +512,49 @@ export class Live2DStageRenderer {
       if (isEye) {
         const eyeId = layer.parentId || id
         const open = eyeId === 'left_eye' ? p.eyeLOpen : p.eyeROpen
+        const openness = clamp(open * state.blink, 0, 1)
+        const hasClosedArc = this.closedEyes.has(eyeId)
+        // 闭眼弧进度（立方渐放）：半睁（~0.3）时还很小不抢戏，快闭上才明显长出来
+        const closeT = clamp((0.55 - openness) / 0.55, 0, 1)
+        const closedGrow = closeT * closeT * closeT
+        // 有闭眼弧时，睁眼各层随闭眼弧长大而加速收掉（避免闭眼前一刻残留细线/圆块）
+        const openScale = hasClosedArc
+          ? Math.max(0, openness * (1 - closedGrow * 1.6))
+          : openness
         const [bx0, by0, bx1, by1] = layer.bbox
         const cx = (bx0 + bx1) / 2
         const cy = (by0 + by1) / 2
-        // 果冻眼：眼白按眨眼压扁；虹膜压扁幅度更小、保持圆润，视线平移幅度更大
-        if (layer.role === 'eye_iris') {
-          const sy = Math.max(0.18, 0.35 + 0.65 * open * state.blink)
+        // 果冻眼分层驱动：
+        //  - 眼白：眨眼压扁最多，视线平移幅度最小；
+        //  - 虹膜：压扁幅度小、保持圆润，视线平移幅度大；
+        //  - 高光：压扁幅度最小（闭眼瞬间高光仍在），随虹膜一起平移；
+        //  - 睫毛：眨眼收得最慢 —— 闭眼时留下一条睫毛线，不随视线移动；
+        //  - 闭眼弧：只在「有独立闭眼弧子层」的新 manifest 里出现；快闭上时
+        //    （openness < 0.55）从 0 渐放到正常大小，同时睁眼各层收干净
+        //    （不留深色圆块或重影）。
+        if (layer.role === 'eye_closed') {
+          const [sx2, sy2] = scaleAround(x, y, cx, cy, closedGrow, closedGrow)
+          x = sx2
+          y = sy2
+        } else if (layer.role === 'eye_iris') {
+          const sy = hasClosedArc ? openScale : Math.max(0.18, 0.35 + 0.65 * openness)
           const [sx2, sy2] = scaleAround(x, y, cx, cy, 1 + 0.02 * open, sy)
           x = sx2 + p.eyeBallX * (bx1 - bx0) * 0.20
           y = sy2 + p.eyeBallY * (by1 - by0) * 0.20
+        } else if (layer.role === 'eye_highlight') {
+          const sy = hasClosedArc ? openScale : Math.max(0.30, 0.42 + 0.58 * openness)
+          const [sx2, sy2] = scaleAround(x, y, cx, cy, 1 + 0.03 * open, sy)
+          x = sx2 + p.eyeBallX * (bx1 - bx0) * 0.20
+          y = sy2 + p.eyeBallY * (by1 - by0) * 0.20
+        } else if (layer.role === 'eye_lash') {
+          // 睫毛是眼睛上缘的弧：闭眼时和虹膜一起收进闭眼线里（不额外留细线）
+          const closed = 1 - openness
+          const sy = hasClosedArc ? openScale : Math.max(0.12, openness)
+          const [sx2, sy2] = scaleAround(x, y, cx, cy, 1 + 0.02 * open, sy)
+          x = sx2
+          y = sy2 + closed * (by1 - by0) * 0.20
         } else {
-          const sy = Math.max(0.06, open * state.blink)
+          const sy = hasClosedArc ? openScale : Math.max(0.06, openness)
           const [sx2, sy2] = scaleAround(x, y, cx, cy, 1 + 0.03 * open, sy)
           x = sx2 + p.eyeBallX * (bx1 - bx0) * 0.10
           y = sy2 + p.eyeBallY * (by1 - by0) * 0.10

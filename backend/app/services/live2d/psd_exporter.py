@@ -39,17 +39,35 @@ LAYER_NAMES: dict[str, str] = {
 EYE_SUBLAYER_NAMES: dict[str, str] = {
     "white": "眼白",
     "iris": "虹膜",
+    "highlight": "高光",
+    "lash": "睫毛",
+    "closed": "闭眼",
 }
 EYE_SUBLAYER_RIG: dict[str, dict[str, Any]] = {
     "white": {
         "deformer": "warp",
         "parameters": ["ParamAngleX", "ParamAngleY", "ParamEyeLOpen", "ParamEyeBallX", "ParamEyeBallY"],
-        "note": "眼白层：眨眼时纵向压扁，虹膜与高光在其上保持圆润（果冻眼）",
+        "note": "眼白层：眨眼时纵向压扁最多，虹膜与高光在其上保持圆润（果冻眼）",
     },
     "iris": {
         "deformer": "warp",
         "parameters": ["ParamAngleX", "ParamAngleY", "ParamEyeLOpen", "ParamEyeBallX", "ParamEyeBallY"],
-        "note": "虹膜+瞳孔+高光层：眨眼压扁幅度小、视线移动相对眼白平移",
+        "note": "虹膜+瞳孔层（高光已挖走）：眨眼压扁幅度小、视线移动相对眼白平移",
+    },
+    "highlight": {
+        "deformer": "warp",
+        "parameters": ["ParamAngleX", "ParamAngleY", "ParamEyeLOpen", "ParamEyeBallX", "ParamEyeBallY"],
+        "note": "高光层：压扁幅度最小（闭眼瞬间仍在）、随视线平移；可挂闪烁动画",
+    },
+    "lash": {
+        "deformer": "warp",
+        "parameters": ["ParamAngleX", "ParamAngleY", "ParamEyeLOpen"],
+        "note": "睫毛/眼线层：跟随睁眼状态；不随视线移动",
+    },
+    "closed": {
+        "deformer": "warp",
+        "parameters": ["ParamAngleX", "ParamAngleY", "ParamEyeLOpen"],
+        "note": "闭眼弧：程序化画的闭眼线，ParamEyeLOpen 接近 0 时显示、替换睁眼各层",
     },
 }
 
@@ -176,7 +194,7 @@ def _expand_layers(manifest: dict[str, Any]) -> list[dict[str, Any]]:
                 })
         else:
             expanded.append(layer)
-    rank = {"white": 0, "iris": 1}
+    rank = {"white": 0, "iris": 1, "highlight": 2, "lash": 3, "closed": 4}
     expanded.sort(key=lambda layer: (int(layer.get("z", 0)), rank.get(layer.get("_sublayer_role"), 2)))
     return expanded
 

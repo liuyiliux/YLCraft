@@ -15,7 +15,7 @@
 
 export interface HeadLayerLike {
   id: string
-  role?: 'eye_white' | 'eye_iris'
+  role?: 'eye_white' | 'eye_iris' | 'eye_highlight' | 'eye_lash' | 'eye_closed'
   parentId?: string
   bbox?: [number, number, number, number]
 }
@@ -297,7 +297,7 @@ export type HeadLayerRole = 'face' | 'eye' | 'mouth' | 'brow' | 'front_hair' | '
 
 export function classifyHeadLayer(id: string, role?: string): HeadLayerRole {
   if (id === 'face_base') return 'face'
-  if (id === 'left_eye' || id === 'right_eye' || role === 'eye_white' || role === 'eye_iris') {
+  if (id === 'left_eye' || id === 'right_eye' || role === 'eye_white' || role === 'eye_iris' || role === 'eye_highlight' || role === 'eye_lash' || role === 'eye_closed') {
     return 'eye'
   }
   if (id === 'mouth') return 'mouth'
@@ -324,7 +324,7 @@ export interface HeadTurnParams {
 
 export interface HeadLayerInfo {
   id: string
-  role?: 'eye_white' | 'eye_iris'
+  role?: 'eye_white' | 'eye_iris' | 'eye_highlight' | 'eye_lash' | 'eye_closed'
   parentId?: string
   bbox: [number, number, number, number]
 }
