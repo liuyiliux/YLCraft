@@ -325,3 +325,38 @@
 | ❌ WorkRally 本身 | 腾讯闭源平台，**接不进来也不该接**，只借方法论和形态 |
 | ❌ 专家 Agent（广告营销/短剧营销） | 对外营销场景，我们是自用创作工具，不做运营 |
 | ❌ 作品广场 / 发布作品 | 自用定位，不做社区分发 |
+
+---
+
+### 补记 3：3D 角色/布料工具（2026-12-23，用户发 X 帖子）
+
+> 文档：`docs/research/2026-12-23_x_3d_character_cloth_tools.md`
+> 帖子实为 3 条：① @dycwjb5992363 的 **ThreadFit**（布料模拟，碰撞更精确，90k 顶点，Unity CPU 0.31ms/GPU 2.36ms，MIT）；② @stellargent_lab「4 种 3D 角色开源工具整理」（4 个全补全：Humanoit / charbaby / Mesh2Hair / Handcraft）；③ @0xkumaa 的 **GPT-Ada + Blender**（一条提示词建 3D 人+可撕布料）。
+> **三条原帖已全部找到并核实**（登录态浏览器逐条翻到）：
+> ① 开源帖 `status/2134526755847438392`、更新帖 `status/2135279589052084452`、仓库 `github.com/ycwdjb599-hub/ThreadFit`；② `x.com/stellargent_lab/status/2135507530386395453`；③ `x.com/0xkumaa/status/2135501845862769003`。
+
+| 对象 | 维度 | 采纳 / 判断 |
+| --- | --- | --- |
+| Humanoit | 3D 角色编辑器（Three.js，浏览器捏脸/发丝/缝衣/绑骨，导 GLB+动画，代码 MIT 资产各有条款） | ⏸ 与 12-22 公众号文同一项目；**不接产品**。唯一可借：**LLM Skills + MCP 让 Agent 按步骤操作编辑器** → 阶段 3「交给智能体做实」参考其组织方式 |
+| ThreadFit | C++17/Unity/WASM 3D 布料碰撞求解（MIT，单角色追加解算 0.86ms，9 种布料，可切割，带 Codex 接入 Prompt） | ❌ 不采纳：Unity 生态 + 3D 布料，与 2D 分层叠画不同赛道；指标未独立复现 |
+| charbaby | `github.com/directed-games/charbaby`，多角度照片→绑骨+贴图写实 3D 角色（Python+Blender 命令行，开发中未过人工审查，代码 MIT/基础网格 CC0/测试模型不可商用） | ❌ 开发中 + 显存依赖（同 UniRig 老问题），3D 赛道 |
+| Mesh2Hair | `github.com/vibegameengine/mesh-2-hair`，胸像 GLB 分离发丝成 5 区+7 笔刷（WebGPU，导出 UE Groom/Alembic；编辑器 GPL-3.0） | ❌ 3D 发丝工具，与 2D 发层不通用；许可有 GPL 传染风险 |
+| Handcraft | `github.com/kevintngo/handcraft`，64 个手部动作 60fps 动画库（GLB/glTF/Blender/UE，MIT） | ❌ 3D 手部动画，2D 用不上 |
+| GPT-Ada | OpenAI 12-21 发布，Voyager 企业邀约制，代码+物理仿真在 Blender/Unreal 建可编辑 3D 世界 | ❌ 接不进来也不该接（不面向公众 + 3D 赛道），只记趋势信号 |
+
+**结论**：全是 3D 赛道，与当前 2D Live2D 主线（A 线木偶 / B 线皮套）、10 月 2D 口型数字人（LiveTalking/FreeLipSync）都不是一类；唯一沾 3D 的 `/model-3d`（TripoSR + UniRig）本就暂缓。维持「往后排、先做当前」，不改路线。 Humanoit 的「代码 MIT 但资产各有条款」再次印证授权须逐层确认。
+
+---
+
+### 补记 4：3D 数字人 GNM / VRM 工具链 / 软体演示（2026-12-23 晚，用户发链接）
+
+> 本次只做调研记录，未改产品代码；与当前 2D Live2D 主线无关。
+
+| 对象 | 链接 / 出处 | 维度 | 采纳 / 判断 |
+| --- | --- | --- | --- |
+| **google/GNM** | X 帖 @bozhou_ai `status/2135332743722704977`（12-22 19:12）· `github.com/google/GNM` · `google.github.io/GNM/` | 谷歌开源 3D 参数化数字人，**Apache 2.0**（帖子称近 7,600 星）。GNM Head 1.78 万顶点、253 维身份 + 383 维表情，皮肤/眼球/牙齿/舌头独立控制 + UDIM；GNM Body（预览）全身+头+手 37,105 顶点、64 控制关节 + 24 辅助扭转关节；GNM Prediction 单目重建与动捕（729 点面部/口腔追踪、单图回归、JAX 多帧拟合、2.7MB TFLite 转 68 个 OpenXR 表情参数）。NumPy/JAX/PyTorch/TF；Python 3.12+、模型约 3.5GB、CPU 渲染要 LLVM、视频要 ffmpeg。**不导出 VRM/moc3，不驱动 2D 皮套** | ❌ 当前 2D Live2D 用不上；⏸ 若以后做 3D 虚拟形象/3D 面捕可作为底座评估（许可可商用） |
+| **Charakuru（きゃらくる）** | `github.com/nanocle/Charakuru`（v2.0.0，Nano / Tripo 赞助） | 单张角色全身图 → **VRM 1.0** 3D 虚拟形象。7 步人工审核流程（原图→8 张四方向图→Tripo 生成头/身网格→拆件 UV 贴图组装→绑骨/权重/摆动部件→表情口型→动作测试导出），Agent 操作 Blender 5.2+ VRM 插件；需 Node 22+、Tripo Studio MCP、Claude Code/Codex。**source-available：禁止再分发工具包、禁止集成进其他产品/服务**（模型归用户可商用；年营收/融资 ≥1 亿日元企业商用另签） | ❌ 代码不能集成进 YLCraft；✅ 只借「分步审核 + 局部重做」交互形态作阶段 3 参考 |
+| **EL4CTEO/blender-skills** | `github.com/EL4CTEO/blender-skills`（**MIT**，7.2k 星，12-22 v2.1.2） | 28 个 Blender 5.2/5.3 Agent Skills + 45 个无头工具：建模/UV/PBR/烘焙/绑骨/表情 shapekeys/动画/服装/毛发/渲染/导出校验；后台跑 `.blend` 或连实时会话；输出结构化 JSON + pass/fail；覆盖 Claude Code/Codex/Cursor 等 | ❌ 无 Live2D/2D 能力；✅ 技能封装 + 「工具返回结构化结果与校验」思路可借给阶段 3 智能体技能设计；若做 3D 线可直接用 |
+| **Sndwich Soft Lab** | `sndwich.app/soft?play=clay&p=dec23-01`（作者 @SattyEth） | 浏览器实时 **3D 软体形变**演示：拖模型捏形变、拖背景旋转；Clay/Outfit/Mesh 三视图、PNG 导出/Reset/Demo、Shape（Classic/Volume/Tilt）、Lighting、Response（Pressure/Radius/Damping）参数；页面含成人向内衣展示内容（部分装扮关注者限定） | ❌ 不采纳，内容不适合接入产品、素材不碰；仅「软体参数化手感」可作 3D 软体技术参考 |
+
+**结论**：四条都是 3D 角色 / VRM / 3D 软体方向，与当前 2D Live2D 皮套不是一类；不改现有路线。可留作以后 3D 虚拟形象线的底座候选：GNM（Apache 2.0）+ blender-skills（MIT）可用，Charakuru 只能学流程不能集成。
