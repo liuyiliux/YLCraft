@@ -3,9 +3,14 @@
  *
  * WebGL2 分层渲染 + 参数面板 + 本地面捕 + 快照/录制。
  * 输入是后端拆层 manifest 里的透明层（整画布、按 z 序叠画）。
+ *
+ * 工作台里拆成三块：
+ *   - useLive2DController：持有渲染器 / 参数 / 面捕 / 录制状态；
+ *   - Live2DCanvas：只画舞台（中栏）；
+ *   - Live2DControls：参数与录制面板（右栏「调节」标签）。
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Alert, Button, Col, message, Row, Slider, Space, Switch, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, message, Slider, Space, Switch, Tag, Tooltip, Typography } from 'antd'
 import {
   CameraOutlined,
   ReloadOutlined,
@@ -22,13 +27,29 @@ import { FaceTracker } from '../../utils/faceTracker'
 
 const { Text } = Typography
 
-interface Live2DStageProps {
-  layers: Live2DStageLayer[]
-  /** 模型 id，用于录制/快照文件名 */
-  modelId: string
-}
+export type TrackingState = 'off' | 'starting' | 'on' | 'error'
 
-type TrackingState = 'off' | 'starting' | 'on' | 'error'
+export interface Live2DController {
+  canvasRef: React.RefObject<HTMLCanvasElement>
+  stageRef: React.RefObject<HTMLDivElement>
+  loading: boolean
+  error: string
+  contextLost: boolean
+  trackingError: string
+  params: Live2DParams
+  autoIdle: boolean
+  tracking: TrackingState
+  recording: boolean
+  layerCount: number
+  applyParams: (partial: Partial<Live2DParams>) => void
+  resetParams: () => void
+  setAutoIdle: (enabled: boolean) => void
+  toggleTracking: () => void
+  handleSnapshot: () => void
+  handleRecord: () => void
+  handlePointerMove: (event: React.PointerEvent<HTMLDivElement>) => void
+  handlePointerLeave: () => void
+}
 
 function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob)
@@ -41,7 +62,7 @@ function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => {
+export function useLive2DController(layers: Live2DStageLayer[], modelId: string): Live2DController {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<Live2DStageRenderer | null>(null)
@@ -135,10 +156,10 @@ export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => 
     rendererRef.current?.setParams(fresh)
   }, [])
 
-  const handleAutoIdleChange = (checked: boolean) => {
+  const handleAutoIdleChange = useCallback((checked: boolean) => {
     setAutoIdle(checked)
     rendererRef.current?.setAutoIdle(checked)
-  }
+  }, [])
 
   const stopTracking = useCallback(() => {
     trackerRef.current?.stop()
@@ -150,7 +171,7 @@ export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => 
     rendererRef.current?.setAutoIdle(autoIdle)
   }, [autoIdle, resetParams])
 
-  const toggleTracking = async () => {
+  const toggleTracking = useCallback(async () => {
     if (tracking === 'on' || tracking === 'starting') {
       stopTracking()
       return
@@ -192,9 +213,9 @@ export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => 
     } catch {
       setTracking('error')
     }
-  }
+  }, [tracking, stopTracking])
 
-  const handleSnapshot = async () => {
+  const handleSnapshot = useCallback(async () => {
     const renderer = rendererRef.current
     if (!renderer) return
     try {
@@ -204,7 +225,7 @@ export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => 
     } catch (err) {
       message.error(err instanceof Error ? err.message : '快照失败')
     }
-  }
+  }, [modelId])
 
   const stopRecording = useCallback(() => {
     if (recordTimerRef.current) {
@@ -215,7 +236,7 @@ export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => 
     if (recorder && recorder.state !== 'inactive') recorder.stop()
   }, [])
 
-  const handleRecord = () => {
+  const handleRecord = useCallback(() => {
     if (recording) {
       stopRecording()
       return
@@ -248,8 +269,112 @@ export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => 
     setRecording(true)
     message.info('开始录制（最长 10 秒，可随时点停止）')
     recordTimerRef.current = window.setTimeout(() => stopRecording(), 10_000)
-  }
+  }, [recording, modelId, stopRecording])
 
+  const handlePointerMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (tracking !== 'off' || autoIdle === false) return
+      const rect = event.currentTarget.getBoundingClientRect()
+      const nx = (event.clientX - rect.left) / rect.width - 0.5
+      const ny = (event.clientY - rect.top) / rect.height - 0.5
+      rendererRef.current?.setParams({ angleX: nx * 22, angleY: -ny * 16 })
+    },
+    [tracking, autoIdle],
+  )
+
+  const handlePointerLeave = useCallback(() => {
+    if (tracking !== 'off') return
+    rendererRef.current?.setParams({ angleX: 0, angleY: 0 })
+  }, [tracking])
+
+  return {
+    canvasRef,
+    stageRef,
+    loading,
+    error,
+    contextLost,
+    trackingError,
+    params,
+    autoIdle,
+    tracking,
+    recording,
+    layerCount: layers.length,
+    applyParams,
+    resetParams,
+    setAutoIdle: handleAutoIdleChange,
+    toggleTracking: () => void toggleTracking(),
+    handleSnapshot: () => void handleSnapshot(),
+    handleRecord,
+    handlePointerMove,
+    handlePointerLeave,
+  }
+}
+
+/** 中栏舞台：只画 WebGL 画布与状态角标 */
+export const Live2DCanvas: React.FC<{ ctl: Live2DController }> = ({ ctl }) => {
+  return (
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div
+        ref={ctl.stageRef}
+        style={{
+          position: 'relative',
+          flex: 1,
+          minHeight: 420,
+          width: '100%',
+          borderRadius: 10,
+          overflow: 'hidden',
+          background: 'radial-gradient(circle at 50% 30%, #2b3a55 0%, #141a26 70%)',
+          border: '1px solid rgba(255,255,255,0.08)',
+        }}
+        onPointerMove={ctl.handlePointerMove}
+        onPointerLeave={ctl.handlePointerLeave}
+      >
+        <canvas
+          ref={ctl.canvasRef}
+          style={{
+            width: '100%',
+            height: '100%',
+            display: 'block',
+            cursor: ctl.tracking === 'on' ? 'default' : 'pointer',
+          }}
+        />
+        {ctl.loading && (
+          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1' }}>
+            正在加载皮套图层…
+          </div>
+        )}
+        {ctl.recording && (
+          <Tag color="red" style={{ position: 'absolute', top: 10, left: 10 }}>
+            ● 录制中
+          </Tag>
+        )}
+        {ctl.tracking === 'on' && (
+          <Tag color="green" style={{ position: 'absolute', top: 10, right: 10 }}>
+            面捕运行中
+          </Tag>
+        )}
+      </div>
+      {ctl.error && <Alert type="error" showIcon message={ctl.error} />}
+      {ctl.contextLost && (
+        <Alert
+          type="warning"
+          showIcon
+          message="WebGL 上下文丢失了（标签页长时间后台或显卡重置），请刷新页面恢复预览"
+        />
+      )}
+      {ctl.trackingError && (
+        <Alert
+          type="warning"
+          showIcon
+          message={`面捕启动失败：${ctl.trackingError}（需要摄像头权限，且页面要在 localhost 或 HTTPS 下）`}
+        />
+      )}
+    </div>
+  )
+}
+
+/** 右栏「调节」：待机 / 面捕 / 参数滑杆 / 快照录制 */
+export const Live2DControls: React.FC<{ ctl: Live2DController }> = ({ ctl }) => {
   const slider = (
     label: string,
     key: keyof Live2DParams,
@@ -257,155 +382,89 @@ export const Live2DStage: React.FC<Live2DStageProps> = ({ layers, modelId }) => 
     max: number,
     step = 1,
   ) => (
-    <div style={{ marginBottom: 4 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <Text type="secondary" style={{ fontSize: 12 }}>{label}</Text>
-        <Text style={{ fontSize: 12 }}>{Number(params[key]).toFixed(step < 1 ? 2 : 0)}</Text>
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 4 }}>
+        <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{label}</Text>
+        <Text style={{ fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
+          {Number(ctl.params[key]).toFixed(step < 1 ? 2 : 0)}
+        </Text>
       </div>
       <Slider
         min={min}
         max={max}
         step={step}
-        value={params[key]}
-        onChange={(value: number) => applyParams({ [key]: value } as Partial<Live2DParams>)}
+        value={ctl.params[key]}
+        onChange={(value: number) => ctl.applyParams({ [key]: value } as Partial<Live2DParams>)}
         tooltip={{ open: false }}
-        style={{ margin: '2px 0 4px' }}
+        style={{ margin: '2px 0 2px' }}
       />
     </div>
   )
 
   return (
-    <div>
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-        {/* 舞台 */}
-        <div style={{ flex: '1 1 420px', minWidth: 320 }}>
-          <div
-            ref={stageRef}
-            style={{
-              position: 'relative',
-              width: '100%',
-              aspectRatio: '3 / 4',
-              maxHeight: 620,
-              borderRadius: 10,
-              overflow: 'hidden',
-              background: 'radial-gradient(circle at 50% 30%, #2b3a55 0%, #141a26 70%)',
-              border: '1px solid rgba(255,255,255,0.08)',
-            }}
-            onPointerMove={(event) => {
-              if (tracking !== 'off' || autoIdle === false) return
-              const rect = event.currentTarget.getBoundingClientRect()
-              const nx = (event.clientX - rect.left) / rect.width - 0.5
-              const ny = (event.clientY - rect.top) / rect.height - 0.5
-              rendererRef.current?.setParams({ angleX: nx * 22, angleY: -ny * 16 })
-            }}
-            onPointerLeave={() => {
-              if (tracking !== 'off') return
-              rendererRef.current?.setParams({ angleX: 0, angleY: 0 })
-            }}
-          >
-            <canvas
-              ref={canvasRef}
-              style={{ width: '100%', height: '100%', display: 'block', cursor: tracking === 'on' ? 'default' : 'pointer' }}
-            />
-            {loading && (
-              <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#cbd5e1' }}>
-                正在加载皮套图层…
-              </div>
-            )}
-            {recording && (
-              <Tag color="red" style={{ position: 'absolute', top: 10, left: 10 }}>
-                ● 录制中
-              </Tag>
-            )}
-            {tracking === 'on' && (
-              <Tag color="green" style={{ position: 'absolute', top: 10, right: 10 }}>
-                面捕运行中
-              </Tag>
-            )}
-          </div>
-          {error && (
-            <Alert type="error" showIcon style={{ marginTop: 8 }} message={error} />
-          )}
-          {contextLost && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginTop: 8 }}
-              message="WebGL 上下文丢失了（标签页长时间后台或显卡重置），请刷新页面恢复预览"
-            />
-          )}
-          {trackingError && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginTop: 8 }}
-              message={`面捕启动失败：${trackingError}（需要摄像头权限，且页面要在 localhost 或 HTTPS 下）`}
-            />
-          )}
-        </div>
-
-        {/* 控制面板 */}
-        <div style={{ flex: '1 1 300px', minWidth: 280 }}>
-          <Space wrap style={{ marginBottom: 12 }}>
-            <Tooltip title="自动眨眼、呼吸、头发微摆；鼠标在画面上移动会带动转头">
-              <Space size={6}>
-                <Switch size="small" checked={autoIdle} onChange={handleAutoIdleChange} />
-                <Text>自动待机</Text>
-              </Space>
-            </Tooltip>
-            <Button
-              size="small"
-              icon={<VideoCameraOutlined />}
-              type={tracking === 'on' || tracking === 'starting' ? 'primary' : 'default'}
-              danger={tracking === 'on'}
-              loading={tracking === 'starting'}
-              onClick={toggleTracking}
-            >
-              {tracking === 'on' ? '关闭面捕' : '开启面捕'}
-            </Button>
-            <Button size="small" icon={<ReloadOutlined />} onClick={resetParams}>重置</Button>
+    <Space direction="vertical" size={10} style={{ width: '100%' }}>
+      <Space wrap size={6}>
+        <Tooltip title="自动眨眼、呼吸、头发微摆；鼠标在画面上移动会带动转头">
+          <Space size={6}>
+            <Switch size="small" checked={ctl.autoIdle} onChange={ctl.setAutoIdle} />
+            <Text style={{ fontSize: 12 }}>自动待机</Text>
           </Space>
+        </Tooltip>
+        <Button
+          size="small"
+          icon={<VideoCameraOutlined />}
+          type={ctl.tracking === 'on' || ctl.tracking === 'starting' ? 'primary' : 'default'}
+          danger={ctl.tracking === 'on'}
+          loading={ctl.tracking === 'starting'}
+          onClick={ctl.toggleTracking}
+        >
+          {ctl.tracking === 'on' ? '关闭面捕' : '开启面捕'}
+        </Button>
+        <Button size="small" icon={<ReloadOutlined />} onClick={ctl.resetParams}>
+          重置
+        </Button>
+      </Space>
 
-          <Row gutter={16}>
-            <Col span={12}>{slider('头部左右', 'angleX', -30, 30)}</Col>
-            <Col span={12}>{slider('头部上下', 'angleY', -30, 30)}</Col>
-            <Col span={12}>{slider('歪头', 'angleZ', -30, 30)}</Col>
-            <Col span={12}>{slider('身体倾斜', 'bodyAngleX', -10, 10)}</Col>
-            <Col span={12}>{slider('左眼开合', 'eyeLOpen', 0, 1, 0.01)}</Col>
-            <Col span={12}>{slider('右眼开合', 'eyeROpen', 0, 1, 0.01)}</Col>
-            <Col span={12}>{slider('视线左右', 'eyeBallX', -1, 1, 0.01)}</Col>
-            <Col span={12}>{slider('视线上下', 'eyeBallY', -1, 1, 0.01)}</Col>
-            <Col span={12}>{slider('张嘴', 'mouthOpen', 0, 1, 0.01)}</Col>
-            <Col span={12}>{slider('嘴形', 'mouthForm', -1, 1, 0.01)}</Col>
-            <Col span={12}>{slider('眉毛', 'browY', -1, 1, 0.01)}</Col>
-            <Col span={12}>{slider('呼吸', 'breath', 0, 1, 0.01)}</Col>
-            <Col span={12}>{slider('前发摆动', 'hairFront', -1, 1, 0.01)}</Col>
-            <Col span={12}>{slider('后发摆动', 'hairBack', -1, 1, 0.01)}</Col>
-          </Row>
-
-          <Space wrap style={{ marginTop: 8 }}>
-            <Button icon={<CameraOutlined />} onClick={handleSnapshot} disabled={loading || !!error}>
-              快照 PNG
-            </Button>
-            <Button
-              icon={<VideoCameraAddOutlined />}
-              type={recording ? 'primary' : 'default'}
-              danger={recording}
-              onClick={handleRecord}
-              disabled={loading || !!error}
-            >
-              {recording ? '停止录制' : '录制 WebM'}
-            </Button>
-          </Space>
-          <div style={{ marginTop: 10 }}>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              共 {layers.length} 层（按 z 序叠画）。面捕在浏览器本地运行（MediaPipe，模型随页面加载，不上传画面）。
-            </Text>
-          </div>
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 12 }}>
+        {slider('头部左右', 'angleX', -30, 30)}
+        {slider('头部上下', 'angleY', -30, 30)}
+        {slider('歪头', 'angleZ', -30, 30)}
+        {slider('身体倾斜', 'bodyAngleX', -10, 10)}
+        {slider('左眼开合', 'eyeLOpen', 0, 1, 0.01)}
+        {slider('右眼开合', 'eyeROpen', 0, 1, 0.01)}
+        {slider('视线左右', 'eyeBallX', -1, 1, 0.01)}
+        {slider('视线上下', 'eyeBallY', -1, 1, 0.01)}
+        {slider('张嘴', 'mouthOpen', 0, 1, 0.01)}
+        {slider('嘴形', 'mouthForm', -1, 1, 0.01)}
+        {slider('眉毛', 'browY', -1, 1, 0.01)}
+        {slider('呼吸', 'breath', 0, 1, 0.01)}
+        {slider('前发摆动', 'hairFront', -1, 1, 0.01)}
+        {slider('后发摆动', 'hairBack', -1, 1, 0.01)}
       </div>
-    </div>
+
+      <Space wrap size={8}>
+        <Button
+          size="small"
+          icon={<CameraOutlined />}
+          onClick={ctl.handleSnapshot}
+          disabled={ctl.loading || !!ctl.error}
+        >
+          快照 PNG
+        </Button>
+        <Button
+          size="small"
+          icon={<VideoCameraAddOutlined />}
+          type={ctl.recording ? 'primary' : 'default'}
+          danger={ctl.recording}
+          onClick={ctl.handleRecord}
+          disabled={ctl.loading || !!ctl.error}
+        >
+          {ctl.recording ? '停止录制' : '录制 WebM'}
+        </Button>
+      </Space>
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        共 {ctl.layerCount} 层（按 z 序叠画）。面捕在浏览器本地运行（MediaPipe，模型随页面加载，不上传画面）。
+      </Text>
+    </Space>
   )
 }
-
-export default Live2DStage

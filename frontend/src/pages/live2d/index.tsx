@@ -1,8 +1,14 @@
 /**
- * YLCraft — Live2D 皮套工厂（B 线）
+ * YLCraft — Live2D 皮套工作台（B 线）
+ *
+ * 三栏工作台（和木偶动图工作台同一套骨架）：
+ *   左：我的皮套（新建 / 切换 / 删除）
+ *   中：网页皮套舞台（WebGL2 分层变形 + 面捕 / 快照 / 录制）
+ *   右：「拆层 / 调节 / 导出」面板
  *
  * 一张立绘 → AI 拆出 Live2D 固定部位（后发/身体/脸部基底/前发/左右眼/嘴/眉）
- *   → 网页皮套舞台（WebGL2 网格变形 + 浏览器端 MediaPipe 面捕）
+ *   → 眼睛程序化精拆果冻眼（眼白/虹膜 + 可选高光/睫毛/闭眼弧）
+ *   → 网页皮套（转头/眨眼/张嘴/呼吸/头发摆动/面捕）
  *   → 导出规范分层 PSD 包（喂 Cubism Editor / PSD2Live 生成 .moc3）。
  *
  * 老的「风格转换 / 遮挡补全 / 网格 / 物理 / 假 Canvas 预览」实验功能不再暴露：
@@ -10,24 +16,31 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Button, Card, Col, Empty, Form, Input, Modal, Popconfirm, Row, Select,
-  Space, Spin, Tag, Typography, Upload, message,
+  Alert, Button, Empty, Form, Input, Modal, Popconfirm, Select, Space, Spin, Tabs, Tag,
+  Typography, Upload, message,
 } from 'antd'
 import {
   DeleteOutlined,
   DownloadOutlined,
-  EditOutlined,
+  FullscreenExitOutlined,
+  FullscreenOutlined,
   PlusOutlined,
   ReloadOutlined,
   ScissorOutlined,
   UploadOutlined,
 } from '@ant-design/icons'
 import type { UploadFile } from 'antd/es/upload/interface'
-import { Live2DStage } from '../../components/live2d/Live2DStage'
+import {
+  Live2DCanvas,
+  Live2DControls,
+  useLive2DController,
+} from '../../components/live2d/Live2DStage'
 import type { Live2DStageLayer } from '../../utils/live2dStage'
 import { normalizeSublayerBox } from '../../utils/live2dManifest'
+import { useTheme } from '../../constants/theme'
+import { useFullscreenWorkspace } from '../../components/layout/AppLayout'
 
-const { Title, Text, Paragraph } = Typography
+const { Text } = Typography
 
 const API = '/api/v1/live2d'
 
@@ -125,6 +138,9 @@ function formatSize(bytes: number): string {
 }
 
 export default function Live2DPage() {
+  const { theme: THEME } = useTheme()
+  const { fullscreen, toggleFullscreen } = useFullscreenWorkspace()
+
   const [models, setModels] = useState<Live2DModelItem[]>([])
   const [listLoading, setListLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<string>('')
@@ -135,6 +151,7 @@ export default function Live2DPage() {
   const [fileList, setFileList] = useState<UploadFile[]>([])
   const [splitting, setSplitting] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [activeTab, setActiveTab] = useState('split')
   const [form] = Form.useForm()
 
   const fetchModels = useCallback(async () => {
@@ -145,6 +162,7 @@ export default function Live2DPage() {
       const data = await res.json()
       const items: Live2DModelItem[] = (data.items || []).filter((m: Live2DModelItem) => m.status !== 'error')
       setModels(items)
+      setSelectedId((prev) => (prev && items.some((m) => m.id === prev) ? prev : items[0]?.id || ''))
     } catch (err) {
       message.error(err instanceof Error ? err.message : '加载 Live2D 模型失败')
     } finally {
@@ -153,7 +171,7 @@ export default function Live2DPage() {
   }, [])
 
   useEffect(() => {
-    fetchModels()
+    void fetchModels()
   }, [fetchModels])
 
   const fetchDetail = useCallback(async (modelId: string) => {
@@ -171,7 +189,7 @@ export default function Live2DPage() {
   }, [])
 
   useEffect(() => {
-    if (selectedId) fetchDetail(selectedId)
+    if (selectedId) void fetchDetail(selectedId)
     else setDetail(null)
   }, [selectedId, fetchDetail])
 
@@ -215,7 +233,10 @@ export default function Live2DPage() {
       const res = await fetch(`${API}/${modelId}`, { method: 'DELETE' })
       if (!res.ok) throw new Error(`删除失败（${res.status}）`)
       message.success('已删除')
-      if (selectedId === modelId) setSelectedId('')
+      if (selectedId === modelId) {
+        setSelectedId('')
+        setDetail(null)
+      }
       await fetchModels()
     } catch (err) {
       message.error(err instanceof Error ? err.message : '删除失败')
@@ -223,10 +244,11 @@ export default function Live2DPage() {
   }
 
   const handleSplit = async () => {
-    if (!selectedId) return
+    const modelId = detail?.id || selectedId
+    if (!modelId) return
     setSplitting(true)
     try {
-      const res = await fetch(`${API}/${selectedId}/split-parts`, {
+      const res = await fetch(`${API}/${modelId}/split-parts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
@@ -236,25 +258,26 @@ export default function Live2DPage() {
       const updated: Live2DModelItem = payload
       setDetail(updated)
       message.success(`拆层完成：${updated.metadata?.live2d_parts?.ok_count ?? 0} 个部位可用`)
-      fetchModels()
+      void fetchModels()
     } catch (err) {
       message.error(err instanceof Error ? err.message : '拆层失败')
-      fetchDetail(selectedId)
+      void fetchDetail(modelId)
     } finally {
       setSplitting(false)
     }
   }
 
   const handleExportPsd = async () => {
-    if (!selectedId) return
+    const modelId = detail?.id || selectedId
+    if (!modelId) return
     setExporting(true)
     try {
-      const res = await fetch(`${API}/${selectedId}/export-psd`, { method: 'POST' })
+      const res = await fetch(`${API}/${modelId}/export-psd`, { method: 'POST' })
       const payload = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(payload.detail || `导出失败（${res.status}）`)
       message.success(`PSD 包已生成（${payload.layer_count} 层）`)
-      fetchDetail(selectedId)
-      fetchModels()
+      void fetchDetail(modelId)
+      void fetchModels()
     } catch (err) {
       message.error(err instanceof Error ? err.message : '导出失败')
     } finally {
@@ -269,7 +292,7 @@ export default function Live2DPage() {
     const out: Live2DStageLayer[] = []
     for (const layer of layers) {
       if (layer.status !== 'ok') continue
-      // 有眼睛精拆子层时用「眼白 / 虹膜 / 高光 / 睫毛」替代整眼（避免重复叠加，才能出果冻眼）
+      // 有眼睛精拆子层时用「眼白 / 虹膜 / 高光 / 睫毛 / 闭眼弧」替代整眼（避免重复叠加，才能出果冻眼）
       if (layer.sublayers && layer.sublayers.length > 0) {
         for (const sub of layer.sublayers) {
           const meta = EYE_SUBLAYER_META[sub.role] || EYE_SUBLAYER_META.iris
@@ -300,211 +323,306 @@ export default function Live2DPage() {
     return out.sort((a, b) => a.z - b.z)
   }, [partsInfo])
 
-  const renderList = () => (
-    <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
+  const ctl = useLive2DController(stageLayers, detail?.id || '')
+
+  const okCount = partsInfo?.ok_count ?? 0
+  const exportInfo = detail?.metadata?.psd_export
+
+  const renderSplitTab = () => (
+    <Space direction="vertical" size={10} style={{ width: '100%' }}>
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        NB3 拆出 8 个部位：后发 / 身体 / 脸部基底（无五官）/ 前发 一次批量出，
+        左右眼 / 嘴 / 眉逐层单抠（五官面积小，批量易糊）；五官拆不全会自动聚焦补抠，
+        眼睛还会自动分出眼白 / 虹膜 / 高光 / 睫毛 / 闭眼弧（检测得到才拆）做「果冻眼」，全程约 2~4 分钟。
+      </Text>
+      <Button
+        type="primary"
+        icon={<ScissorOutlined />}
+        loading={splitting}
+        onClick={() => void handleSplit()}
+        disabled={!selectedId || splitting}
+        block
+      >
+        {splitting ? '正在拆层（约 2~4 分钟，请勿关闭）…' : okCount > 0 ? '重新拆层' : 'AI 拆层'}
+      </Button>
+      {partsInfo && (
         <div>
-          <Title level={4} style={{ margin: 0 }}>Live2D 皮套工厂</Title>
-          <Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-            一张立绘 → AI 拆出 Live2D 固定部位 → 网页皮套（转头/眨眼/张嘴/呼吸/头发摆动/面捕）→ 导出规范分层 PSD 给 Cubism Editor 或 PSD2Live 生成 .moc3
-          </Paragraph>
+          {partsInfo.layers.map((layer) => (
+            <div
+              key={layer.id}
+              style={{
+                padding: '6px 0', borderBottom: `1px dashed ${THEME.borderLight}`,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <Space size={6} wrap>
+                  <Tag color={layer.status === 'ok' ? 'green' : 'default'} style={{ marginRight: 0 }}>
+                    {layer.status === 'ok' ? '可用' : '缺'}
+                  </Tag>
+                  <Text style={{ fontSize: 13 }}>{layer.label}</Text>
+                </Space>
+                <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                  {layer.status === 'ok' ? `覆盖 ${(layer.coverage * 100).toFixed(1)}%` : (layer.message || '未抠出').slice(0, 18)}
+                </Text>
+              </div>
+              {layer.sublayers && layer.sublayers.length > 0 && (
+                <Space size={4} wrap style={{ marginTop: 4, paddingLeft: 2 }}>
+                  {layer.sublayers.map((sub) => (
+                    <Tag key={sub.id} color="purple" style={{ marginRight: 0, fontSize: 11 }}>
+                      {EYE_SUBLAYER_META[sub.role]?.label || sub.role}
+                    </Tag>
+                  ))}
+                </Space>
+              )}
+            </div>
+          ))}
+          {okCount === 0 && (
+            <Alert type="warning" showIcon style={{ marginTop: 8 }} message="这次没有拆出可用部位（旧结果若存在会保留），可检查图像连接器后重试" />
+          )}
         </div>
-        <Space>
-          <Button icon={<ReloadOutlined />} onClick={fetchModels} loading={listLoading}>刷新</Button>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>新建皮套</Button>
+      )}
+    </Space>
+  )
+
+  const renderExportTab = () => (
+    <Space direction="vertical" size={10} style={{ width: '100%' }}>
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        打包规范分层 PSD + rig_hints.json + 透明层。PSD 可直接拖进
+        PSD2Live（开源，自动绑定并导出 Cubism 5 .moc3 进 VTube Studio）或 Cubism Editor 继续精修。
+      </Text>
+      <Button
+        type="primary"
+        icon={<DownloadOutlined />}
+        loading={exporting}
+        onClick={() => void handleExportPsd()}
+        disabled={okCount === 0 || !selectedId}
+        block
+      >
+        {exporting ? '正在打包…' : '导出 PSD 包'}
+      </Button>
+      {exportInfo && (
+        <Alert
+          type="success"
+          showIcon
+          message={`已导出 ${exportInfo.layer_count} 层（ZIP ${formatSize(exportInfo.zip_size)}）`}
+          description={
+            <Space direction="vertical" size={4} style={{ marginTop: 4 }}>
+              <a href={exportInfo.zip_url} target="_blank" rel="noreferrer">下载 ZIP（PSD + rig_hints + parts）</a>
+              <a href={exportInfo.psd_url} target="_blank" rel="noreferrer">单独下载 PSD</a>
+              <a href={exportInfo.hints_url} target="_blank" rel="noreferrer">查看 rig_hints.json</a>
+            </Space>
+          }
+        />
+      )}
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        当前舞台共 {stageLayers.length} 层（按 z 序叠画）；有眼睛子层时 PSD 会用子层替代整眼，不重复叠加。
+      </Text>
+    </Space>
+  )
+
+  const tabItems = [
+    { key: 'split', label: '拆层', children: renderSplitTab() },
+    { key: 'adjust', label: '调节', children: <Live2DControls ctl={ctl} /> },
+    { key: 'export', label: '导出', children: renderExportTab() },
+  ]
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: fullscreen ? '100vh' : 'calc(100vh - 84px)',
+        minHeight: 620,
+        padding: fullscreen ? '12px 16px' : '0 0 8px',
+        gap: 10,
+      }}
+    >
+      {/* 顶部工具条 */}
+      <div
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: 12, flexWrap: 'wrap', padding: '10px 16px',
+          background: THEME.bgCard, border: `1px solid ${THEME.borderLight}`,
+          borderRadius: THEME.radiusMD,
+        }}
+      >
+        <Space size={10} wrap>
+          <Text strong style={{ fontSize: 17 }}>Live2D 皮套工作台</Text>
+          {detail && (
+            <>
+              <Text type="secondary" style={{ fontSize: 12 }}>{detail.name || '未命名皮套'}</Text>
+              {okCount > 0 && <Tag color="green">已拆层 {okCount}/{partsInfo?.total ?? 0}</Tag>}
+              {!!partsInfo?.eye_detail_layers && <Tag color="purple">果冻眼 {partsInfo.eye_detail_layers} 层</Tag>}
+            </>
+          )}
+        </Space>
+        <Space size={8} wrap>
+          <Button
+            size="small"
+            icon={fullscreen ? <FullscreenExitOutlined /> : <FullscreenOutlined />}
+            onClick={toggleFullscreen}
+            title={fullscreen ? '退出全屏工作台' : '全屏工作台'}
+          />
+          <Button
+            size="small"
+            icon={<ScissorOutlined />}
+            loading={splitting}
+            disabled={!selectedId || splitting}
+            onClick={() => void handleSplit()}
+          >
+            {splitting ? '拆层中…' : okCount > 0 ? '重新拆层' : 'AI 拆层'}
+          </Button>
+          <Button
+            size="small"
+            type="primary"
+            icon={<DownloadOutlined />}
+            loading={exporting}
+            disabled={okCount === 0 || !selectedId || exporting}
+            onClick={() => void handleExportPsd()}
+          >
+            {exporting ? '导出中…' : '导出 PSD'}
+          </Button>
         </Space>
       </div>
 
-      {listLoading ? (
-        <div style={{ padding: 48, textAlign: 'center' }}><Spin /></div>
-      ) : models.length === 0 ? (
-        <Empty description="还没有皮套模型，先上传一张角色立绘">
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>新建皮套</Button>
-        </Empty>
-      ) : (
-        <Row gutter={[16, 16]}>
-          {models.map((model) => {
-            const info = model.metadata?.live2d_parts
-            return (
-              <Col key={model.id} xs={24} sm={12} md={8} lg={6}>
-                <Card
-                  hoverable
-                  cover={
-                    <div style={{ height: 220, background: '#1f2937', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+      {/* 三栏主体 */}
+      <div style={{ display: 'flex', flex: 1, minHeight: 0, gap: 10 }}>
+        {/* 左：我的皮套 */}
+        <div
+          style={{
+            width: 180, flexShrink: 0, display: 'flex', flexDirection: 'column',
+            background: THEME.bgCard, border: `1px solid ${THEME.borderLight}`,
+            borderRadius: THEME.radiusMD, padding: 12, overflow: 'hidden',
+          }}
+        >
+          <Space style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+            <Text strong style={{ fontSize: 13 }}>我的皮套</Text>
+            <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+              新建
+            </Button>
+          </Space>
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            {listLoading && !models.length ? (
+              <Text type="secondary" style={{ fontSize: 12 }}>加载中…</Text>
+            ) : !models.length ? (
+              <Empty description="点「新建」上传立绘" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            ) : (
+              <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                {models.map((model) => {
+                  const info = model.metadata?.live2d_parts
+                  const active = model.id === selectedId
+                  return (
+                    <div
+                      key={model.id}
+                      onClick={() => setSelectedId(model.id)}
+                      style={{
+                        display: 'flex', gap: 8, alignItems: 'center', padding: 6,
+                        borderRadius: 8, cursor: 'pointer',
+                        border: `1px solid ${active ? THEME.primary : THEME.borderLight}`,
+                        background: active ? THEME.primaryAlpha(0.06) : 'transparent',
+                      }}
+                    >
                       <img
                         src={sourceUrl(model)}
                         alt={model.name}
-                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                        style={{
+                          width: 40, height: 52, objectFit: 'cover', borderRadius: 6,
+                          flexShrink: 0, background: '#111',
+                        }}
                         onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
                       />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontSize: 12, fontWeight: 600, color: THEME.textPrimary,
+                            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {model.name || '未命名'}
+                        </div>
+                        <Space size={3} wrap style={{ marginTop: 4 }}>
+                          {info && info.ok_count > 0 ? (
+                            <Tag color="green" style={{ fontSize: 10, marginRight: 0 }}>已拆层 {info.ok_count}/{info.total}</Tag>
+                          ) : (
+                            <Tag style={{ fontSize: 10, marginRight: 0 }}>未拆层</Tag>
+                          )}
+                          {!!info?.eye_detail_layers && (
+                            <Tag color="purple" style={{ fontSize: 10, marginRight: 0 }}>果冻眼</Tag>
+                          )}
+                        </Space>
+                      </div>
+                      <Popconfirm
+                        title="删除这个皮套模型？"
+                        onConfirm={(event) => {
+                          event?.stopPropagation()
+                          void handleDelete(model.id)
+                        }}
+                        onCancel={(event) => event?.stopPropagation()}
+                      >
+                        <Button
+                          size="small"
+                          type="text"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={(event) => event.stopPropagation()}
+                        />
+                      </Popconfirm>
                     </div>
-                  }
-                  actions={[
-                    <Button key="open" type="link" icon={<EditOutlined />} onClick={() => setSelectedId(model.id)}>打开工作台</Button>,
-                    <Popconfirm key="del" title="删除这个皮套模型？" onConfirm={() => handleDelete(model.id)}>
-                      <Button type="link" danger icon={<DeleteOutlined />}>删除</Button>
-                    </Popconfirm>,
-                  ]}
-                >
-                  <Card.Meta
-                    title={model.name || '未命名'}
-                    description={
-                      <Space size={4} wrap>
-                        {info && info.ok_count > 0 ? (
-                          <Tag color="green">已拆层 {info.ok_count}/{info.total}</Tag>
-                        ) : (
-                          <Tag>未拆层</Tag>
-                        )}
-                        {info && !!info.eye_detail_layers && <Tag color="purple">果冻眼</Tag>}
-                        {model.metadata?.psd_export && <Tag color="blue">已导出 PSD</Tag>}
-                      </Space>
-                    }
-                  />
-                </Card>
-              </Col>
-            )
-          })}
-        </Row>
-      )}
-    </>
-  )
-
-  const renderWorkspace = () => {
-    if (detailLoading && !detail) {
-      return <div style={{ padding: 48, textAlign: 'center' }}><Spin /></div>
-    }
-    if (!detail) return null
-    const info = detail.metadata?.live2d_parts
-    const exportInfo = detail.metadata?.psd_export
-    const okCount = info?.ok_count ?? 0
-    return (
-      <>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
-          <Space>
-            <Button onClick={() => setSelectedId('')}>← 返回列表</Button>
-            <Title level={5} style={{ margin: 0 }}>{detail.name || '未命名皮套'}</Title>
-            {info && info.ok_count > 0 && <Tag color="green">已拆层 {info.ok_count}/{info.total}</Tag>}
-            {info && !!info.eye_detail_layers && <Tag color="purple">果冻眼 {info.eye_detail_layers} 层</Tag>}
-          </Space>
-          <Space>
-            <Button icon={<ReloadOutlined />} onClick={() => fetchDetail(detail.id)}>刷新</Button>
-          </Space>
+                  )
+                })}
+              </Space>
+            )}
+          </div>
         </div>
 
-        <Row gutter={[16, 16]}>
-          <Col xs={24} lg={8}>
-            <Card size="small" title="① 拆层（AI 拆出 Live2D 部位）" style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
-                <div style={{ width: 92, height: 122, background: '#1f2937', borderRadius: 6, overflow: 'hidden', flexShrink: 0 }}>
-                  <img
-                    src={sourceUrl(detail)}
-                    alt="原图"
-                    style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                  />
-                </div>
-                <div>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    NB3 拆出 8 个部位：后发 / 身体 / 脸部基底（无五官）/ 前发 一次批量出，
-                    左右眼 / 嘴 / 眉逐层单抠（五官面积小，批量易糊）；五官拆不全会自动聚焦补抠，
-                    眼睛还会自动分出眼白 / 虹膜 / 高光 / 睫毛 / 闭眼弧（检测得到才拆）做「果冻眼」，全程约 2~4 分钟。
-                  </Text>
-                </div>
-              </div>
-              <Button
-                type="primary"
-                icon={<ScissorOutlined />}
-                loading={splitting}
-                onClick={handleSplit}
-                block
-              >
-                {splitting ? '正在拆层（约 2~4 分钟，请勿关闭）…' : okCount > 0 ? '重新拆层' : 'AI 拆层'}
-              </Button>
+        {/* 中：网页皮套舞台 */}
+        <div
+          style={{
+            flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column',
+            background: THEME.bgCard, border: `1px solid ${THEME.borderLight}`,
+            borderRadius: THEME.radiusMD, padding: 14, overflow: 'hidden',
+          }}
+        >
+          {detailLoading && !detail ? (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Spin />
+            </div>
+          ) : !detail ? (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Empty description="先在左边选一个皮套，或点「新建」上传角色立绘" />
+            </div>
+          ) : stageLayers.length === 0 ? (
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Empty description="还没有拆层结果，在右边「拆层」里点「AI 拆层」" />
+            </div>
+          ) : (
+            <Live2DCanvas ctl={ctl} />
+          )}
+        </div>
 
-              {info && (
-                <div style={{ marginTop: 12 }}>
-                  {info.layers.map((layer) => (
-                    <div key={layer.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 0', borderBottom: '1px dashed rgba(128,128,128,0.2)' }}>
-                      <Space size={6}>
-                        <Tag color={layer.status === 'ok' ? 'green' : 'default'} style={{ marginRight: 0 }}>
-                          {layer.status === 'ok' ? '可用' : '缺'}
-                        </Tag>
-                        <Text style={{ fontSize: 13 }}>{layer.label}</Text>
-                      </Space>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        {layer.status === 'ok' ? `覆盖 ${(layer.coverage * 100).toFixed(1)}%` : (layer.message || '未抠出').slice(0, 18)}
-                      </Text>
-                    </div>
-                  ))}
-                  {okCount === 0 && (
-                    <Alert type="warning" showIcon style={{ marginTop: 8 }} message="这次没有拆出可用部位（旧结果若存在会保留），可检查图像连接器后重试" />
-                  )}
-                </div>
-              )}
-            </Card>
-
-            <Card size="small" title="③ 导出 PSD 包（路线 1：真 Live2D）">
-              <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 10 }}>
-                打包规范分层 PSD + rig_hints.json + 透明层。PSD 可直接拖进
-                PSD2Live（开源，自动绑定并导出 Cubism 5 .moc3 进 VTube Studio）或 Cubism Editor 继续精修。
-              </Text>
-              <Button
-                icon={<DownloadOutlined />}
-                loading={exporting}
-                onClick={handleExportPsd}
-                disabled={okCount === 0}
-                block
-              >
-                {exporting ? '正在打包…' : '导出 PSD 包'}
-              </Button>
-              {exportInfo && (
-                <div style={{ marginTop: 10 }}>
-                  <Alert
-                    type="success"
-                    showIcon
-                    message={`已导出 ${exportInfo.layer_count} 层（ZIP ${formatSize(exportInfo.zip_size)}）`}
-                    description={
-                      <Space direction="vertical" size={4} style={{ marginTop: 4 }}>
-                        <a href={exportInfo.zip_url} target="_blank" rel="noreferrer">下载 ZIP（PSD + rig_hints + parts）</a>
-                        <a href={exportInfo.psd_url} target="_blank" rel="noreferrer">单独下载 PSD</a>
-                        <a href={exportInfo.hints_url} target="_blank" rel="noreferrer">查看 rig_hints.json</a>
-                      </Space>
-                    }
-                  />
-                </div>
-              )}
-            </Card>
-          </Col>
-
-          <Col xs={24} lg={16}>
-            <Card size="small" title="② 网页皮套（路线 2：实时预览 / 面捕 / 快照录制）">
-              {stageLayers.length > 0 ? (
-                <Live2DStage layers={stageLayers} modelId={detail.id} />
-              ) : (
-                <Empty description="还没有拆层结果，先点左边「AI 拆层」">
-                  {detailLoading && <Spin />}
-                </Empty>
-              )}
-            </Card>
-          </Col>
-        </Row>
-
-        <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 16 }}>
-          说明：本页只保留已跑通的能力。老的「风格转换 / 遮挡补全 / 自动网格 / 物理模拟」等实验入口已移除
-          （后端补全/网格/物理为 501 占位、风格转换未实现）；旧版预览只是贴图示意，已替换为真实分层渲染。
-        </Paragraph>
-      </>
-    )
-  }
-
-  return (
-    <div style={{ padding: '16px 20px' }}>
-      {selectedId ? renderWorkspace() : renderList()}
+        {/* 右：拆层 / 调节 / 导出 */}
+        <div
+          style={{
+            width: 320, minWidth: 250, flexShrink: 1, display: 'flex', flexDirection: 'column',
+            background: THEME.bgCard, border: `1px solid ${THEME.borderLight}`,
+            borderRadius: THEME.radiusMD, padding: '8px 12px 12px',
+            overflowY: 'auto',
+          }}
+        >
+          <Tabs
+            size="small"
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            items={tabItems}
+          />
+        </div>
+      </div>
 
       <Modal
         title="新建皮套"
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
-        onOk={handleCreate}
+        onOk={() => void handleCreate()}
         okText="创建并开始拆层"
         confirmLoading={creating}
         destroyOnHidden
