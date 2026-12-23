@@ -534,8 +534,13 @@ def test_split_live2d_parts_creates_eye_sublayers_and_psd_expands(tmp_path: Path
     for eye_id in ("left_eye", "right_eye"):
         subs = by_id[eye_id].get("sublayers") or []
         assert {s["role"] for s in subs} == {"white", "iris"}
+        eye_box = by_id[eye_id]["bbox"]
         for s in subs:
             assert Path(s["part_path"]).is_file()
+            # 子层 bbox 必须是整画布坐标（落在整眼 bbox 内），前端才能正确算缩放中心
+            bx0, by0, bx1, by1 = s["bbox"]
+            assert eye_box[0] - 2e-3 <= bx0 < bx1 <= eye_box[2] + 2e-3
+            assert eye_box[1] - 2e-3 <= by0 < by1 <= eye_box[3] + 2e-3
 
     # PSD 导出：8 大部位 - 2 整眼 + 4 子层 = 10 层
     psd_result = export_psd_package(manifest, tmp_path / "export", "果冻眼 测试")

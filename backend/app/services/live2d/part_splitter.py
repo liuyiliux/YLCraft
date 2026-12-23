@@ -588,7 +588,8 @@ async def split_live2d_parts(
                     "role": suffix,
                     "part_path": str(output_dir / "parts" / f"{name}.png"),
                     "part_url": f"{url_prefix}/parts/{name}.png",
-                    "bbox": info["bbox"],
+                    # bbox 统一写整画布坐标（与主层一致）；alpha_arr 来自全画布子层图
+                    "bbox": _bbox_of(alpha_arr),
                     "coverage": info["coverage"],
                     "anchor": compute_anchor(alpha_arr, "eye"),
                 })

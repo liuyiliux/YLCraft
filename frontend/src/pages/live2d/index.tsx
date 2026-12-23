@@ -25,6 +25,7 @@ import {
 import type { UploadFile } from 'antd/es/upload/interface'
 import { Live2DStage } from '../../components/live2d/Live2DStage'
 import type { Live2DStageLayer } from '../../utils/live2dStage'
+import { normalizeSublayerBox } from '../../utils/live2dManifest'
 
 const { Title, Text, Paragraph } = Typography
 
@@ -266,7 +267,7 @@ export default function Live2DPage() {
             z: layer.z + (sub.role === 'iris' ? 0.1 : 0),
             partUrl: sub.part_url,
             anchor: sub.anchor || [0.5, 0.5],
-            bbox: sub.bbox || [0, 0, 1, 1],
+            bbox: normalizeSublayerBox(sub.bbox, layer.bbox),
             role: sub.role === 'white' ? 'eye_white' : 'eye_iris',
             parentId: layer.id,
           })

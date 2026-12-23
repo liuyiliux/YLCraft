@@ -10,7 +10,19 @@
  *   - 头发参数 HairFront / HairBack：前发/后发摆动的目标值（带阻尼弹簧跟随）。
  *
  * 不依赖 Cubism SDK：纯 WebGL2 + 自己的网格变形，和木偶动图（A 线）同一套思路。
+ * 阶段 2 起头部改用「头骨椭球投影」做立体转头（见 utils/live2dHead.ts）：
+ * 远侧眼收窄、近侧眼微张、下巴摆动、鼻尖折线、抬头嘴到下巴拉长。
  */
+
+import {
+  buildHeadRig,
+  classifyHeadLayer,
+  deformHeadVertex,
+  headLayerWeight,
+  type EdgeMask,
+  type HeadRig,
+} from './live2dHead'
+import { createEdgeMaskFromImage } from './live2dFaceMask'
 
 export interface Live2DStageLayer {
   id: string
@@ -77,9 +89,10 @@ export const DEFAULT_PARAMS: Live2DParams = {
   hairBack: 0,
 }
 
-const GRID_COLS = 12
-const GRID_ROWS = 16
-const NECK_PIVOT: [number, number] = [0.5, 0.72]
+// 网格密度：脸部边缘遮罩按顶点采样，12×16 太稀（脸边落在两顶点之间会滑出细缝），
+// 48×64 后单元格约 0.02 画布宽，边缘误差 ~1px
+const GRID_COLS = 48
+const GRID_ROWS = 64
 const BOTTOM_PIVOT: [number, number] = [0.5, 0.98]
 const SPRING_STIFFNESS = 55
 const SPRING_DAMPING = 7.5
@@ -221,13 +234,20 @@ export class Live2DStageRenderer {
   }
 
   private sourceLayers: Live2DStageLayer[]
+  /** 头骨几何（从各层 bbox 推导），load 时算一次 */
+  private headRig: HeadRig = buildHeadRig([])
+  /** 脸部边缘遮罩（由 face_base 的 alpha 生成，钉住脸皮轮廓） */
+  private faceMask: EdgeMask | undefined
 
   async load(): Promise<void> {
     const gl = this.gl
     const sorted = this.sourceLayers
+    this.headRig = buildHeadRig(sorted)
     const imgs = await Promise.all(sorted.map((layer) => loadImage(layer.partUrl)))
     this.images = imgs
     if (this.disposed) return
+    const faceIdx = sorted.findIndex((layer) => layer.id === 'face_base')
+    this.faceMask = faceIdx >= 0 ? createEdgeMaskFromImage(imgs[faceIdx]) : undefined
     if (imgs.length > 0) {
       this.aspect = imgs[0].naturalWidth / Math.max(1, imgs[0].naturalHeight)
     }
@@ -296,6 +316,11 @@ export class Live2DStageRenderer {
 
   setParams(partial: Partial<Live2DParams>): void {
     this.params = { ...this.params, ...partial }
+    // 后台标签页浏览器会暂停 requestAnimationFrame，参数改了画面会停在旧帧；
+    // 这里主动补画一帧，保证滑块 / 面捕在后台也能即时生效
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.renderOnce(performance.now())
+    }
   }
 
   getParams(): Live2DParams {
@@ -451,13 +476,11 @@ export class Live2DStageRenderer {
 
     const isEye = id === 'left_eye' || id === 'right_eye'
       || layer.role === 'eye_white' || layer.role === 'eye_iris'
-    const isHead = id === 'face_base' || isEye
-      || id === 'mouth' || id === 'eyebrows' || id === 'front_hair' || id === 'back_hair'
-    const headWeight = id === 'back_hair' ? 0.6 : id === 'front_hair' ? 0.88 : 1
+    const headRole = classifyHeadLayer(id, layer.role)
+    const isHead = headRole !== 'none'
     const bodyWeight = id === 'body' ? 1 : id === 'back_hair' ? 0.5 : 0.25
 
     const out = new Float32Array(vertexCount * 4)
-    const rad = (p.angleZ * Math.PI) / 180
     const bodyRad = (p.bodyAngleZ * Math.PI) / 180
 
     for (let i = 0; i < vertexCount; i++) {
@@ -520,14 +543,24 @@ export class Live2DStageRenderer {
         }
       }
 
-      // 4) 头部变形（转头 / 点头 / 歪头）
-      if (isHead && headWeight > 0) {
-        const [rx, ry] = rotateAround(x, y, NECK_PIVOT[0], NECK_PIVOT[1], rad * headWeight)
-        x = rx
-        y = ry
-        x += (p.angleX / 30) * 0.032 * headWeight
-        y += -(p.angleY / 30) * 0.028 * headWeight
-        y += -0.008 * breath * headWeight
+      // 4) 头部立体变形（头骨椭球投影 + 远侧眼收窄 + 下巴摆动 + 鼻折线 + 歪头）
+      if (isHead) {
+        const [hx, hy] = deformHeadVertex(
+          x,
+          y,
+          headRole,
+          {
+            id,
+            role: layer.role,
+            parentId: layer.parentId,
+            bbox: layer.bbox,
+          },
+          this.headRig,
+          p,
+          this.faceMask,
+        )
+        x = hx
+        y = hy - 0.008 * breath * headLayerWeight(headRole)
       }
 
       out[i * 4] = x
