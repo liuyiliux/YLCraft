@@ -10382,7 +10382,7 @@
       "summary": "列出木偶动图项目",
       "function": "list_projects",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 249,
+      "line": 250,
       "response_model": "PuppetProjectListResponse",
       "include_in_schema": true
     },
@@ -10398,7 +10398,7 @@
       "summary": "创建木偶动图项目（上传场照）",
       "function": "create_project",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 202,
+      "line": 203,
       "response_model": "PuppetProjectResponse",
       "include_in_schema": true
     },
@@ -10414,7 +10414,7 @@
       "summary": "可选连接器（视觉分析 LLM / 拆图图像模型）",
       "function": "get_connectors",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 192,
+      "line": 193,
       "response_model": "",
       "include_in_schema": true
     },
@@ -10430,7 +10430,7 @@
       "summary": "获取部位类别与动效预设",
       "function": "get_presets",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 181,
+      "line": 182,
       "response_model": "",
       "include_in_schema": true
     },
@@ -10446,7 +10446,7 @@
       "summary": "获取木偶动图项目详情",
       "function": "get_project",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 270,
+      "line": 271,
       "response_model": "PuppetProjectResponse",
       "include_in_schema": true
     },
@@ -10462,7 +10462,7 @@
       "summary": "删除木偶动图项目",
       "function": "delete_project",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 277,
+      "line": 278,
       "response_model": "",
       "include_in_schema": true
     },
@@ -10478,7 +10478,7 @@
       "summary": "更新对位校准（每层 x/y/缩放/旋转/锚点）",
       "function": "update_calibration",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 416,
+      "line": 418,
       "response_model": "PuppetProjectResponse",
       "include_in_schema": true
     },
@@ -10494,7 +10494,7 @@
       "summary": "访问项目文件（原图 / 底图 / 透明零件 / 蒙版 / 原始返回 / 导出产物）",
       "function": "get_project_file",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 501,
+      "line": 503,
       "response_model": "",
       "include_in_schema": true
     },
@@ -10510,7 +10510,7 @@
       "summary": "更新动效配置",
       "function": "update_motion",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 399,
+      "line": 401,
       "response_model": "PuppetProjectResponse",
       "include_in_schema": true
     },
@@ -10526,7 +10526,7 @@
       "summary": "下载导出产物（gif/webp/mp4）",
       "function": "download_output",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 522,
+      "line": 524,
       "response_model": "",
       "include_in_schema": true
     },
@@ -10542,7 +10542,7 @@
       "summary": "合成动图（接收前端渲染帧）",
       "function": "render_project",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 433,
+      "line": 435,
       "response_model": "PuppetProjectResponse",
       "include_in_schema": true
     },
@@ -10558,7 +10558,7 @@
       "summary": "AI 拆层（逐层 RGBA 透明零件 + 补全干净底图）",
       "function": "split_project",
       "file": "backend/app/api/v1/puppet_motion.py",
-      "line": 290,
+      "line": 291,
       "response_model": "PuppetProjectResponse",
       "include_in_schema": true
     },

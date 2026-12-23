@@ -113,6 +113,19 @@ DUPLICATE_IOU_THRESHOLD = 0.85
 #: 支持原生透明通道的模型（NB3）：提示词直接要透明 RGBA，不再走绿幕 + 色键
 NATIVE_ALPHA_KEYWORDS = ("nano-banana-3", "banana-3")
 
+#: 内容安全审核拦截（Gemini 中转站 451 content_policy）：换同一句提示词重试无用，
+#: 必须从 _TRANSIENT_ERROR_HINTS 排除，改走「中性提示词 + 换连接器」兜底。
+_CONTENT_POLICY_HINTS = (
+    "451",
+    "content_policy",
+    "content blocked by safety",
+    "safety policy",
+    "内容未通过安全审核",
+)
+
+#: 底图补全兜底连接器关键字（按优先级）：实测 451 时换 gpt-image-2 最有效
+BASE_FALLBACK_KEYWORDS = ("gpt-image-2", "gpt-image", "image-2")
+
 #: 视觉分析用的图片压缩边长上限（base64 太大 LLM 接口会拒）
 ANALYSIS_IMAGE_MAX_SIDE = 1024
 
@@ -529,23 +542,34 @@ def build_batch_layer_prompt(descriptions: Sequence[str]) -> str:
     )
 
 
-def build_base_prompt(part_descriptions: Sequence[str]) -> str:
-    """干净底图提示词：把可动部位从原图移除并补全被挡区域。
+#: 底图提示词里「只移除可动部位」这句的标记，测试与提示词分流都认它。
+#: 2026-12-23 改成中性措辞（原 "Erase ONLY these moving parts ... extending the neighbouring
+#: skin" 配上露肩/吊带场照会触发 Gemini 中转站 451 content_policy 内容安全审核）：
+#: 照 LobeHub 拆件师的做法，只要求「保持人物原样、把指定前景部位从画面中分离掉、空处自然延续
+#: 邻近的头发/衣料/背景」，不提擦除皮肤或改动着装。
+BASE_PROMPT_MARKER = "Remove ONLY these foreground parts from the image"
 
-    实测要点：写「Use the reference photo as-is and perform a minimal local inpainting edit only」，
-    并逐一列出「Do not change any other pixel / face / eyes ...」，模型才会把全局画风漂移压到最低。
+
+def build_base_prompt(part_descriptions: Sequence[str]) -> str:
+    """干净底图提示词：把可动部位从原图分离掉并自然补全被挡区域（中性措辞，避免内容安全拦截）。
+
+    实测要点：写「Use the reference photo as-is / Keep the character exactly as she is」，
+    并逐一列出「Do not change any other pixel / face / eyes ...」，模型才会把全局画风漂移压到最低；
+    不说 "Erase skin / extending neighbouring skin"，避免被判成编辑人体或着装。
     """
     joined = "; ".join(
         f"({i + 1}) {_base_desc(desc)}" for i, desc in enumerate(part_descriptions)
     )
     return (
-        "Use the reference photo as-is and perform a minimal local inpainting edit only. "
-        f"Erase ONLY these moving parts: {joined}. "
-        "Inpaint the erased regions by extending the neighbouring skin, hair and background naturally. "
-        "Do not change any other pixel of the photo: keep the original face, eyes, eyebrows, nose, mouth, "
-        "hair style, long hair, neck, shoulders, outfit, lighting, background, framing and resolution "
-        "exactly as they are. No retouching, no beauty filter, no zoom, no crop, no relighting, "
-        "no added elements. Output only the edited photo."
+        "Use the reference photo as-is and make a minimal local edit only. "
+        f"{BASE_PROMPT_MARKER}: {joined}. "
+        "Fill the vacated regions by naturally continuing the surrounding hair, clothing and background, "
+        "so the picture stays seamless and complete. "
+        "Keep the character and every other pixel of the photo exactly as they are: same face, eyes, "
+        "eyebrows, nose, mouth, hair style, long hair, neck, shoulders, outfit, lighting, background, "
+        "framing and resolution. Do not redraw, retouch, restyle or alter the character or her clothing: "
+        "no beauty filter, no zoom, no crop, no relighting, no added elements. "
+        "Output only the edited photo."
     )
 
 
@@ -641,9 +665,38 @@ def _supports_native_alpha(connector: dict[str, Any] | None) -> bool:
     return any(keyword in haystack for keyword in NATIVE_ALPHA_KEYWORDS)
 
 
+def _is_content_policy_error(message: str) -> bool:
+    """内容安全审核拦截（451 / content_policy）：重试同一提示词无用，须换措辞或换连接器。"""
+    text = str(message or "").lower()
+    return any(hint in text for hint in _CONTENT_POLICY_HINTS)
+
+
 def _is_transient_error(message: str) -> bool:
     text = str(message or "").lower()
+    if _is_content_policy_error(text):
+        return False
     return any(hint in text for hint in _TRANSIENT_ERROR_HINTS)
+
+
+async def _pick_base_fallback_connector(exclude: str | None = None) -> str | None:
+    """挑一个 gpt-image-2 系连接器做底图兜底（451 内容安全被拦时换模型最有效）。
+
+    只认名字/模型命中 BASE_FALLBACK_KEYWORDS 的连接器，避免随便挑到另一个 NB3 中转站。
+    """
+    connectors = await _query_ai_connectors("image")
+    # 底图补全要传参考原图，只从「支持参考图」的连接器里挑；
+    # 否则会挑到纯文生图的 gpt-image-2.6（库里确实有一个），白跑一次。
+    ref_capable = [c for c in connectors if c.get("support_reference_image")]
+    pool = ref_capable or connectors
+    for keyword in BASE_FALLBACK_KEYWORDS:
+        for conn in pool:
+            name = conn.get("name") or ""
+            if exclude and name == exclude:
+                continue
+            haystack = f"{name} {conn.get('default_model') or ''}".lower()
+            if keyword in haystack:
+                return name
+    return None
 
 
 def _has_usable_alpha(img: Image.Image) -> bool:
@@ -689,6 +742,7 @@ async def split_project_layers(
     *,
     provider: str | None = None,
     vision_provider: str | None = None,
+    base_provider: str | None = None,
     native_alpha: bool | None = None,
     image_generator: ImageGenerator | None = None,
     chat_generator: ChatGenerator | None = None,
@@ -759,18 +813,22 @@ async def split_project_layers(
         if asyncio.iscoroutine(maybe):
             await maybe
 
-    async def _call_images(prompt: str, *, timeout: float) -> list[Image.Image]:
+    async def _call_images(
+        prompt: str, *, timeout: float, provider_override: str | None = None
+    ) -> list[Image.Image]:
         """调用图像模型并返回**全部**返回图；对中转站偶发的 503/429/超时/连接断开自动重试。
 
         批量多层时 NB3 一次会回多张图（`all_local_paths`），单层调用只回 1 张。
+        `provider_override` 用于给底图补全换连接器（如 451 时切 gpt-image-2）。
         """
         attempts = MAX_CALL_ATTEMPTS
         last_error: Exception | None = None
+        call_provider = provider_override or connector_name
         for attempt in range(1, attempts + 1):
             req = ImageGenerationRequest(
                 prompt=prompt,
                 source_image=str(source_path),
-                provider=connector_name,
+                provider=call_provider,
                 model="",
                 size=f"{target_size[0]}x{target_size[1]}",
             )
@@ -812,9 +870,11 @@ async def split_project_layers(
             raise last_error
         raise last_error or RuntimeError("图像模型未返回图片")
 
-    async def _call_image(prompt: str, *, timeout: float) -> Image.Image:
+    async def _call_image(
+        prompt: str, *, timeout: float, provider_override: str | None = None
+    ) -> Image.Image:
         """只要第一张返回图（单层抠图 / 底图补全都用它）。"""
-        images = await _call_images(prompt, timeout=timeout)
+        images = await _call_images(prompt, timeout=timeout, provider_override=provider_override)
         return images[0]
 
     # ---- 1. 视觉 LLM 前置分析（不抛异常） ----
@@ -1005,31 +1065,61 @@ async def split_project_layers(
         ]
 
         # ---- 3. 生成干净底图（整件擦掉可动部位 + 局部补全） ----
+        # 底图补全候选连接器：页面显式指定优先；否则先用拆图连接器，遇到内容安全审核
+        # （451 content_policy）或失败时自动切 gpt-image-2 系连接器兜底。
         base_info: dict[str, Any] = {"status": "", "message": "", "path": "", "url": ""}
         ok_layers = [layer for layer in layers if layer["status"] == "ok"]
         if ok_layers:
             await _progress(total + 1, "补全干净底图（去掉可动部位）…")
             final_base_path = output_dir / "base.png"
-            try:
-                prompt = build_base_prompt(isolated_descriptions)
-                clean_raw = await _call_image(prompt, timeout=BASE_CALL_TIMEOUT)
+            prompt = build_base_prompt(isolated_descriptions)
+            candidates: list[str | None] = [base_provider] if base_provider else [connector_name or None]
+            if not base_provider:
+                # 查兜底连接器（无 DB / 测试环境查不到就跳过，不影响主流程）
+                try:
+                    fallback = await _pick_base_fallback_connector(exclude=connector_name)
+                except Exception as exc:  # noqa: BLE001 - 查兜底失败不影响主流程
+                    logger.warning("[puppet] pick base fallback connector failed: %s", exc)
+                    fallback = None
+                if fallback and fallback not in candidates:
+                    candidates.append(fallback)
+
+            clean_raw: Image.Image | None = None
+            base_error: Exception | None = None
+            used_provider = ""
+            for candidate in candidates:
+                try:
+                    clean_raw = await _call_image(
+                        prompt, timeout=BASE_CALL_TIMEOUT, provider_override=candidate
+                    )
+                    used_provider = candidate or connector_name or ""
+                    break
+                except Exception as exc:  # noqa: BLE001 - 换连接器再试，都失败才退回原图
+                    base_error = exc
+                    logger.warning(
+                        "[puppet] base plate failed on %s: %s",
+                        candidate or connector_name, exc,
+                    )
+                    continue
+
+            if clean_raw is not None:
                 clean_raw.save(raw_dir / "base.png", format="PNG")
                 plate = clean_raw.convert("RGB")
                 if plate.size != target_size:
                     plate = plate.resize(target_size, Image.LANCZOS)
                 plate.save(staging / "base.png", format="PNG")
+                suffix = f"（{used_provider}）" if len(candidates) > 1 and used_provider else ""
                 base_info = {
                     "status": "ok",
-                    "message": "已补全干净底图（可动部位已移除）",
+                    "message": f"已补全干净底图（可动部位已移除）{suffix}",
                     "path": str(final_base_path),
                     "url": f"{url_prefix}/base.png",
                 }
-            except Exception as exc:  # noqa: BLE001 - 底图失败不拖垮零件，退回原图作底
-                logger.warning("[puppet] base plate failed: %s", exc)
+            else:
                 source.save(staging / "base.png", format="PNG")
                 base_info = {
                     "status": "fallback",
-                    "message": f"底图补全失败（{exc}），暂用原图作底，移动时可能有残影",
+                    "message": f"底图补全失败（{base_error}），暂用原图作底，移动时可能有残影",
                     "path": str(final_base_path),
                     "url": f"{url_prefix}/base.png",
                 }

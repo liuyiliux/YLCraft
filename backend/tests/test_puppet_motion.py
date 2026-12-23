@@ -15,6 +15,7 @@ from app.services.puppet_motion import (
     FALLBACK_PARTS,
     MAX_PARTS,
     analyze_image,
+    BASE_PROMPT_MARKER,
     build_base_prompt,
     build_batch_layer_prompt,
     build_layer_prompt,
@@ -217,14 +218,14 @@ def test_build_base_prompt_minimal_inpaint_and_lists_parts():
         "the entire front hairpiece — bangs (NOT the back hair)",
         "white pleated sleeves",
     ])
-    assert "minimal local inpainting edit only" in prompt
-    assert "Erase ONLY these moving parts" in prompt
+    assert "minimal local edit only" in prompt
+    assert BASE_PROMPT_MARKER in prompt
     # 括号里的否定约束不带进「擦除」描述
     assert "(1) the entire front hairpiece — bangs" in prompt
     assert "NOT the back hair" not in prompt
     assert "(2) white pleated sleeves" in prompt
-    assert "Do not change any other pixel" in prompt
-    assert "No retouching, no beauty filter" in prompt
+    assert "Keep the character and every other pixel" in prompt
+    assert "no beauty filter" in prompt
 
 
 def test_pick_key_color_avoids_colour_present_in_source():
@@ -348,7 +349,7 @@ def _scripted_generator(
 
     async def _generate(req):
         calls.append(req.prompt)
-        if "Erase ONLY these moving parts" in req.prompt:
+        if BASE_PROMPT_MARKER in req.prompt:
             if fail_base:
                 return ImageGenerationResult(success=False, error="模拟底图失败")
             img = base_img or Image.new("RGB", (40, 40), (10, 20, 30))
@@ -360,7 +361,7 @@ def _scripted_generator(
             else:
                 # 每层错开几像素，模拟不同部位（全同的话会被重复层去重）；
                 # 正负交错让锚点仍落在中间（测试里断言 x≈0.5）
-                layer_index = sum(1 for p in calls if "Erase ONLY these moving parts" not in p) - 1
+                layer_index = sum(1 for p in calls if BASE_PROMPT_MARKER not in p) - 1
                 img = _isolate_blob(offset_x=(0, 3, -3)[layer_index % 3])
         out = save_dir / f"ai-{len(calls)}.png"
         img.save(out)
@@ -393,7 +394,7 @@ def test_split_dynamic_parts_and_base_plate(tmp_path: Path):
     assert all(layer["status"] == "ok" for layer in layers)
     assert len(chat_calls) == 1, "前置视觉分析 1 次"
     assert len(gen_calls) == 4, "3 个透明零件 + 1 张干净底图"
-    assert sum("Erase ONLY these moving parts" in p for p in gen_calls) == 1
+    assert sum(BASE_PROMPT_MARKER in p for p in gen_calls) == 1
     by_id = {layer["id"]: layer for layer in layers}
     assert by_id["bangs"]["description"] == "straight dark bangs covering the forehead"
     assert by_id["bangs"]["motion"]["preset"] == "sway_x"
@@ -484,7 +485,7 @@ def test_split_single_layer_failure_becomes_fallback(tmp_path: Path):
     assert by_id["tassels"]["status"] == "fallback"
     assert by_id["tassels"]["part_url"] == ""
     # 底图只移除成功拆出的 2 个部位
-    base_prompt = next(p for p in gen_calls if "Erase ONLY these moving parts" in p)
+    base_prompt = next(p for p in gen_calls if BASE_PROMPT_MARKER in p)
     assert "white gold tassels" not in base_prompt
     assert "straight dark bangs" in base_prompt and "white pleated sleeves" in base_prompt
     assert base["status"] == "ok"
@@ -783,7 +784,7 @@ def test_split_retries_transient_error_once(tmp_path: Path, monkeypatch):
     async def _gen(req):
         nonlocal layer_failures
         calls.append(req.prompt)
-        if "Erase ONLY these moving parts" in req.prompt:
+        if BASE_PROMPT_MARKER in req.prompt:
             img = Image.new("RGB", (40, 40), (10, 20, 30))
         else:
             if layer_failures == 0:
@@ -819,10 +820,10 @@ def test_split_retries_disconnect_twice_then_succeeds(tmp_path: Path, monkeypatc
 
     async def _gen(req):
         calls.append(req.prompt)
-        if "Erase ONLY these moving parts" in req.prompt:
+        if BASE_PROMPT_MARKER in req.prompt:
             img = Image.new("RGB", (40, 40), (10, 20, 30))
         else:
-            layer_attempts = sum(1 for p in calls if "Erase ONLY these moving parts" not in p)
+            layer_attempts = sum(1 for p in calls if BASE_PROMPT_MARKER not in p)
             if layer_attempts == 1:
                 return ImageGenerationResult(success=False, error="Gemini API 错误: 503 UNAVAILABLE")
             if layer_attempts == 2:
@@ -874,7 +875,7 @@ def test_split_dedupes_identical_layers(tmp_path: Path, monkeypatch):
     assert (out_dir / "parts" / "hair_left.png").is_file()
     assert base["status"] == "ok"
     # 底图提示词只擦一次这块区域（重复层不参与）
-    base_prompt = next(p for p in gen_calls if "Erase ONLY these moving parts" in p)
+    base_prompt = next(p for p in gen_calls if BASE_PROMPT_MARKER in p)
     assert "left side" in base_prompt and "right side" not in base_prompt
 
 
@@ -935,7 +936,7 @@ def _batch_generator(tmp_path: Path, *, batch_images_factory, single_img_factory
     async def _generate(req):
         nonlocal single_calls
         calls.append(req.prompt)
-        if "Erase ONLY these moving parts" in req.prompt:
+        if BASE_PROMPT_MARKER in req.prompt:
             img = Image.new("RGB", (40, 40), (10, 20, 30))
             out = tmp_path / f"b-{len(calls)}.png"
             img.save(out)
@@ -991,7 +992,7 @@ def test_split_batch_multi_layer_in_one_call(tmp_path: Path):
     assert all(layer["status"] == "ok" for layer in layers)
     assert len(calls) == 2, "批量多层 1 次 + 底图 1 次"
     assert sum("return EACH layer as its own separate image" in p for p in calls) == 1
-    assert sum("Erase ONLY these moving parts" in p for p in calls) == 1
+    assert sum(BASE_PROMPT_MARKER in p for p in calls) == 1
     for layer in layers:
         assert Path(layer["part_path"]).is_file()
         assert Image.open(layer["part_path"]).mode == "RGBA"
@@ -1074,3 +1075,145 @@ def test_split_batch_failure_falls_back_to_singles(tmp_path: Path):
     assert all(layer["status"] == "ok" for layer in layers)
     assert len(calls) == 4, "批量失败 1 次 + 单层 2 次 + 底图 1 次"
     assert base["status"] == "ok"
+
+
+def test_base_prompt_uses_neutral_wording_to_avoid_content_policy():
+    """底图提示词用中性措辞，不写擦除皮肤/延伸邻近皮肤（会触发 451 内容安全审核）。"""
+    prompt = build_base_prompt(["white pleated sleeves"])
+    assert BASE_PROMPT_MARKER in prompt
+    assert "Erase" not in prompt
+    assert "extending the neighbouring skin" not in prompt
+    assert "inpaint" not in prompt.lower()
+    assert "Keep the character" in prompt
+
+
+def test_content_policy_error_is_not_transient():
+    """451 content_policy 必须被排除在瞬态错误外，否则会用同一提示词白重试 3 次。"""
+    from app.services.puppet_motion import splitter as splitter_mod
+
+    msg = "Gemini API 错误: 451 INVALID_ARGUMENT. {'error': {'code': 451, 'type': 'content_policy'}}"
+    assert splitter_mod._is_content_policy_error(msg)
+    assert not splitter_mod._is_transient_error(msg)
+    # 真正的瞬态错误仍要重试
+    assert splitter_mod._is_transient_error("503 UNAVAILABLE")
+    assert splitter_mod._is_transient_error("400 INVALID_ARGUMENT: invalid or corrupted reference image")
+
+
+def test_pick_base_fallback_connector_prefers_gpt_image_2(monkeypatch):
+    """底图兜底连接器优先挑 gpt-image-2 系，跳过主连接器。"""
+    from app.services.puppet_motion import splitter as splitter_mod
+
+    async def _fake_query(provider_type):
+        return [
+            {"name": "NB3-Main", "default_model": "gemini-nano-banana-3", "support_reference_image": True},
+            {"name": "Qwen-Edit", "default_model": "qwen-image-edit", "support_reference_image": True},
+            {"name": "GPT-Image-2", "default_model": "gpt-image-2", "support_reference_image": True},
+        ]
+
+    monkeypatch.setattr(splitter_mod, "_query_ai_connectors", _fake_query)
+    assert asyncio.run(splitter_mod._pick_base_fallback_connector(exclude="NB3-Main")) == "GPT-Image-2"
+    # 排除掉 gpt-image-2 后不随便挑非 gpt-image 系（避免又选到另一个中转站）
+    assert asyncio.run(splitter_mod._pick_base_fallback_connector(exclude="GPT-Image-2")) is None
+
+
+def test_pick_base_fallback_connector_requires_reference_image(monkeypatch):
+    """库里若有不支持参考图的 gpt-image-2.6，兜底要挑支持参考图的 gpt-image-2。"""
+    from app.services.puppet_motion import splitter as splitter_mod
+
+    async def _fake_query(provider_type):
+        return [
+            {"name": "T2I-gpt-image-2.6", "default_model": "gpt-image-2.6", "support_reference_image": False},
+            {"name": "Edit-gpt-image-2", "default_model": "gpt-image-2", "support_reference_image": True},
+        ]
+
+    monkeypatch.setattr(splitter_mod, "_query_ai_connectors", _fake_query)
+    assert asyncio.run(splitter_mod._pick_base_fallback_connector(exclude="NB3")) == "Edit-gpt-image-2"
+
+
+def test_split_base_451_falls_back_to_gpt_image_2_without_retrying_same_prompt(
+    tmp_path: Path, monkeypatch
+):
+    """底图被 451 内容安全拦下：不重试原提示词，直接切 gpt-image-2 补全成功。"""
+    from app.services.puppet_motion import splitter as splitter_mod
+
+    async def _fake_fallback(exclude=None):
+        return "GPT-Image-2"
+
+    monkeypatch.setattr(splitter_mod, "_pick_base_fallback_connector", _fake_fallback)
+    source_path = _prepare_source(tmp_path)
+    chat, _ = _fake_chat(_analysis_json(parts=[
+        {"id": "bangs", "kind": "hair", "label": "刘海", "description": "straight dark bangs"},
+    ]))
+    providers: list[str] = []
+    base_calls = 0
+
+    def _gen_factory():
+        return Image.new("RGB", (40, 40), (10, 20, 30))
+
+    async def _generate(req):
+        providers.append(req.provider or "")
+        if BASE_PROMPT_MARKER in req.prompt:
+            nonlocal base_calls
+            base_calls += 1
+            if req.provider != "GPT-Image-2":
+                return ImageGenerationResult(
+                    success=False,
+                    error="Gemini API 错误: 451 INVALID_ARGUMENT. content_policy",
+                )
+            img = _gen_factory()
+        else:
+            img = _rgba_blob()
+        out = tmp_path / f"ai-{len(providers)}.png"
+        img.save(out)
+        return ImageGenerationResult(success=True, local_path=str(out))
+
+    layers, _analysis, base = asyncio.run(split_project_layers(
+        source_path=source_path,
+        output_dir=tmp_path / "out",
+        url_prefix="/api/v1/puppet-motion/pb/file",
+        image_generator=_generate,
+        chat_generator=chat,
+        native_alpha=True,
+    ))
+    assert all(layer["status"] == "ok" for layer in layers)
+    assert base["status"] == "ok"
+    assert "GPT-Image-2" in base["message"]
+    assert base_calls == 2, "NB3 451 不重试（1 次）+ gpt-image-2 兜底（1 次）"
+    assert "GPT-Image-2" in providers
+
+
+def test_split_base_explicit_provider(tmp_path: Path, monkeypatch):
+    """页面显式指定底图模型时，只用该连接器，不额外查兜底。"""
+    from app.services.puppet_motion import splitter as splitter_mod
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("显式指定底图模型时不应查兜底连接器")
+
+    monkeypatch.setattr(splitter_mod, "_pick_base_fallback_connector", _boom)
+    source_path = _prepare_source(tmp_path)
+    chat, _ = _fake_chat(_analysis_json(parts=[
+        {"id": "bangs", "kind": "hair", "label": "刘海", "description": "straight dark bangs"},
+    ]))
+    base_providers: list[str] = []
+
+    async def _generate(req):
+        if BASE_PROMPT_MARKER in req.prompt:
+            base_providers.append(req.provider or "")
+            img = Image.new("RGB", (40, 40), (10, 20, 30))
+        else:
+            img = _rgba_blob()
+        out = tmp_path / f"img-{id(req)}.png"
+        img.save(out)
+        return ImageGenerationResult(success=True, local_path=str(out))
+
+    _layers, _analysis, base = asyncio.run(split_project_layers(
+        source_path=source_path,
+        output_dir=tmp_path / "out",
+        url_prefix="/api/v1/puppet-motion/pc/file",
+        image_generator=_generate,
+        chat_generator=chat,
+        native_alpha=True,
+        base_provider="My-Custom-Base",
+    ))
+    assert base["status"] == "ok"
+    assert base_providers == ["My-Custom-Base"]

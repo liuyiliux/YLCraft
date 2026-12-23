@@ -159,11 +159,12 @@ export async function getPuppetConnectors(): Promise<PuppetConnectors> {
 
 export async function splitPuppetProject(
   id: string,
-  opts?: { provider?: string; visionProvider?: string },
+  opts?: { provider?: string; visionProvider?: string; baseProvider?: string },
 ): Promise<PuppetProject> {
   const body: Record<string, string> = {}
   if (opts?.provider) body.provider = opts.provider
   if (opts?.visionProvider) body.vision_provider = opts.visionProvider
+  if (opts?.baseProvider) body.base_provider = opts.baseProvider
   return parse<PuppetProject>(
     await fetch(`${BASE}/${id}/split`, {
       method: 'POST',

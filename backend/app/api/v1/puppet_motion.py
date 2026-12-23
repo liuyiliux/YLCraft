@@ -61,6 +61,7 @@ OUTPUT_MEDIA = {
 class SplitRequest(BaseModel):
     provider: Optional[str] = Field(default=None, description="指定图像连接器名称（默认自动挑 Banana 系）")
     vision_provider: Optional[str] = Field(default=None, description="指定视觉 LLM 连接器（默认自动挑支持视觉的）")
+    base_provider: Optional[str] = Field(default=None, description="指定底图补全连接器（默认用拆图模型，被内容安全拦截时自动切 gpt-image-2 兜底）")
 
 
 class MotionUpdateRequest(BaseModel):
@@ -313,6 +314,7 @@ async def split_project(project_id: str, body: Optional[SplitRequest] = None):
                 url_prefix=f"{API_BASE}/{project_id}/file",
                 provider=(body.provider if body else None),
                 vision_provider=(body.vision_provider if body else None),
+                base_provider=(body.base_provider if body else None),
             )
             task["result"] = {
                 "analysis_ok": bool(analysis.get("ok")),

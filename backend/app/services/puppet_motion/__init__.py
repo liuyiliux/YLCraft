@@ -17,6 +17,7 @@ from app.services.puppet_motion.layers import (
     normalize_motion,
 )
 from app.services.puppet_motion.splitter import (
+    BASE_PROMPT_MARKER,
     analyze_image,
     build_analysis_prompt,
     build_base_prompt,
@@ -42,6 +43,7 @@ __all__ = [
     "motion_for_kind",
     "normalize_calibration",
     "normalize_motion",
+    "BASE_PROMPT_MARKER",
     "analyze_image",
     "build_analysis_prompt",
     "build_base_prompt",

@@ -85,6 +85,7 @@ export default function PuppetMotionPage() {
   const [connectors, setConnectors] = useState<PuppetConnectors>({ vision: [], image: [] })
   const [visionProvider, setVisionProvider] = useState<string | undefined>(undefined)
   const [imageProvider, setImageProvider] = useState<string | undefined>(undefined)
+  const [baseProvider, setBaseProvider] = useState<string | undefined>(undefined)
 
   const [listLoading, setListLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -166,7 +167,11 @@ export default function PuppetMotionPage() {
     setSplitting(true)
     setExportNote('')
     try {
-      const updated = await puppetApi.splitPuppetProject(project.id, { provider: imageProvider, visionProvider })
+      const updated = await puppetApi.splitPuppetProject(project.id, {
+        provider: imageProvider,
+        visionProvider,
+        baseProvider,
+      })
       setProject(updated)
       setDraftMotion(motionFromProject(updated))
       setDraftCalibration(updated.calibration || { layers: {} })
@@ -582,12 +587,13 @@ export default function PuppetMotionPage() {
                     <Paragraph style={{ marginTop: 0 }}>
                       <b>② 拆层</b>：先让视觉模型看一遍场照（判断适不适合、<b>自己列出画面里能摆动的部位</b>，1~4 个），
                       再<b>一次请求批量抠出 RGBA 透明零件</b>（不合格的层自动逐层单抠补齐，并算根部锚点），
-                      最后补一张<b>去掉可动部位的干净底图</b>（1 次调用，被挡的皮肤/背景由 AI 补全）。
+                      最后补一张<b>去掉可动部位的干净底图</b>（1 次调用，被挡的皮肤/背景由 AI 补全；
+                      若被内容安全审核拦下，会自动换 <b>gpt-image-2</b> 兜底，也可在下方单独指定底图模型）。
                       预览时底图不动、零件分层叠上去由阻尼弹簧驱动各自摆动——头发动只动头发，不会再拖着胳膊/腿。
                       正常 2~4 层约 2~3 次图像调用（约 1~2 分钟）。
                     </Paragraph>
                     <Row gutter={10} style={{ marginBottom: 10 }}>
-                      <Col xs={24} sm={12}>
+                      <Col xs={24} sm={8}>
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           视觉分析 LLM
                         </Text>
@@ -605,7 +611,7 @@ export default function PuppetMotionPage() {
                           }))}
                         />
                       </Col>
-                      <Col xs={24} sm={12}>
+                      <Col xs={24} sm={8}>
                         <Text type="secondary" style={{ fontSize: 12 }}>
                           拆图图像模型
                         </Text>
@@ -616,6 +622,24 @@ export default function PuppetMotionPage() {
                           placeholder="自动（优先 Banana）"
                           value={imageProvider}
                           onChange={(value) => setImageProvider(value)}
+                          notFoundContent="没有启用的图像连接器"
+                          options={connectors.image.map((item) => ({
+                            value: item.name,
+                            label: item.model ? `${item.name} · ${item.model}` : item.name,
+                          }))}
+                        />
+                      </Col>
+                      <Col xs={24} sm={8}>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          底图补全模型
+                        </Text>
+                        <Select
+                          allowClear
+                          size="small"
+                          style={{ width: '100%' }}
+                          placeholder="自动（被拦自动切 gpt-image-2）"
+                          value={baseProvider}
+                          onChange={(value) => setBaseProvider(value)}
                           notFoundContent="没有启用的图像连接器"
                           options={connectors.image.map((item) => ({
                             value: item.name,
