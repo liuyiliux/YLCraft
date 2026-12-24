@@ -624,3 +624,43 @@ async def test_model_file_route_sets_no_cache_headers(tmp_path, monkeypatch) -> 
 
     resp = await lp_mod.get_model_file("m1", "parts/face_base.png")
     assert resp.headers.get("cache-control") == "no-cache"
+
+
+def test_budget_mode_back_hair_fullbody_coverage_accepted_and_tiny_rejected(tmp_path: Path):
+    """全身立绘后发 1.92% 应放行，极小碎块（0.5%）仍应拒收且不重试（硬预算 1 次 AI）。"""
+    source_path = _prepare_source(tmp_path)
+    # 16 × 12 = 192 px → 1.92%（旧门槛 2.0% 会误拒，新门槛 1.0% 应放行）
+    ok_back = _part_image("back_hair", box=(40, 8, 56, 20))
+    gen_ok, calls_ok = _scripted_generator(tmp_path, overrides={"back_hair": ok_back})
+    manifest_ok = asyncio.run(split_live2d_parts(
+        source_path=source_path,
+        output_dir=tmp_path / "out_ok",
+        url_prefix="/api/v1/live2d/b1/file",
+        image_generator=gen_ok,
+        native_alpha=True,
+        mode="budget",
+        budget_max_ai_calls=1,
+    ))
+    by_id_ok = {layer["id"]: layer for layer in manifest_ok["layers"]}
+    assert by_id_ok["back_hair"]["status"] == "ok"
+    assert abs(by_id_ok["back_hair"]["coverage"] - 0.0192) < 1e-4
+    assert manifest_ok["ai_calls"] == 1
+    assert len(calls_ok) == 1
+
+    # 10 × 5 = 50 px → 0.50% < 1.0%，仍应拒收为 fallback 且不触发重试
+    tiny_back = _part_image("back_hair", box=(40, 8, 50, 13))
+    gen_tiny, calls_tiny = _scripted_generator(tmp_path, overrides={"back_hair": tiny_back})
+    manifest_tiny = asyncio.run(split_live2d_parts(
+        source_path=source_path,
+        output_dir=tmp_path / "out_tiny",
+        url_prefix="/api/v1/live2d/b2/file",
+        image_generator=gen_tiny,
+        native_alpha=True,
+        mode="budget",
+        budget_max_ai_calls=1,
+    ))
+    by_id_tiny = {layer["id"]: layer for layer in manifest_tiny["layers"]}
+    assert by_id_tiny["back_hair"]["status"] == "fallback"
+    assert "1.00%" in by_id_tiny["back_hair"]["message"]
+    assert manifest_tiny["ai_calls"] == 1
+    assert len(calls_tiny) == 1

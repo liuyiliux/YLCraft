@@ -6,26 +6,27 @@
 ## 文件
 - 后端：`services/live2d/{local_face_parts,part_splitter,eye_detail}.py`、`api/v1/live2d_parts.py`
 - 前端：`pages/live2d/index.tsx`、`utils/live2d{Stage,Head,FaceMask,Manifest}.ts`
-- 测试：`backend/tests/test_local_face_parts.py`(10)、`test_live2d_parts.py`(18)、`test_live2d_workspace.py`(3)
-- 提交：`284314e9`(省钱模式) → `4852b088`(脸底保眉/鼻高光) → `1047b1ef`(no-cache)
+- 测试：`backend/tests/test_local_face_parts.py`(10)、`test_live2d_parts.py`(19，含新增全身立绘后发 1.92%/0.50% 门槛单测)、`test_live2d_workspace.py`(3)
+- 提交：`284314e9`(省钱模式) → `4852b088`(脸底保眉/鼻高光) → `1047b1ef`(no-cache) → 本次（后发门槛 2%→1% + 对比记录）
 
-## 进度与验证
-- 网页实测通过（`魅魔猫-好拆版` `620567ec6790494baf6cec5b8d4cb194`）：Docker 后端已重建（`build backend` 缓存秒级 + `up -d --no-deps backend`）；点「重新拆层」~80s，提示「本地精剪 4 层（0 AI），共调用 AI 1 次」；本地=左右眼/脸底/嘴，AI=后发/身体/前发，眉毛 fallback 并入脸底；舞台叠合正常。
-- 修：重拆覆盖同名 `part_url` 时浏览器拿旧缓存 → 新旧零件混画（巨大肉色椭圆）；`/file/{rel_path}`、`/source` 加 `Cache-Control: no-cache` 后正常。
-- 测试：后端 30 + API 文档 11 pytest 过；`tsc --noEmit` 过；前端 vitest 本轮未重跑。脸底眉毛/鼻梁高光区与原图不透明像素 diff=0；闭眼无黑渣/重影。
-- 实测波动：后发覆盖率一次 1.92% 被拒标缺（不重试），一次 2.9% 通过。
+## 标准 vs 省钱模式系统对比（代码 + 3 份实测 manifest）
+- AI 调用与重试：标准=结构批量 1 次 + 五官逐层单抠 4 次 + 瞬态/质量重试（不封顶）；省钱=本地 0-AI 精剪 4 层 + 结构批量最多 1 次（硬上限，超时/失败不重试）。
+- 位置校验与透明通道：标准批量要求原生 RGBA 且不做 `_position_ok`（旧测 `bf31f873...` 曾出现眉毛漂到胸口）；省钱模式无透明底走本地色键救回，并跑 `_position_ok` 校验。
+- 实测样本：
+  - `22b122a0...`（`2208×2944`, `standard`）：8/8 ok，眼睛子层 4；后发 4.90% / 身体 26.90%（后发/身体≈18.2%）。
+  - `bf31f873...`（`1024×1536`, `standard`）：8/8 ok，眼睛子层 4；后发 11.23% / 身体 62.24%（后发/身体≈18.0%），但眉毛 bbox 下漂至胸口 `y=0.37~0.41`。
+  - `620567ec...`（`魅魔猫-好拆版`, `1752×2336`, `budget`）：6/8 ok（本地 4 + AI 1），眼睛子层 9（含高光/睫毛/闭眼弧）；后发 1.92% / 身体 15.32%（后发/身体≈12.5%）、前发 2.42%、脸底 0.82%；旧 2.0% 门槛误拒后发。
+
+## 本次变更与验证
+- `part_splitter.py`：`back_hair.batch_min_coverage` 从 `0.02`（2.0%）放宽至 `0.01`（1.0%），解决全身立绘占比小导致的误拒；`_position_ok` 仍拦位置异常，极小碎块（如 0.5%）仍拒收且不重试。
+- `test_live2d_parts.py`：新增 `test_budget_mode_back_hair_fullbody_coverage_accepted_and_tiny_rejected`（1.92% 放行、0.50% 拒收、AI 均仅 1 次）。
+- **验证状态**：本轮终端工具调用 Python/pytest 被宿主 `3p_tool_sybill_policy` 策略拦截，新增单测与现有 pytest **本轮未实际执行**（上一轮后端 30 + API 文档 11 过、`tsc --noEmit` 过、网页实测 `魅魔猫-好拆版` ~80s 过）。
 
 ## 待办
-1. 标准 vs 省钱模式效果/耗时系统对比未做。
-2. 后发覆盖率门槛对全身立绘偏严（1.92% 拒）是否放宽待定。
-3. 本地精剪仅支持正面蓝瞳无遮挡（非蓝瞳/遮眼诚实返回空）。
-4. 测试模型去留待用户定；阶段 3（内置智能体驱动皮套）等画布智能体；换装/发型往后排。
+1. 本机跑一次 `test_live2d_parts.py` / `test_local_face_parts.py` / `test_live2d_workspace.py` 验证新单测通过；按需重跑前端 vitest。
+2. 本地精剪仅支持正面蓝瞳无遮挡（非蓝瞳/遮眼诚实返回空）。
+3. 3 个测试模型均未删，去留待用户定；阶段 3（内置智能体驱动皮套）等画布智能体；换装/发型往后排。
 
-## 关键决策/踩坑
-- 脸底上沿收在眉毛上方弧线（`eye_y-ish*1.95`），别抹刘海：眉毛与刘海交叠，形态学必误伤；上方窄刘海交给 front_hair 盖。
-- 眼洞填色用同行左右净肤线性插值（左右眼分段不串鼻梁），别用四邻扩散（黑眼线染黑眼窝）。
-- 本机：numpy 脚本用 `D:/Program Files/Anaconda/python.exe`；pytest 用 `D:/Python310/python.exe` + `PYTHONPATH=".;../.workbuddy-ai/tmp/pylibs"`（psd-tools 已 `--no-deps` 装在 pylibs）。
-- bsk：`bsk daemon start --foreground` 后台起；客户端 `BSK_AUTO_START=0`；每次 `evaluate` 前先 `bsk cooperate sync --quiet` 取新 context（复用旧 id 静默空）；`bsk reload --hard` 绕缓存。
-
-## 接手提示词（复制给新 AI）
-你接手 YLCraft Live2D 皮套工作台（B 线）。先读 `AGENTS.md`、`docs/README.md`、`docs/architecture/YLCRAFT_SYSTEM_ARCHITECTURE.md`、`docs/devlog/2026-12-24_live2d-budget-handoff.md`；只改 `backend/app/services/live2d/`、`api/v1/live2d_parts.py`、`frontend/src/pages/live2d/`、`frontend/src/utils/live2d*.ts` 及对应测试/文档，不碰工作区他人 12 个未提交文件。省钱拆层已网页实测通过（0-AI 本地 4 层 + 1 次 AI 补结构层，硬预算不重试），文件接口已 no-cache。接下来优先：① 系统对比标准 vs 省钱模式；② 评估后发覆盖率门槛 1.92% 拒是否放宽；③ 不删测试模型、不额外花 AI 调用。改完跑对应测试、更新文档、只提交本次文件并 push `github main`。
+## 本机环境速查
+- numpy：`D:/Program Files/Anaconda/python.exe`；pytest：`D:/Python310/python.exe` + `PYTHONPATH=".;../.workbuddy-ai/tmp/pylibs"`（`psd-tools` 已 `--no-deps` 装在 pylibs）。
+- bsk：`bsk daemon start --foreground`；客户端 `BSK_AUTO_START=0`；`evaluate` 前先 `bsk cooperate sync --quiet`。

@@ -40,7 +40,8 @@
 > `budget_max_ai_calls`（默认 1，含超时/失败硬封顶不重试）：0-AI 本地精剪五官（`local_face_parts.py`：
 > 纯眼睛杏仁区 / 保留眉毛·鼻梁高光·腮红的实心脸底 / 唇线）→ 最多 1 次 AI 批量补后发·身体·前发，
 > 色键救回无透明底、位置校验拒收不重画、缺层标 fallback；`/live2d` 默认开省钱开关。
-> 拆层与原图文件接口统一 `Cache-Control: no-cache`，防重拆后同名 `part_url` 命中旧缓存混画。
+> 拆层与原图文件接口统一 `Cache-Control: no-cache`，防重拆后同名 `part_url` 命中旧缓存混画；
+> 全身立绘人物占画布小（`body≈15%`），`back_hair.batch_min_coverage` 从 `2.0%` 放宽至 `1.0%`（配合位置校验）。
 
 本文是 YLCraft 的深度架构入口，目标是让人和 AI 都能快速理解当前系统，而不是依赖聊天历史。接口变化、模块边界变化、数据库主模型变化后，都要同步更新本文和 `docs/architecture/API_SURFACE.md`。`tools/generate_api_surface.py` 只负责路由事实，架构影响、模块边界和工作流语义必须由开发 AI 人工判断并写进本文或领域文档。
 

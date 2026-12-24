@@ -91,7 +91,9 @@ LIVE2D_PARTS: tuple[dict[str, Any], ...] = (
             "(behind the body, not the bangs or the side locks in front)"
         ),
         "min_coverage": 0.002,
-        "batch_min_coverage": 0.02,
+        # 全身立绘人物占画布小（body≈15%），实测正常后发可低至 1.92%；
+        # 省钱模式无重试，从 2.0% 放宽到 1.0%（配合位置校验仍拦住极小碎块）
+        "batch_min_coverage": 0.01,
         "max_coverage": 0.85,
     },
     {
