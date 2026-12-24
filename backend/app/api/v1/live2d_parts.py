@@ -13,11 +13,11 @@ import logging
 import mimetypes
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api.v1.live2d import Live2DModelResponse, model_to_response
 from app.core.error_envelope import internal_error
@@ -38,6 +38,10 @@ API_BASE = "/api/v1/live2d"
 
 class SplitPartsRequest(BaseModel):
     provider: Optional[str] = None
+    #: standard=原有全量 AI 拆层（会自动重试补抠）；budget=省钱模式（本地 0-AI 精剪五官 + AI 批量补结构件）
+    mode: Literal["standard", "budget"] = "standard"
+    #: 省钱模式 AI 调用硬上限（含超时失败尝试，绝不超额重试；0 = 纯本地不花 AI）
+    budget_max_ai_calls: int = Field(default=1, ge=0, le=3)
 
 
 def _loads(raw: str | None, fallback: Any) -> Any:
@@ -94,6 +98,8 @@ async def split_parts(model_id: str, body: Optional[SplitPartsRequest] = None):
                 output_dir=output_dir,
                 url_prefix=f"{API_BASE}/{model_id}/file",
                 provider=(body.provider if body else None),
+                mode=(body.mode if body else "standard"),
+                budget_max_ai_calls=(body.budget_max_ai_calls if body else 1),
             )
             task["result"] = {
                 "ok_count": manifest.get("ok_count", 0),
@@ -137,6 +143,9 @@ async def split_parts(model_id: str, body: Optional[SplitPartsRequest] = None):
             "ok_count": manifest["ok_count"],
             "total": len(LIVE2D_PARTS),
             "eye_detail_layers": manifest.get("eye_detail_layers", 0),
+            "mode": manifest.get("mode", "standard"),
+            "ai_calls": manifest.get("ai_calls"),
+            "local_face_layers": manifest.get("local_face_layers", 0),
             "composite_url": _file_url(model_id, "composite.png"),
             "manifest_url": _file_url(model_id, "manifest.json"),
             "created_at": manifest["created_at"],

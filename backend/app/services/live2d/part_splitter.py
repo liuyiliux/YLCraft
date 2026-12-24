@@ -31,6 +31,7 @@ import numpy as np
 from PIL import Image
 
 from app.services.live2d.eye_detail import derive_eye_sublayers
+from app.services.live2d.local_face_parts import extract_local_face_parts
 from app.services.puppet_motion import splitter as puppet
 from app.services.puppet_motion.splitter import (
     BATCH_CALL_TIMEOUT,
@@ -65,6 +66,13 @@ FEATURE_FOCUS_HINT = (
     "and do not include the other eye, eyebrows, mouth or surrounding skin. "
     "If part of this feature is hidden by hair, still extract the full visible feature cleanly."
 )
+
+#: 省钱模式默认 AI 调用硬上限（本地五官精剪不算 AI；设为 0 则完全不调用 AI）
+BUDGET_DEFAULT_MAX_AI_CALLS = 1
+
+
+class _BudgetExhausted(RuntimeError):
+    """省钱模式 AI 调用额度用完（包括超时/失败尝试）时抛出，阻断任何隐式重试。"""
 
 #: Live2D 固定部位目录（顺序 = 拆分轮次内顺序；z 越大越靠上）
 #: - group: structural 大件（第一轮批量）/ features 五官（第二轮批量）
@@ -269,11 +277,20 @@ async def split_live2d_parts(
     native_alpha: bool | None = None,
     image_generator: ImageGenerator | None = None,
     on_progress: ProgressCallback | None = None,
+    mode: str = "standard",
+    budget_max_ai_calls: int = BUDGET_DEFAULT_MAX_AI_CALLS,
 ) -> dict[str, Any]:
     """拆出 Live2D 固定部位，返回 manifest。
 
+    mode:
+        - ``"standard"``：原有流程（结构批量 + 五官单抠 + 质量重试），调用次数不封顶；
+        - ``"budget"``：省钱模式 —— 先 0-AI 本地精剪脸底/纯眼睛/嘴，再用最多
+          ``budget_max_ai_calls`` 次 AI 批量补结构大件（后发/身体/前发，缺脸底时一起补）。
+          硬上限按真实发起请求计数（含超时失败与网络重试），绝不自动补抠重试；
+          无原生透明底的返回图直接本地色键救回；位置异常的零件拒收并标 fallback。
+
     Raises:
-        RuntimeError: 没有可用图像连接器 / AIService 未初始化 / 原图不可读。
+        RuntimeError: 没有可用图像连接器 / AIService 未初始化 / 原图不可读（budget_max_ai_calls=0 时无需连接器）。
     """
     from app.services.ai.types import ImageGenerationRequest
 
@@ -281,9 +298,12 @@ async def split_live2d_parts(
     target_size = source.size
     key_hex, key_rgb = pick_key_color(source)
 
+    is_budget = mode == "budget"
+    ai_calls = 0
+
     connector_name = ""
     connector_info: dict[str, Any] | None = None
-    if image_generator is None:
+    if image_generator is None and not (is_budget and budget_max_ai_calls <= 0):
         from app.services.ai.service import get_ai_service
 
         service = get_ai_service()
@@ -319,10 +339,16 @@ async def split_live2d_parts(
             await maybe
 
     async def _call_images(prompt: str, *, timeout: float) -> list[Image.Image]:
-        """调用图像模型并返回全部返回图；对临时错误自动重试（与木偶拆层一致）。"""
-        attempts = MAX_CALL_ATTEMPTS
+        """调用图像模型并返回全部返回图；标准模式对临时错误自动重试，省钱模式受硬上限约束。"""
+        nonlocal ai_calls
+        attempts = 1 if is_budget else MAX_CALL_ATTEMPTS
         last_error: Exception | None = None
         for attempt in range(1, attempts + 1):
+            if is_budget and ai_calls >= budget_max_ai_calls:
+                raise _BudgetExhausted(
+                    f"省钱模式 AI 调用已达硬上限（{budget_max_ai_calls} 次），不再重试"
+                )
+            ai_calls += 1
             req = ImageGenerationRequest(
                 prompt=prompt,
                 source_image=str(source_path),
@@ -461,10 +487,145 @@ async def split_live2d_parts(
             await _progress(done_count, f"已抠出「{layer['label']}」（{done_count}/{total}）…")
         return layer
 
+    def _position_ok(part_id: str, alpha_arr: np.ndarray) -> bool:
+        """结构大件位置常识校验（防止 AI 把脸/头发漂到胸口或脚底后照单全收）。"""
+        ys, xs = np.where(alpha_arr > 0.5)
+        if ys.size == 0:
+            return False
+        h, w = alpha_arr.shape
+        cy_n, cx_n = float(ys.mean() / h), float(xs.mean() / w)
+        y0_n = float(ys.min() / h)
+        if part_id in ("back_hair", "front_hair"):
+            return y0_n < 0.65  # 头发应从头部区域往下延伸，不能全漂在下半身
+        if part_id == "body":
+            return cy_n > 0.2 and 0.05 < cx_n < 0.95
+        if part_id == "face_base":
+            return cy_n < 0.75 and 0.15 < cx_n < 0.85
+        return True
+
+    def _save_local_layer(layer: dict[str, Any], info: dict[str, Any]) -> None:
+        rgba = info["image"]
+        alpha_arr = np.asarray(rgba.getchannel("A")).astype(np.float32) / 255.0
+        mask = Image.fromarray(np.clip(alpha_arr * 255, 0, 255).astype(np.uint8), "L")
+        name = layer["id"]
+        rgba.save(parts_dir / f"{name}.png", format="PNG")
+        mask.save(masks_dir / f"{name}.png", format="PNG")
+        cov = float((alpha_arr > 0.5).mean())
+        layer.update({
+            "status": "ok",
+            "coverage": round(cov, 6),
+            "part_path": str(output_dir / "parts" / f"{name}.png"),
+            "part_url": f"{url_prefix}/parts/{name}.png",
+            "mask_path": str(output_dir / "masks" / f"{name}.png"),
+            "mask_url": f"{url_prefix}/masks/{name}.png",
+            "anchor": compute_anchor(alpha_arr, layer["kind"]),
+            "bbox": _bbox_of(alpha_arr),
+            "message": info["message"],
+            "source_method": "local",
+        })
+        layers_by_id[name] = layer
+
+    async def _run_budget_mode() -> None:
+        """省钱模式主流程：本地 0-AI 五官 → 单次结构批量（硬上限）→ 剩余标 fallback 绝不重试。"""
+        nonlocal done_count
+        local_parts: dict[str, dict[str, Any]] = {}
+        if budget_max_ai_calls >= 0:
+            await _progress(0, "省钱模式：先本地 0-AI 精剪脸底、纯眼睛和嘴…")
+            try:
+                local_parts = extract_local_face_parts(source)
+            except Exception as exc:  # noqa: BLE001 - 本地失败不拖垮结构层
+                logger.warning("[live2d] budget local face extract failed: %s", exc)
+                local_parts = {}
+            for part_id, info in local_parts.items():
+                if part_id in PART_BY_ID:
+                    _save_local_layer(_blank_layer(PART_BY_ID[part_id]), info)
+        done_count = len(layers_by_id)
+        await _progress(done_count, f"本地已裁好 {done_count} 个部位（0 次 AI），准备批量补结构大件…")
+
+        # 结构层只走 1 次批量（预算允许时）；本地缺脸底时一起塞进这次批量补
+        struct_ids = [
+            pid for pid in ("back_hair", "body", "front_hair")
+            if pid not in layers_by_id
+        ]
+        if "face_base" not in layers_by_id:
+            struct_ids.append("face_base")
+        missing_features = [
+            p["id"] for p in LIVE2D_PARTS
+            if p["group"] == "features" and p["id"] not in layers_by_id
+        ]
+
+        if struct_ids and ai_calls < budget_max_ai_calls:
+            struct_parts = [PART_BY_ID[pid] for pid in struct_ids]
+            await _progress(
+                done_count,
+                f"省钱模式：用 1 次 AI 批量抠出结构部位（{'、'.join(p['label'] for p in struct_parts)}），"
+                "不带透明底就本地抠绿幕、失败不自动重画…",
+            )
+            batch_images: list[Image.Image] = []
+            batch_error = ""
+            try:
+                batch_images = await _call_images(
+                    build_batch_layer_prompt([p["description"] for p in struct_parts]),
+                    timeout=BATCH_CALL_TIMEOUT,
+                )
+            except Exception as exc:  # noqa: BLE001 - 省钱模式任何失败都不触发二次 AI
+                batch_error = str(exc)[:200]
+                logger.warning("[live2d] budget batch failed (no retry): %s", exc)
+
+            if batch_images and len(batch_images) == len(struct_parts):
+                for part, raw_img in zip(struct_parts, batch_images):
+                    layer = _blank_layer(part)
+                    layer_id = layer["id"]
+                    try:
+                        # 关键：require_native_alpha=False —— 没透明通道直接本地色键，绝不重调 AI
+                        _accept_image(layer, raw_img, require_native_alpha=False, batch=True)
+                        alpha_arr = np.asarray(
+                            Image.open(masks_dir / f"{layer_id}.png").convert("L")
+                        ).astype(np.float32) / 255.0
+                        if not _position_ok(layer_id, alpha_arr):
+                            raise RuntimeError("零件位置异常（疑似漂到非对应身体区域）")
+                        layer["message"] = (
+                            "AI 批量·透明零件" if _has_usable_alpha(raw_img)
+                            else "AI 批量·本地抠绿幕（0 额外 AI）"
+                        )
+                        layer["source_method"] = "ai_batch_budget"
+                        layers_by_id[layer_id] = layer
+                        done_count += 1
+                        await _progress(done_count, f"已就位「{layer['label']}」")
+                    except Exception as exc:  # noqa: BLE001
+                        _discard_layer_files(layer_id)
+                        layer.update({"status": "fallback", "message": f"省钱模式未重试：{str(exc)[:160]}"})
+                        layers_by_id[layer_id] = layer
+            else:
+                for part in struct_parts:
+                    layer = _blank_layer(part)
+                    reason = (
+                        batch_error if batch_error
+                        else f"批量返回张数不符（实得 {len(batch_images)}/{len(struct_parts)}），省钱模式不重试"
+                    )
+                    layer["message"] = reason
+                    layers_by_id[part["id"]] = layer
+
+        # 本地没裁出来的五官：省钱模式不再花 AI 补，明确告知原因
+        for fid in missing_features:
+            if fid in layers_by_id and layers_by_id[fid]["status"] == "ok":
+                continue
+            layer = _blank_layer(PART_BY_ID[fid])
+            layer["message"] = (
+                "省钱模式：本地未认出（常见原因：非蓝瞳、刘海遮一只眼、侧脸），未额外花 AI 补抠；"
+                "可关掉省钱模式用标准拆层"
+            )
+            layers_by_id[fid] = layer
+
+        for part in LIVE2D_PARTS:
+            layers_by_id.setdefault(part["id"], _blank_layer(part))
+
     published = False
     try:
+        if is_budget:
+            await _run_budget_mode()
         round_index = 0
-        for round_ids in SPLIT_ROUNDS:
+        for round_ids in (() if is_budget else SPLIT_ROUNDS):
             round_index += 1
             round_parts = [PART_BY_ID[part_id] for part_id in round_ids]
             remaining_parts: list[dict[str, Any]] = list(round_parts)
@@ -613,6 +774,9 @@ async def split_live2d_parts(
                 "layers": layers,
                 "ok_count": len(ok_layers),
                 "eye_detail_layers": eye_detail_count,
+                "mode": mode,
+                "ai_calls": ai_calls,
+                "local_face_layers": sum(1 for layer in ok_layers if layer.get("source_method") == "local"),
             }
             (staging / "manifest.json").write_text(
                 json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -653,6 +817,7 @@ async def split_live2d_parts(
 
 
 __all__ = [
+    "BUDGET_DEFAULT_MAX_AI_CALLS",
     "LIVE2D_PARTS",
     "MANIFEST_SCHEMA",
     "PART_BY_ID",

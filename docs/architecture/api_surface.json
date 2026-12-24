@@ -8526,7 +8526,7 @@
       "summary": "导出规范分层 PSD + rig_hints + ZIP（给 Cubism Editor / PSD2Live）",
       "function": "export_psd",
       "file": "backend/app/api/v1/live2d_parts.py",
-      "line": 173,
+      "line": 182,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8542,7 +8542,7 @@
       "summary": "访问 Live2D 拆层 / 导出产物",
       "function": "get_model_file",
       "file": "backend/app/api/v1/live2d_parts.py",
-      "line": 245,
+      "line": 254,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8798,7 +8798,7 @@
       "summary": "访问 Live2D 模型原图（走 API，dev 下可用）",
       "function": "get_source_file",
       "file": "backend/app/api/v1/live2d_parts.py",
-      "line": 234,
+      "line": 243,
       "response_model": "",
       "include_in_schema": true
     },
@@ -8814,7 +8814,7 @@
       "summary": "AI 拆层：拆出 Live2D 固定部位（后发/身体/脸部基底/前发/左右眼/嘴/眉）",
       "function": "split_parts",
       "file": "backend/app/api/v1/live2d_parts.py",
-      "line": 73,
+      "line": 77,
       "response_model": "Live2DModelResponse",
       "include_in_schema": true
     },

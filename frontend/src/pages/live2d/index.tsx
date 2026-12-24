@@ -16,7 +16,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Button, Empty, Form, Input, Modal, Popconfirm, Select, Space, Spin, Tabs, Tag,
+  Alert, Button, Empty, Form, Input, Modal, Popconfirm, Select, Space, Spin, Switch, Tabs, Tag,
   Typography, Upload, message,
 } from 'antd'
 import {
@@ -77,6 +77,7 @@ interface Live2DLayerInfo {
   anchor?: [number, number]
   bbox?: [number, number, number, number]
   message?: string
+  source_method?: string
   sublayers?: Live2DEyeSublayer[]
   eye_detail_confidence?: number
 }
@@ -88,6 +89,9 @@ interface Live2DPartsInfo {
   ok_count: number
   total: number
   eye_detail_layers?: number
+  mode?: string
+  ai_calls?: number | null
+  local_face_layers?: number
   composite_url: string
   manifest_url: string
   created_at: string
@@ -150,6 +154,7 @@ export default function Live2DPage() {
   const [creating, setCreating] = useState(false)
   const [fileList, setFileList] = useState<UploadFile[]>([])
   const [splitting, setSplitting] = useState(false)
+  const [budgetMode, setBudgetMode] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [activeTab, setActiveTab] = useState('split')
   const [form] = Form.useForm()
@@ -251,13 +256,22 @@ export default function Live2DPage() {
       const res = await fetch(`${API}/${modelId}/split-parts`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify(
+          budgetMode ? { mode: 'budget', budget_max_ai_calls: 1 } : { mode: 'standard' },
+        ),
       })
       const payload = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(payload.detail || `拆层失败（${res.status}）`)
       const updated: Live2DModelItem = payload
       setDetail(updated)
-      message.success(`拆层完成：${updated.metadata?.live2d_parts?.ok_count ?? 0} 个部位可用`)
+      const info = updated.metadata?.live2d_parts
+      if (info && info.mode === 'budget') {
+        message.success(
+          `省钱拆层完成：本地精剪 ${info.local_face_layers ?? 0} 层（0 AI），本次共调用 AI ${info.ai_calls ?? 0} 次`,
+        )
+      } else {
+        message.success(`拆层完成：${info?.ok_count ?? 0} 个部位可用`)
+      }
       void fetchModels()
     } catch (err) {
       message.error(err instanceof Error ? err.message : '拆层失败')
@@ -330,11 +344,33 @@ export default function Live2DPage() {
 
   const renderSplitTab = () => (
     <Space direction="vertical" size={10} style={{ width: '100%' }}>
-      <Text type="secondary" style={{ fontSize: 12 }}>
-        NB3 拆出 8 个部位：后发 / 身体 / 脸部基底（无五官）/ 前发 一次批量出，
-        左右眼 / 嘴 / 眉逐层单抠（五官面积小，批量易糊）；五官拆不全会自动聚焦补抠，
-        眼睛还会自动分出眼白 / 虹膜 / 高光 / 睫毛 / 闭眼弧（检测得到才拆）做「果冻眼」，全程约 2~4 分钟。
-      </Text>
+      <div
+        style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '8px 10px', borderRadius: 8,
+          background: THEME.bgCard,
+          border: `1px solid ${THEME.borderLight}`,
+        }}
+      >
+        <Space size={8}>
+          <Switch checked={budgetMode} onChange={setBudgetMode} size="small" />
+          <Text strong style={{ fontSize: 13 }}>省钱模式（最多 1 次 AI）</Text>
+        </Space>
+        <Tag color={budgetMode ? 'green' : 'orange'} style={{ marginRight: 0 }}>
+          {budgetMode ? '硬封顶' : '标准'}
+        </Tag>
+      </div>
+      {budgetMode ? (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          先不花 AI，在本地直接把正面蓝瞳立绘的脸底、左右纯眼睛（不带头发眉毛皮肤）、嘴裁出来；
+          再只用 1 次 AI 批量补后发 / 身体 / 前发。没有透明底就本地抠绿幕，失败绝不自动重画、绝不加钱补抠。
+          刘海遮眼或非蓝瞳时，对应五官会标「缺」，可关掉省钱模式再拆。立绘本身角度别扭时，建议先用正面双臂微张立绘。
+        </Text>
+      ) : (
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          标准模式：NB3 结构层批量 + 五官逐层单抠，缺件/无透明底会自动聚焦补抠重试（花费不封顶、较慢）。
+        </Text>
+      )}
       <Button
         type="primary"
         icon={<ScissorOutlined />}
@@ -343,8 +379,22 @@ export default function Live2DPage() {
         disabled={!selectedId || splitting}
         block
       >
-        {splitting ? '正在拆层（约 2~4 分钟，请勿关闭）…' : okCount > 0 ? '重新拆层' : 'AI 拆层'}
+        {splitting
+          ? (budgetMode ? '正在省钱拆层（本地精剪 + 单次 AI）…' : '正在拆层（约 2~4 分钟，请勿关闭）…')
+          : (okCount > 0 ? '重新拆层' : (budgetMode ? '省钱拆层' : 'AI 拆层'))}
       </Button>
+      {partsInfo && (
+        <Space size={6} wrap>
+          {typeof partsInfo.ai_calls === 'number' && (
+            <Tag color={partsInfo.mode === 'budget' ? 'green' : 'blue'} style={{ marginRight: 0 }}>
+              本次 AI 调用 {partsInfo.ai_calls} 次
+            </Tag>
+          )}
+          {partsInfo.mode === 'budget' && (
+            <Tag color="cyan" style={{ marginRight: 0 }}>本地 0-AI 精剪 {partsInfo.local_face_layers ?? 0} 层</Tag>
+          )}
+        </Space>
+      )}
       {partsInfo && (
         <div>
           {partsInfo.layers.map((layer) => (
@@ -362,7 +412,9 @@ export default function Live2DPage() {
                   <Text style={{ fontSize: 13 }}>{layer.label}</Text>
                 </Space>
                 <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
-                  {layer.status === 'ok' ? `覆盖 ${(layer.coverage * 100).toFixed(1)}%` : (layer.message || '未抠出').slice(0, 18)}
+                  {layer.status === 'ok'
+                    ? (layer.source_method === 'local' ? '本地 0-AI' : `覆盖 ${(layer.coverage * 100).toFixed(1)}%`)
+                    : (layer.message || '未抠出').slice(0, 18)}
                 </Text>
               </div>
               {layer.sublayers && layer.sublayers.length > 0 && (
