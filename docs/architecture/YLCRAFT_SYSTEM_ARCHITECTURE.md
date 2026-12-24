@@ -31,14 +31,16 @@
 > 字符且与项目 Skill 包共用，因此强度标签只占两个字、不额外占行——写长会把风格规则挤出
 > 预算，表现为"绑定了风格却没注入规则"。
 >
-> 2026-12-20：**12-11 修复方案收口**（A/B/C/D 全部完成，E 战略选项按用户口径先不动；进度表见
-> `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md`）。本轮两刀：
-> ① **D2 资源归属转严格**——删掉 `include_legacy_owner` / `require_owned_or_legacy` 的
-> 「`owner_user_id IS NULL` 对所有人放行」双轨；历史无主数据已回填 `root`。登录用户只看自己名下
-> 资源，匿名无可见数据（列表空 / 详情 401），外部 API Key 仍按 Key 鉴权访问。**新查询不要写
-> `owner_user_id IS NULL` 分支**，新增写入路径必须带 owner（见 §2「资源归属」与 §4.7）。
-> ② **D3 画布主文件拆分达成**——`pages/canvas/index.tsx` 10,837 → **1,973 行**（-81.8%），
-> 副作用/handlers 收口为 `components/canvas/` 下的 hooks（见 §2「画布前端结构」）。
+> 2026-12-20：**12-11 修复方案收口**（A/B/C/D 完成，E 战略选项按用户口径先不动；进度表见
+> `docs/research/YLCRAFT_FIX_PLAN_2026-12-11.md`）。① D2 资源归属转严格：删 `include_legacy`
+> 双轨，无主数据回填 `root`，登录用户只看自己、匿名无可见数据、外部 API Key 照旧（§2「资源归属」/
+> §4.7）。② D3 画布主文件拆分：`pages/canvas/index.tsx` 10,837 → **1,973 行**（-81.8%）。
+>
+> 2026-12-24：**Live2D B 线省钱拆层落地并网页实测通过**。`split-parts` 新增 `mode="budget"` +
+> `budget_max_ai_calls`（默认 1，含超时/失败硬封顶不重试）：0-AI 本地精剪五官（`local_face_parts.py`：
+> 纯眼睛杏仁区 / 保留眉毛·鼻梁高光·腮红的实心脸底 / 唇线）→ 最多 1 次 AI 批量补后发·身体·前发，
+> 色键救回无透明底、位置校验拒收不重画、缺层标 fallback；`/live2d` 默认开省钱开关。
+> 拆层与原图文件接口统一 `Cache-Control: no-cache`，防重拆后同名 `part_url` 命中旧缓存混画。
 
 本文是 YLCraft 的深度架构入口，目标是让人和 AI 都能快速理解当前系统，而不是依赖聊天历史。接口变化、模块边界变化、数据库主模型变化后，都要同步更新本文和 `docs/architecture/API_SURFACE.md`。`tools/generate_api_surface.py` 只负责路由事实，架构影响、模块边界和工作流语义必须由开发 AI 人工判断并写进本文或领域文档。
 
@@ -254,11 +256,11 @@ API 层不要承载复杂业务。新增功能优先放到 `services/<domain>`�
 - 接口清单：`docs/architecture/API_SURFACE.md`
 - 机器可读清单：`docs/architecture/api_surface.json`
 
-当前统计（2026-09-14，由 `tools/generate_api_surface.py` 重新生成后核对）：
+当前统计（2026-12-24，由 `tools/generate_api_surface.py` 重新生成后核对）：
 
-- Router mounts: 53
-- Endpoints: 678
-- Public schema endpoints: 677
+- Router mounts: 68
+- Endpoints: 767
+- Public schema endpoints: 766
 - Hidden compatibility endpoints: 1
 
 接口变更后，AI 必须做五件事：

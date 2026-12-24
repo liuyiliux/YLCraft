@@ -66,22 +66,25 @@
 
 ## 阶段性交接
 
-最近的跨会话交接见 `docs/devlog/2026-12-20_d2-remove-legacy-owner-fallback.md`。
+最近的跨会话交接见 `docs/devlog/2026-12-24_live2d-budget-handoff.md`。
 
 ## 当前主线状态
 
-> **最近更新：2026-12-20** —— 12-11 修复方案（批次 A/B/C/D）全部收口，仅 E 战略选项按口径不做
-> （进度总表见 [`research/YLCRAFT_FIX_PLAN_2026-12-11.md`](./research/YLCRAFT_FIX_PLAN_2026-12-11.md)）：
-> - **D2 资源归属转严格**：删 `include_legacy` 双轨（7 个文件）；历史无主素材 96 行回填 `root`、
->   清 147 条测试残留任务；匿名无可见数据（列表空 / 详情 401），登录用户只看自己的，外部 API Key 照旧。
->   口径与边界见 [`architecture/data-model.md`](./architecture/data-model.md) §4.7。
-> - **D3 画布主文件拆分达成**：`pages/canvas/index.tsx` 10,837 → **1,973 行**（-81.8%），
->   副作用 / handlers 收口为 `components/canvas/` 下的 hooks；单测 / tsc / build / e2e 全通过。
-> - 此前：A1–A4 request_id / 日志五要素 / 清静默失败 / 启动 fail-fast；B3 统一三段式 5xx 错误信封，
->   内部异常不再外露。
+> **最近更新：2026-12-24** —— **Live2D 皮套工作台（B 线）省钱拆层落地，并在网页真实点通**：
+> - **省钱模式**（`/live2d` 拆层页默认开启，可切回标准）：先 **0-AI 本地精剪**五官
+>   （左右纯眼睛杏仁区 / 保留眉毛·鼻梁高光·腮红的实心脸底 / 唇线），再用**最多 1 次 AI**
+>   批量补后发 / 身体 / 前发（硬封顶含超时失败、绝不自动重试；无透明底色键救回；位置校验拒收
+>   不重画；缺层标「缺」写明原因）。果冻眼 5 子层（眼白 / 虹膜 / 高光 / 睫毛 / 闭眼弧）本地也能派生。
+> - **网页实测**（`魅魔猫-好拆版`）：约 80 秒完成，页面提示「本地精剪 4 层（0 AI），共调用 AI 1 次」；
+>   一次实测后发覆盖率 1.92% 被拒标缺（不重试），另一次 2.9% 通过；眉毛并入本地脸底随脸动。
+> - **修掉重拆缓存串图**：拆层 / 原图文件接口加 `Cache-Control: no-cache`，否则同名 `part_url`
+>   命中浏览器旧缓存，舞台会把旧身体/前发与新眼睛子层混画。
+> - Docker 后端镜像已重建（`docker compose build backend` + `up -d --no-deps backend`；镜像含工作区
+>   12 个他人未提交改动，用户已确认选此方案）。交接与接手提示词见
+>   [`devlog/2026-12-24_live2d-budget-handoff.md`](./devlog/2026-12-24_live2d-budget-handoff.md)。
 >
-> 更早的状态演进（2026-09-05 ~ 2026-10-18）已移到
-> [`status/STATUS_HISTORY.md`](./status/STATUS_HISTORY.md)，避免接手必读文档被过期日志撑大。
+> 更早状态（2026-12-20 12-11 修复方案收口：D2 资源归属转严格、D3 画布拆分 10,837→1,973 行；
+> 及 2026-09-05 ~ 2026-10-18 各轮）见 [`status/STATUS_HISTORY.md`](./status/STATUS_HISTORY.md)。
 
 ## 每次开发后必须更新什么
 
