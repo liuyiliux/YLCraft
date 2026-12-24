@@ -34,6 +34,8 @@ router = APIRouter(tags=["Live2D 工厂"])
 #: backend/uploads/live2d/{model_id}/...
 UPLOAD_ROOT = Path(__file__).resolve().parents[3] / "uploads" / "live2d"
 API_BASE = "/api/v1/live2d"
+# 带 ETag/Last-Modified 的 no-cache：每次先回源核对，文件未变返回 304，变了立即拿新图
+NO_CACHE_HEADERS = {"Cache-Control": "no-cache"}
 
 
 class SplitPartsRequest(BaseModel):
@@ -247,7 +249,7 @@ async def get_source_file(model_id: str):
     if not path.is_file():
         raise HTTPException(status_code=404, detail="原图文件不存在")
     media_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-    return FileResponse(str(path), media_type=media_type)
+    return FileResponse(str(path), media_type=media_type, headers=NO_CACHE_HEADERS)
 
 
 @router.get("/{model_id}/file/{rel_path:path}", summary="访问 Live2D 拆层 / 导出产物")
@@ -259,7 +261,8 @@ async def get_model_file(model_id: str, rel_path: str):
     if not target.is_file():
         raise HTTPException(status_code=404, detail="文件不存在")
     media_type = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
-    return FileResponse(str(target), media_type=media_type)
+    # 重拆后 part_url 文件名不变，不设 no-cache 时浏览器会拿内存里的旧零件图和新子层混着画
+    return FileResponse(str(target), media_type=media_type, headers=NO_CACHE_HEADERS)
 
 
 __all__ = ["router"]

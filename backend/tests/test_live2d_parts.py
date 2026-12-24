@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
+import pytest
 from PIL import Image
 
 from app.services.ai.types import ImageGenerationResult
@@ -608,3 +609,18 @@ def test_split_live2d_parts_creates_eye_sublayers_and_psd_expands(tmp_path: Path
     assert len(hints["layers"]) == 10
     iris_hint = next(l for l in hints["layers"] if l["id"] == "left_eye__iris")
     assert "ParamEyeBallX" in iris_hint["parameters"]
+
+
+@pytest.mark.asyncio
+async def test_model_file_route_sets_no_cache_headers(tmp_path, monkeypatch) -> None:
+    """重拆覆盖同名 PNG 后，浏览器必须先回源校验，不能拿旧缓存零件混画。"""
+    from app.api.v1 import live2d_parts as lp_mod
+
+    parts_dir = tmp_path / "m1" / "parts"
+    parts_dir.mkdir(parents=True)
+    png_path = parts_dir / "face_base.png"
+    png_path.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+    monkeypatch.setattr(lp_mod, "UPLOAD_ROOT", tmp_path)
+
+    resp = await lp_mod.get_model_file("m1", "parts/face_base.png")
+    assert resp.headers.get("cache-control") == "no-cache"
