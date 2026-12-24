@@ -183,6 +183,7 @@ def _recolor_iris(
         ((180, 120, 50), (100, 60, 25)),    # 棕瞳（与皮肤同色相族，靠饱和度与眼白邻接区分）
         ((210, 70, 75), (120, 30, 35)),     # 红瞳（亮部接近肤色 R 高，需 G/R 区分）
         ((150, 100, 210), (80, 45, 130)),   # 紫瞳
+        ((235, 90, 135), (150, 35, 70)),    # 粉/玫红瞳（中等亮度彩色，均值落进 120~165 死区）
     ],
 )
 def test_local_face_parts_multi_color_iris(
@@ -191,9 +192,13 @@ def test_local_face_parts_multi_color_iris(
     src = _recolor_iris(_draw_synthetic_face(), outer, inner)
     parts = extract_local_face_parts(src)
     assert {"left_eye", "right_eye", "face_base", "mouth"} <= set(parts.keys())
-    # 眼裂与嘴线框与蓝瞳基准一致（不缩成半只眼，也不把下巴线当嘴）
-    assert _bbox_px(parts["left_eye"]["image"]) == (221, 258, 279, 300)
-    assert _bbox_px(parts["right_eye"]["image"]) == (321, 258, 379, 300)
+    # 眼裂与嘴线框与蓝瞳基准一致（不缩成半只眼，也不把下巴线当嘴）。
+    # 允许 ±1px：不同瞳色触发「虹膜外侧紧邻眼白」补列的时机不同，边界会差 1 像素。
+    lx0, ly0, lx1, ly1 = _bbox_px(parts["left_eye"]["image"])
+    rx0, ry0, rx1, ry1 = _bbox_px(parts["right_eye"]["image"])
+    assert abs(lx0 - 221) <= 1 and abs(lx1 - 279) <= 1
+    assert abs(rx0 - 321) <= 1 and abs(rx1 - 379) <= 1
+    assert (ly0, ly1) == (258, 300) and (ry0, ry1) == (258, 300)
     mx0, my0, mx1, my1 = _bbox_px(parts["mouth"]["image"])
     assert (mx0, mx1) == (288, 312) and 349 <= my0 <= my1 <= 357
 
@@ -228,14 +233,45 @@ def test_local_face_parts_colored_bangs_not_mistaken_for_iris(
     d.polygon([(168, 150), (432, 150), (432, 192), (365, 214), (325, 195), (270, 195),
                (232, 212), (168, 196)], fill=bangs)
     parts = extract_local_face_parts(src)
-    assert _bbox_px(parts["left_eye"]["image"]) == (221, 258, 279, 300)
-    assert _bbox_px(parts["right_eye"]["image"]) == (321, 258, 379, 300)
+    lx0, ly0, lx1, ly1 = _bbox_px(parts["left_eye"]["image"])
+    rx0, ry0, rx1, ry1 = _bbox_px(parts["right_eye"]["image"])
+    assert abs(lx0 - 221) <= 1 and abs(lx1 - 279) <= 1
+    assert abs(rx0 - 321) <= 1 and abs(rx1 - 379) <= 1
+    assert (ly0, ly1) == (258, 300) and (ry0, ry1) == (258, 300)
 
 
 def test_local_face_parts_low_saturation_iris_returns_empty() -> None:
     """灰/低饱和瞳不在本地多色兜底范围内（不硬猜，交给上层决定是否补 AI）。"""
     src = _recolor_iris(_draw_synthetic_face(), (130, 132, 135), (75, 77, 80), pupil=(40, 42, 45))
     assert extract_local_face_parts(src) == {}
+
+
+def test_local_face_parts_pink_iris_with_eye_liner() -> None:
+    """粉/玫红瞳（原型角色瞳色）：上下眼线偏深但外侧仍有眼白，眼裂照常剪全。
+
+    真实立绘里粉瞳常配深色眼线（粉虹膜 + 深棕/紫红睫毛），旧逻辑会把眼裂横向切到只剩虹膜。
+    """
+    src = _recolor_iris(_draw_synthetic_face(), (235, 90, 135), (150, 35, 70), pupil=(60, 25, 45))
+    # 两只眼各画一条紧贴上眼睑的深色眼线
+    d = ImageDraw.Draw(src)
+    for ex0, ex1 in ((221, 279), (321, 379)):
+        d.line([(ex0 - 2, 259), (ex1 + 2, 259)], fill=(52, 26, 40), width=3)
+        d.line([(ex0 - 1, 300), (ex1 + 1, 300)], fill=(52, 26, 40), width=2)
+
+    parts = extract_local_face_parts(src)
+    assert {"left_eye", "right_eye", "face_base", "mouth"} <= set(parts.keys())
+
+    ax0, ay0, ax1, ay1 = _bbox_px(parts["left_eye"]["image"])
+    bx0, by0, bx1, by1 = _bbox_px(parts["right_eye"]["image"])
+    # 眼裂与蓝瞳基准一致（不缩成半只眼，两条眼线都被包进来）
+    assert abs(ax0 - 221) <= 1 and abs(ax1 - 279) <= 1
+    assert abs(bx0 - 321) <= 1 and abs(bx1 - 379) <= 1
+    assert abs((ay1 - ay0) - (by1 - by0)) <= 2
+
+    mx0, my0, mx1, my1 = _bbox_px(parts["mouth"]["image"])
+    # 嘴落在真嘴线而不是下巴轮廓线上
+    assert 349 <= my0 <= my1 <= 357
+    assert abs((mx0 + mx1) / 2.0 - 300) <= 25
 
 
 def test_local_eye_compatible_with_jelly_sublayers() -> None:

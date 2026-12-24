@@ -139,7 +139,10 @@ def _extract_one_eye(
     else:
         # 多色兜底：用该瞳色族掩码替代蓝像素项，在局部切片内从 cx 向两侧扫描；
         # 另补「高光列」——高光白窄条叠在深色瞳孔上时，21 行均值会落进 120~165 亮度死区
-        # （尤其绿/棕瞳 B-R 小，混合高光后不满足眼白项也不满足暗线项），单列补回这些列
+        # （尤其绿/棕瞳 B-R 小，混合高光后不满足眼白项也不满足暗线项），单列补回这些列。
+        # 粉/玫红瞳（中等亮度彩色）两条都不满足：均值落进死区、又不是纯暗线，
+        # 会把眼裂左右切到只剩虹膜本身。补一条「虹膜外侧紧邻眼白」：虹膜簇列向外扩 8px，
+        # 该范围内用逐像素白占比判眼白（虹膜两侧紧邻的就是眼白，不会抓到皮肤）。
         xs0, xs1 = max(0, cx - 65), min(w, cx + 65)
         ys0, ys1 = max(0, cy - 10), min(h, cy + 11)
         sub_b = arr[ys0:ys1, xs0:xs1]
@@ -148,7 +151,21 @@ def _extract_one_eye(
         bl = band.mean(axis=1)
         lum_px = sub_b.mean(axis=2)
         hi_cols = ((lum_px > 205) & (np.abs(sub_b[..., 0] - sub_b[..., 2]) < 15)).mean(axis=0) >= 0.20
-        is_eye = ((np.abs(band[:, 0] - band[:, 2]) < 15) & (bl > 165)) | mb | (bl < 120) | (hi_cols & (np.abs(band[:, 0] - band[:, 2]) < 20))
+        white_px = (np.abs(sub_b[..., 0] - sub_b[..., 2]) < 15) & (lum_px > 165)
+        # 膨胀源用「当前虹膜簇框」而不是整个瞳色掩码：同色眼线/睫毛也会落进掩码，
+        # 从整幅掩码膨胀会把眼裂一路拖到鼻梁（真立绘红瞳曾把 ew 从 34 撑到 90）。
+        i0 = max(0, int(round(bx0 - xs0)) - 1)
+        i1 = min(sub_b.shape[1], int(round(bx1 - xs0)) + 2)
+        near_iris = np.zeros(sub_b.shape[1], dtype=bool)
+        near_iris[max(0, i0 - 8):min(sub_b.shape[1], i1 + 8)] = True
+        sclera_near = near_iris & (white_px.mean(axis=0) >= 0.15)
+        is_eye = (
+            ((np.abs(band[:, 0] - band[:, 2]) < 15) & (bl > 165))
+            | mb
+            | (bl < 120)
+            | (hi_cols & (np.abs(band[:, 0] - band[:, 2]) < 20))
+            | sclera_near
+        )
         x_left, x_right = _scan_eye_x(is_eye, cx - xs0, xs0)
     cols = np.arange(x_left, x_right + 1)
     if cols.size < 12:
