@@ -8,8 +8,10 @@
   眼口洞按行两侧净肤插值填平，垫在眼睛下眨眼不露旧眼珠、不留眼线黑边。
 
 适用边界（诚实降级，不硬凑）：
-- 当前虹膜定位针对蓝/青色瞳（`B-R>30`）。非蓝瞳、刘海遮住一只眼、侧脸等场景下，检测不到成对对称蓝瞳，
-  直接返回空结果（或只返回能确认的部位），由调用方决定回退 AI 还是标记 fallback，绝不把错位像素写进零件。
+- 虹膜定位分两级：蓝/青瞳走原 `B-R` 快路径；认不出成对蓝瞳时再做多色相族（青/绿/紫/红/棕琥珀）
+  二维连通块 + 眼白邻接 + 配对校验兜底，支持正面无遮挡的彩色瞳立绘。
+- 灰/纯黑等低饱和瞳、刘海遮住一只眼、侧脸等场景检不出可靠对称双瞳时，直接返回空结果，
+  由调用方决定回退 AI 还是标记 fallback，绝不把错位像素写进零件。
 """
 from __future__ import annotations
 
@@ -85,25 +87,10 @@ def _find_iris_clusters(
     return None
 
 
-def _extract_one_eye(
-    arr: np.ndarray,
-    skin: np.ndarray,
-    iris: tuple[float, float, float, float, float, float],
-) -> tuple[Image.Image, tuple[int, int], float, tuple[int, int, int, int]] | None:
-    """沿眼裂边界裁一只纯眼睛：返回 (全画布 RGBA, 虹膜中心, 眼裂高宽比, 眼裂框) 或 None。"""
-    h, w = arr.shape[:2]
-    cx_f, cy_f, bx0, bx1, by0, by1 = iris
-    cx, cy = int(round(cx_f)), int(round(cy_f))
-    blue_w = max(8.0, bx1 - bx0)
-    max_up = max(8, int(round(blue_w * 0.78)))
-    max_dn = max(10, int(round(blue_w * 0.90)))
-    k_smooth = max(5, int(round(blue_w * 0.20)) | 1)
-
-    # 横向：眼白必须「R 与 B 接近」（abs(R-B)<15），否则皮肤(R-B≈35)会被误包进鼻梁
-    band = arr[cy - 10:cy + 11, cx - 65:cx + 65].mean(axis=0)
-    bl = band.mean(axis=1)
-    is_eye = ((np.abs(band[:, 0] - band[:, 2]) < 15) & (bl > 165)) | ((band[:, 2] - band[:, 0]) > 15) | (bl < 120)
-    l_i, gap = 65, 0
+def _scan_eye_x(is_eye: np.ndarray, center_idx: int = 65, base_x: int = 0) -> tuple[int, int]:
+    """从 `center_idx` 向左右扩展找出内外眼角像素 x（`base_x` 为数组左端对应的全图像素 x）。"""
+    n = is_eye.shape[0]
+    l_i, gap = center_idx, 0
     while l_i > 2:
         if is_eye[l_i - 1]:
             l_i -= 1; gap = 0
@@ -112,8 +99,8 @@ def _extract_one_eye(
             if gap > 1:
                 break
             l_i -= 1
-    r_i, gap = 65, 0
-    while r_i < 127:
+    r_i, gap = center_idx, 0
+    while r_i < n - 3:
         if is_eye[r_i + 1]:
             r_i += 1; gap = 0
         else:
@@ -121,7 +108,48 @@ def _extract_one_eye(
             if gap > 1:
                 break
             r_i += 1
-    x_left, x_right = cx - 65 + l_i - 1, cx - 65 + r_i + 1
+    return base_x + l_i - 1, base_x + r_i + 1
+
+
+def _extract_one_eye(
+    arr: np.ndarray,
+    skin: np.ndarray,
+    iris: tuple[float, float, float, float, float, float],
+    iris_mask: np.ndarray | None = None,
+    max_dn_k: float = 0.90,
+) -> tuple[Image.Image, tuple[int, int], float, tuple[int, int, int, int]] | None:
+    """沿眼裂边界裁一只纯眼睛：返回 (全画布 RGBA, 虹膜中心, 眼裂高宽比, 眼裂框) 或 None。
+
+    `iris_mask=None` 时走原蓝瞳逻辑；传入多色兜底的本瞳色族掩码时，用它替代原横向判据里的 `(B-R)>15`。
+    """
+    h, w = arr.shape[:2]
+    cx_f, cy_f, bx0, bx1, by0, by1 = iris
+    cx, cy = int(round(cx_f)), int(round(cy_f))
+    blue_w = max(8.0, bx1 - bx0)
+    max_up = max(8, int(round(blue_w * 0.78)))
+    max_dn = max(10, int(round(blue_w * max_dn_k)))
+    k_smooth = max(5, int(round(blue_w * 0.20)) | 1)
+
+    # 横向：眼白必须「R 与 B 接近」（abs(R-B)<15），否则皮肤(R-B≈35)会被误包进鼻梁
+    if iris_mask is None:
+        band = arr[cy - 10:cy + 11, cx - 65:cx + 65].mean(axis=0)
+        bl = band.mean(axis=1)
+        is_eye = ((np.abs(band[:, 0] - band[:, 2]) < 15) & (bl > 165)) | ((band[:, 2] - band[:, 0]) > 15) | (bl < 120)
+        x_left, x_right = _scan_eye_x(is_eye, 65, cx - 65)
+    else:
+        # 多色兜底：用该瞳色族掩码替代蓝像素项，在局部切片内从 cx 向两侧扫描；
+        # 另补「高光列」——高光白窄条叠在深色瞳孔上时，21 行均值会落进 120~165 亮度死区
+        # （尤其绿/棕瞳 B-R 小，混合高光后不满足眼白项也不满足暗线项），单列补回这些列
+        xs0, xs1 = max(0, cx - 65), min(w, cx + 65)
+        ys0, ys1 = max(0, cy - 10), min(h, cy + 11)
+        sub_b = arr[ys0:ys1, xs0:xs1]
+        band = sub_b.mean(axis=0)
+        mb = iris_mask[ys0:ys1, xs0:xs1].mean(axis=0) > 0.2
+        bl = band.mean(axis=1)
+        lum_px = sub_b.mean(axis=2)
+        hi_cols = ((lum_px > 205) & (np.abs(sub_b[..., 0] - sub_b[..., 2]) < 15)).mean(axis=0) >= 0.20
+        is_eye = ((np.abs(band[:, 0] - band[:, 2]) < 15) & (bl > 165)) | mb | (bl < 120) | (hi_cols & (np.abs(band[:, 0] - band[:, 2]) < 20))
+        x_left, x_right = _scan_eye_x(is_eye, cx - xs0, xs0)
     cols = np.arange(x_left, x_right + 1)
     if cols.size < 12:
         return None
@@ -173,27 +201,39 @@ def _extract_one_eye(
 def _locate_mouth(
     arr: np.ndarray, skin: np.ndarray, mid_x: int, eye_y: float, ish: float, chin_est: float,
 ) -> tuple[int, int, int, int, float, float, float] | None:
-    """定位嘴线窗口，返回 (x0, y0, x1, y1, 暗线中心x, 暗线中心y, 参考肤色亮度)。"""
+    """定位嘴线窗口，返回 (x0, y0, x1, y1, 暗线中心x, 暗线中心y, 参考肤色亮度)。
+
+    搜索窗口上界收在下巴轮廓线之上（避免下颌暗线抢窗），中心取「最密暗水平行 ± 邻近行带」
+    内的暗像素中位数，避免零散鼻影/腮红把全局中位数拉离真实微笑线。
+    """
     h, w = arr.shape[:2]
     mx0, mx1 = max(0, int(mid_x - ish * 1.7)), min(w, int(mid_x + ish * 1.7))
-    my0, my1 = max(0, int(eye_y + ish * 1.45)), min(h, int(chin_est - ish * 0.35))
+    my0 = max(0, int(eye_y + ish * 1.55))
+    my1 = min(h, min(int(chin_est - ish * 0.45), int(eye_y + ish * 3.10)))
     if my1 - my0 < 4 or mx1 - mx0 < 8:
         return None
     sub = arr[my0:my1, mx0:mx1]
     lum = sub.mean(axis=2)
     sk_in = skin[my0:my1, mx0:mx1]
     skin_l = float(np.median(lum[sk_in])) if sk_in.any() else float(np.percentile(lum, 80))
-    dark = (lum < skin_l * 0.82) & (lum < 195)
-    if int(dark.sum()) < 6:
+    dark = (lum < skin_l * 0.84) & (lum < 195)
+    row_cnt = dark.sum(axis=1)
+    if int(dark.sum()) < 6 or int(row_cnt.max()) < 3:
         return None
-    dys, dxs = np.where(dark)
-    dcx, dcy = float(np.median(dxs)), float(np.median(dys))
-    sel = (np.abs(dxs - dcx) < ish * 1.5) & (np.abs(dys - dcy) < ish * 0.55)
-    if int(sel.sum()) < 6:
-        return None
-    bx0, bx1 = int(dxs[sel].min()), int(dxs[sel].max())
-    by0, by1 = int(dys[sel].min()), int(dys[sel].max())
-    pad = max(4, int(ish * 0.30))
+    peak_y = int(np.argmax(row_cnt))
+    band_rows = np.where(np.abs(np.arange(len(row_cnt)) - peak_y) <= max(3, int(ish * 0.16)))[0]
+    dys, dxs = np.where(dark[band_rows[0]:band_rows[-1] + 1])
+    dys = dys + band_rows[0]
+    pk_xs = np.where(dark[peak_y])[0]
+    px0, px1 = float(np.min(pk_xs)), float(np.max(pk_xs))
+    keep = (dxs >= px0 - ish * 0.35) & (dxs <= px1 + ish * 0.35)
+    if int(keep.sum()) < 4:
+        keep = np.ones_like(dxs, dtype=bool)
+    dys_k, dxs_k = dys[keep], dxs[keep]
+    dcx, dcy = float(np.median(dxs_k)), float(np.median(dys_k))
+    bx0, bx1 = int(dxs_k.min()), int(dxs_k.max())
+    by0, by1 = int(dys_k.min()), int(dys_k.max())
+    pad = max(4, int(ish * 0.28))
     x0, x1 = max(mx0, mx0 + bx0 - pad), min(mx1, mx0 + bx1 + pad + 1)
     y0, y1 = max(my0, my0 + by0 - pad), min(my1, my0 + by1 + pad + 1)
     return x0, y0, x1, y1, mx0 + dcx, my0 + dcy, skin_l
@@ -386,16 +426,36 @@ def extract_local_face_parts(source: Image.Image) -> dict[str, dict[str, Any]]:
     blue = (b - r > 30) & (b > 80) & (b - g > 8)
 
     pair = _find_iris_clusters(rgb, blue)
-    if pair is None:
-        return {}
-    left, right = _extract_one_eye(rgb, skin, pair[0]), _extract_one_eye(rgb, skin, pair[1])
-    if left is None or right is None:
-        return {}
+    if pair is not None:
+        left, right = _extract_one_eye(rgb, skin, pair[0]), _extract_one_eye(rgb, skin, pair[1])
+        if left is not None and right is not None:
+            bundle = _assemble_bundle(
+                rgb, clean_skin, lum, skin, left, right,
+                ish=max(pair[0][5] - pair[0][4], pair[1][5] - pair[1][4], 12.0),
+                min_eye_span=max(1.0, (pair[0][3] - pair[0][2])) * 1.2,
+            )
+            if bundle:
+                return bundle
 
-    # 两眼位置合理性：左在左、右在右，间距适中、高度接近
+    # 蓝瞳认不出 → 多色相族兜底（绿/棕/琥珀/红/紫/青等正面彩色瞳）
+    return _extract_multi_iris(rgb, clean_skin, lum)
+
+
+def _assemble_bundle(
+    rgb: np.ndarray,
+    clean_skin: np.ndarray,
+    lum: np.ndarray,
+    skin_for_mouth: np.ndarray,
+    left: tuple[Image.Image, tuple[int, int], float, tuple[int, int, int, int]],
+    right: tuple[Image.Image, tuple[int, int], float, tuple[int, int, int, int]],
+    ish: float,
+    min_eye_span: float,
+    eye_y_override: float | None = None,
+) -> dict[str, dict[str, Any]]:
+    """左右纯眼都已通过校验后，组装眼 + 脸底 + 嘴（位置不合理返回空 dict）。"""
     (lcx, lcy), (rcx, rcy) = left[1], right[1]
     span_x = rcx - lcx
-    if span_x < max(1.0, (pair[0][3] - pair[0][2])) * 1.2 or abs(rcy - lcy) > span_x * 0.35:
+    if span_x < min_eye_span or abs(rcy - lcy) > span_x * 0.35:
         return {}
 
     out: dict[str, dict[str, Any]] = {
@@ -408,11 +468,9 @@ def extract_local_face_parts(source: Image.Image) -> dict[str, dict[str, Any]]:
             "message": "本地精剪·纯眼裂（0 次 AI，不带头发/眉毛/皮肤）",
         },
     }
-
-    ish = max(pair[0][5] - pair[0][4], pair[1][5] - pair[1][4], 12.0)
-    eye_y = (lcy + rcy) / 2.0
+    eye_y = float(eye_y_override) if eye_y_override is not None else (lcy + rcy) / 2.0
     mid_x = int(round((lcx + rcx) / 2.0))
-    mouth_info = _locate_mouth(rgb, skin, mid_x, eye_y, ish, eye_y + ish * 3.7)
+    mouth_info = _locate_mouth(rgb, skin_for_mouth, mid_x, eye_y, ish, eye_y + ish * 3.7)
     eye_alphas = [np.asarray(left[0])[..., 3].astype(np.float32) / 255.0,
                   np.asarray(right[0])[..., 3].astype(np.float32) / 255.0]
     face_res = _extract_face_base(rgb, clean_skin, lum, (lcx, rcx), eye_y, ish, eye_alphas, mouth_info)
@@ -428,6 +486,202 @@ def extract_local_face_parts(source: Image.Image) -> dict[str, dict[str, Any]]:
                 "message": "本地精剪·唇线（0 次 AI，不含周围皮肤）",
             }
     return out
+
+
+def _hsv_arrays(rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    d = mx - mn
+    h = np.zeros_like(mx)
+    m = d > 1e-6
+    mr = m & (mx == r)
+    h[mr] = (60.0 * ((g[mr] - b[mr]) / d[mr])) % 360.0
+    mg = m & (mx == g)
+    h[mg] = 60.0 * ((b[mg] - r[mg]) / d[mg]) + 120.0
+    mb = m & (mx == b)
+    h[mb] = 60.0 * ((r[mb] - g[mb]) / d[mb]) + 240.0
+    sat = np.where(mx > 0, d / np.maximum(mx, 1.0), 0.0)
+    return h, sat, mx
+
+
+def _iris_family_masks(rgb: np.ndarray) -> dict[str, np.ndarray]:
+    """按 HSV 色相+饱和度分 5 个彩色虹膜族。
+
+    皮肤饱和度约 0.12~0.22，而棕/琥珀虹膜饱和度 >0.45，因此高饱和阈值能把棕瞳与皮肤分开；
+    不设亮度上限是因为动漫虹膜下半圈常有高亮反光，设上限会把下月牙切掉。
+    """
+    h, sat, mx = _hsv_arrays(rgb)
+    in_h = lambda a, b: (h >= a) & (h <= b)
+    return {
+        "blue_cyan": in_h(178, 258) & (sat > 0.28) & (mx > 78),
+        "green": in_h(78, 177) & (sat > 0.28) & (mx > 65),
+        "purple": in_h(259, 305) & (sat > 0.28) & (mx > 70),
+        "red": ((h > 332) | (h < 14)) & (sat > 0.45) & (mx > 80),
+        "brown_amber": in_h(14, 78) & (sat > 0.45) & (mx > 45),
+    }
+
+
+def _rle_components(mask: np.ndarray, min_px: int = 30) -> list[tuple[int, int, int, int, int]]:
+    """按行横段 + 并查集求 4/8 邻接连通块，返回 (x0, y0, x1, y1, 像素数)。
+
+    横段数量远小于像素数，纯 Python 只需几十毫秒，避免逐像素 BFS 在上百万像素立绘上卡秒。
+    """
+    h, w = mask.shape
+    runs: list[tuple[int, int, int]] = []
+    row_runs: list[list[int]] = [[] for _ in range(h)]
+    padded = np.concatenate([np.zeros((h, 1), dtype=bool), mask, np.zeros((h, 1), dtype=bool)], axis=1)
+    diff = np.diff(padded.astype(np.int8), axis=1)
+    for y in range(h):
+        ss = np.where(diff[y] == 1)[0].tolist()
+        ee = np.where(diff[y] == -1)[0].tolist()
+        idxs = []
+        for x0, xe in zip(ss, ee):
+            idxs.append(len(runs))
+            runs.append((y, x0, xe - 1))
+        row_runs[y] = idxs
+
+    parent = list(range(len(runs)))
+
+    def find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for y in range(1, h):
+        prev, cur = row_runs[y - 1], row_runs[y]
+        if not prev or not cur:
+            continue
+        i = j = 0
+        while i < len(prev) and j < len(cur):
+            _, px0, px1 = runs[prev[i]]
+            _, cx0, cx1 = runs[cur[j]]
+            if px1 < cx0 - 1:
+                i += 1
+            elif cx1 < px0 - 1:
+                j += 1
+            else:
+                union(prev[i], cur[j])
+                if px1 < cx1:
+                    i += 1
+                else:
+                    j += 1
+
+    stats: dict[int, list[int]] = {}
+    for rid, (y, x0, x1) in enumerate(runs):
+        root = find(rid)
+        cnt = x1 - x0 + 1
+        st = stats.get(root)
+        if st is None:
+            stats[root] = [x0, y, x1, y, cnt]
+        else:
+            if x0 < st[0]: st[0] = x0
+            if y < st[1]: st[1] = y
+            if x1 > st[2]: st[2] = x1
+            if y > st[3]: st[3] = y
+            st[4] += cnt
+    return [(st[0], st[1], st[2], st[3], st[4]) for st in stats.values() if st[4] >= min_px]
+
+
+def _extract_multi_iris(
+    rgb: np.ndarray, clean_skin: np.ndarray, lum: np.ndarray,
+) -> dict[str, dict[str, Any]]:
+    """多色相族虹膜兜底：找成对同色、有眼白邻接的虹膜簇，再用本族掩码裁纯眼裂。"""
+    h_img, w_img = rgb.shape[:2]
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    # 红/琥珀虹膜亮色像素也满足 r-g>15 & r-b>25 & r>180，但 G/R 远低于皮肤(>0.85)，加 g>0.72r 排除误认皮肤
+    skin = (r - g > 15) & (r - b > 25) & (r > 180) & (g > r * 0.72)
+    fams = _iris_family_masks(rgb)
+    sclera = (np.abs(r - b) < 28) & (lum > 168) & ((np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)) < 34)
+
+    all_c: list[dict[str, Any]] = []
+    top_h = int(h_img * 0.44)
+    for fi, (fam, fm) in enumerate(fams.items()):
+        for (x0, y0, x1, y1, n) in _rle_components(fm[:top_h], min_px=30):
+            bw, bh = x1 - x0 + 1, y1 - y0 + 1
+            if not (w_img * 0.012 <= bw <= w_img * 0.14) or not (w_img * 0.008 <= bh <= w_img * 0.12):
+                continue
+            if not (0.45 <= bw / bh <= 2.4) or n / (bw * bh) < 0.30:
+                continue
+            cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+            ey0s, ey1s = max(0, int(cy - bh * 0.55)), min(h_img, int(cy + bh * 0.55 + 1))
+            lx0, lx1 = max(0, x0 - int(bw * 0.85)), max(0, x0 - 2)
+            rx0, rx1 = min(w_img, x1 + 3), min(w_img, x1 + int(bw * 0.85))
+            sl = float(sclera[ey0s:ey1s, lx0:lx1].mean()) if lx1 > lx0 else 0.0
+            sr = float(sclera[ey0s:ey1s, rx0:rx1].mean()) if rx1 > rx0 else 0.0
+            all_c.append({
+                "fam": fam, "fi": fi, "cx": cx, "cy": cy,
+                "x0": x0, "y0": y0, "x1": x1, "y1": y1, "bw": bw, "bh": bh,
+                "sclera": sl + sr,
+            })
+
+    pairs: list[tuple[float, dict[str, Any], dict[str, Any]]] = []
+    for i in range(len(all_c)):
+        for j in range(i + 1, len(all_c)):
+            a, b_ = all_c[i], all_c[j]
+            if a["cx"] > b_["cx"]:
+                a, b_ = b_, a
+            dx, dy = b_["cx"] - a["cx"], abs(b_["cy"] - a["cy"])
+            if not (w_img * 0.04 <= dx <= w_img * 0.42) or dy > dx * 0.35:
+                continue
+            if min(a["bw"], b_["bw"]) / max(a["bw"], b_["bw"]) < 0.6:
+                continue
+            span_ratio = dx / max(a["bw"], b_["bw"], 8)
+            if not (1.4 <= span_ratio <= 6.5):
+                continue
+            same = a["fam"] == b_["fam"]
+            scl = a["sclera"] + b_["sclera"]
+            if scl < 0.12:
+                continue
+            # 优先同瞳色族配对；异色对仅在眼白邻接极强时作为低优先级候选（多数会被后续眼裂校验筛掉）
+            score = (2.0 if same else -1.0) + min(scl, 1.2) * 2.0 - a["fi"] * 0.01
+            pairs.append((score, a, b_))
+    pairs.sort(key=lambda p: -p[0])
+
+    seen: set[tuple[int, int, int]] = set()
+    tried = 0
+    for _score, a, b_ in pairs:
+        key = (round(a["cx"] / 15), round(b_["cx"] / 15), round(a["cy"] / 15))
+        if key in seen:
+            continue
+        seen.add(key)
+        tried += 1
+        if tried > 10:
+            break
+        ma, mb = fams[a["fam"]], fams[b_["fam"]]
+        pa = (a["cx"], a["cy"], float(a["x0"]), float(a["x1"]), float(a["y0"]), float(a["y1"]))
+        pb = (b_["cx"], b_["cy"], float(b_["x0"]), float(b_["x1"]), float(b_["y0"]), float(b_["y1"]))
+        left = _extract_one_eye(rgb, skin, pa, iris_mask=ma, max_dn_k=1.0)
+        right = _extract_one_eye(rgb, skin, pb, iris_mask=mb, max_dn_k=1.0)
+        if left is None or right is None:
+            continue
+        # 嘴/脸底尺度参数用已剪眼裂的几何框推导，避免虹膜上下月牙残缺导致搜索下界切掉嘴线
+        la = np.asarray(left[0])[..., 3] > 128
+        ra = np.asarray(right[0])[..., 3] > 128
+        lys = np.where(la.any(axis=1))[0]
+        rys = np.where(ra.any(axis=1))[0]
+        if len(lys) and len(rys):
+            e_top = min(float(lys.min()), float(rys.min()))
+            e_bot = max(float(lys.max()), float(rys.max()))
+            eye_y_fb = (e_top + e_bot) * 0.5
+            eh_fb = e_bot - e_top + 1.0
+        else:
+            eye_y_fb = (left[1][1] + right[1][1]) * 0.5
+            eh_fb = 0.0
+        ish = max(a["bw"], b_["bw"], eh_fb * 0.70, 12.0)
+        bundle = _assemble_bundle(
+            rgb, clean_skin, lum, skin, left, right,
+            ish=ish, min_eye_span=max(1.0, a["bw"]) * 1.2, eye_y_override=eye_y_fb,
+        )
+        if bundle:
+            return bundle
+    return {}
 
 
 __all__ = ["extract_local_face_parts"]

@@ -153,6 +153,91 @@ def test_local_face_parts_returns_empty_when_no_blue_iris() -> None:
     assert extract_local_face_parts(grey) == {}
 
 
+def _recolor_iris(
+    img: Image.Image,
+    outer: tuple[int, int, int],
+    inner: tuple[int, int, int],
+    pupil: tuple[int, int, int] = (24, 30, 40),
+) -> Image.Image:
+    """把合成脸的蓝虹膜按半径替换成指定外圈→内圈渐变（保留高光白与瞳孔深核）。"""
+    a = np.asarray(img).copy().astype(np.float32)
+    yy, xx = np.mgrid[:a.shape[0], :a.shape[1]]
+    for cx, cy in (EYE_L, EYE_R):
+        dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+        is_hi = (xx >= cx - 8) & (xx <= cx - 1) & (yy >= cy - 10) & (yy <= cy - 3)
+        ring = (dist <= 19) & ~is_hi
+        tt = np.clip((19 - dist) / 15.0, 0, 1)
+        cols = (
+            np.array(outer, dtype=np.float32)[None, None, :] * (1 - tt[..., None])
+            + np.array(inner, dtype=np.float32)[None, None, :] * tt[..., None]
+        )
+        cols[dist <= 8] = np.array(pupil, dtype=np.float32)
+        a[ring] = cols[ring]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+@pytest.mark.parametrize(
+    "outer,inner",
+    [
+        ((80, 175, 95), (30, 95, 45)),      # 绿瞳
+        ((180, 120, 50), (100, 60, 25)),    # 棕瞳（与皮肤同色相族，靠饱和度与眼白邻接区分）
+        ((210, 70, 75), (120, 30, 35)),     # 红瞳（亮部接近肤色 R 高，需 G/R 区分）
+        ((150, 100, 210), (80, 45, 130)),   # 紫瞳
+    ],
+)
+def test_local_face_parts_multi_color_iris(
+    outer: tuple[int, int, int], inner: tuple[int, int, int],
+) -> None:
+    src = _recolor_iris(_draw_synthetic_face(), outer, inner)
+    parts = extract_local_face_parts(src)
+    assert {"left_eye", "right_eye", "face_base", "mouth"} <= set(parts.keys())
+    # 眼裂与嘴线框与蓝瞳基准一致（不缩成半只眼，也不把下巴线当嘴）
+    assert _bbox_px(parts["left_eye"]["image"]) == (221, 258, 279, 300)
+    assert _bbox_px(parts["right_eye"]["image"]) == (321, 258, 379, 300)
+    mx0, my0, mx1, my1 = _bbox_px(parts["mouth"]["image"])
+    assert (mx0, mx1) == (288, 312) and 349 <= my0 <= my1 <= 357
+
+    # 纯眼睛实心区不混入皮肤，且能正常派生果冻眼子层（皮肤需 G/R>0.72，否则亮红虹膜会被误算成皮肤）
+    src_arr = np.asarray(src).astype(np.float32)
+    r, g, b = src_arr[..., 0], src_arr[..., 1], src_arr[..., 2]
+    skin = (r - g > 15) & (r - b > 25) & (r > 180) & (g > r * 0.72)
+    for key in ("left_eye", "right_eye"):
+        im = parts[key]["image"]
+        a = np.asarray(im.getchannel("A"))
+        solid = a > 200
+        skin_in_solid = float((solid & skin).sum()) / max(1, int(solid.sum()))
+        assert skin_in_solid < 0.05
+        af = a / 255.0
+        ys, xs = np.where(af > 0.5)
+        bbox = [xs.min() / W, ys.min() / H, (xs.max() + 1) / W, (ys.max() + 1) / H]
+        assert derive_eye_sublayers(im, bbox) is not None
+
+
+@pytest.mark.parametrize(
+    "bangs,outer,inner",
+    [
+        ((235, 130, 175), (80, 175, 95), (30, 95, 45)),   # 粉刘海（红系色相）+ 绿瞳
+        ((150, 95, 40), (180, 120, 50), (100, 60, 25)),   # 棕刘海（与瞳同色）+ 棕瞳
+    ],
+)
+def test_local_face_parts_colored_bangs_not_mistaken_for_iris(
+    bangs: tuple[int, int, int], outer: tuple[int, int, int], inner: tuple[int, int, int],
+) -> None:
+    src = _recolor_iris(_draw_synthetic_face(), outer, inner)
+    d = ImageDraw.Draw(src)
+    d.polygon([(168, 150), (432, 150), (432, 192), (365, 214), (325, 195), (270, 195),
+               (232, 212), (168, 196)], fill=bangs)
+    parts = extract_local_face_parts(src)
+    assert _bbox_px(parts["left_eye"]["image"]) == (221, 258, 279, 300)
+    assert _bbox_px(parts["right_eye"]["image"]) == (321, 258, 379, 300)
+
+
+def test_local_face_parts_low_saturation_iris_returns_empty() -> None:
+    """灰/低饱和瞳不在本地多色兜底范围内（不硬猜，交给上层决定是否补 AI）。"""
+    src = _recolor_iris(_draw_synthetic_face(), (130, 132, 135), (75, 77, 80), pupil=(40, 42, 45))
+    assert extract_local_face_parts(src) == {}
+
+
 def test_local_eye_compatible_with_jelly_sublayers() -> None:
     src = _draw_synthetic_face()
     parts = extract_local_face_parts(src)
