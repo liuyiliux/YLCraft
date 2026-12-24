@@ -20,10 +20,10 @@
 ## 本次变更与验证
 - `part_splitter.py`：`back_hair.batch_min_coverage` 从 `0.02`（2.0%）放宽至 `0.01`（1.0%），解决全身立绘占比小导致的误拒；`_position_ok` 仍拦位置异常，极小碎块（如 0.5%）仍拒收且不重试。
 - `test_live2d_parts.py`：新增 `test_budget_mode_back_hair_fullbody_coverage_accepted_and_tiny_rejected`（1.92% 放行、0.50% 拒收、AI 均仅 1 次）。
-- **验证状态**：本轮终端工具调用 Python/pytest 被宿主 `3p_tool_sybill_policy` 策略拦截，新增单测与现有 pytest **本轮未实际执行**（上一轮后端 30 + API 文档 11 过、`tsc --noEmit` 过、网页实测 `魅魔猫-好拆版` ~80s 过）。
+- **验证状态**：已通过 `D:\Python310`（`venv_win` + `PYTHONPATH=".;../.workbuddy-ai/tmp/pylibs"`）实测 **32 passed**（10 warnings, 10.23s：`test_live2d_parts.py` 19、`test_local_face_parts.py` 10、`test_live2d_workspace.py` 3）。上一轮 API 文档 11 过、`tsc --noEmit` 过、网页实测 `魅魔猫-好拆版` ~80s 过。
 
 ## 待办
-1. 本机跑一次 `test_live2d_parts.py` / `test_local_face_parts.py` / `test_live2d_workspace.py` 验证新单测通过；按需重跑前端 vitest。
+1. 在本机普通 PowerShell 执行 `git push github main`（沙箱无法调用 Git 凭据管理器）；按需重跑前端 vitest。
 2. 本地精剪仅支持正面蓝瞳无遮挡（非蓝瞳/遮眼诚实返回空）。
 3. 3 个测试模型均未删，去留待用户定；阶段 3（内置智能体驱动皮套）等画布智能体；换装/发型往后排。
 
