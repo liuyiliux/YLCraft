@@ -4,7 +4,8 @@
 - AI 拆五官容易串色/带杂发，且「无透明底 / 覆盖率不达标」会触发多层自动重试，单次拆层烧钱十几倍；
 - 对正面、双眼无遮挡的立绘，蓝虹膜 + 眼白 + 皮肤颜色边界非常规律，纯 numpy/PIL 就能裁准；
 - 纯眼睛只保留「眼裂内杏仁区」（上睫毛顶缘到下眼皮细线，左右到内外眼角），不带刘海、眉毛、脸颊皮肤；
-- 脸底用沿真实下巴暗线收口的实心轮廓 + 纯内部肤色扩散补色，垫在眼睛底下，眨眼压扁时不会露出旧眼珠。
+- 脸底沿真实下巴暗线收口、上沿收在眉毛上方弧线，洞外保留原像素（鼻梁高光/眉毛/腮红不动），
+  眼口洞按行两侧净肤插值填平，垫在眼睛下眨眼不露旧眼珠、不留眼线黑边。
 
 适用边界（诚实降级，不硬凑）：
 - 当前虹膜定位针对蓝/青色瞳（`B-R>30`）。非蓝瞳、刘海遮住一只眼、侧脸等场景下，检测不到成对对称蓝瞳，
@@ -88,8 +89,8 @@ def _extract_one_eye(
     arr: np.ndarray,
     skin: np.ndarray,
     iris: tuple[float, float, float, float, float, float],
-) -> tuple[Image.Image, tuple[int, int], float] | None:
-    """沿眼裂边界裁一只纯眼睛：返回 (全画布 RGBA, (x0,y0), 眼裂高宽比) 或 None。"""
+) -> tuple[Image.Image, tuple[int, int], float, tuple[int, int, int, int]] | None:
+    """沿眼裂边界裁一只纯眼睛：返回 (全画布 RGBA, 虹膜中心, 眼裂高宽比, 眼裂框) 或 None。"""
     h, w = arr.shape[:2]
     cx_f, cy_f, bx0, bx1, by0, by1 = iris
     cx, cy = int(round(cx_f)), int(round(cy_f))
@@ -165,22 +166,110 @@ def _extract_one_eye(
     a = np.clip(yy - yt_g[None, :] + 0.5, 0, 1) * np.clip(yb_g[None, :] - yy + 0.5, 0, 1)
     a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))).astype(np.float32) / 255.0
     piece = Image.fromarray(np.dstack([np.clip(sub, 0, 255).astype(np.uint8), (a * 255).astype(np.uint8)]), "RGBA")
-    return _full_canvas(piece, (xa, y0), (w, h)), (int((xa + xb) / 2), int(cy)), ratio
+    # 同时返回眼裂像素框 (x_left, y0, x_right, y1)，供脸底精确挖「只盖眼睛的小洞」
+    return _full_canvas(piece, (xa, y0), (w, h)), (int((xa + xb) / 2), int(cy)), ratio, (xa, y0, xb, y1)
+
+
+def _locate_mouth(
+    arr: np.ndarray, skin: np.ndarray, mid_x: int, eye_y: float, ish: float, chin_est: float,
+) -> tuple[int, int, int, int, float, float, float] | None:
+    """定位嘴线窗口，返回 (x0, y0, x1, y1, 暗线中心x, 暗线中心y, 参考肤色亮度)。"""
+    h, w = arr.shape[:2]
+    mx0, mx1 = max(0, int(mid_x - ish * 1.7)), min(w, int(mid_x + ish * 1.7))
+    my0, my1 = max(0, int(eye_y + ish * 1.45)), min(h, int(chin_est - ish * 0.35))
+    if my1 - my0 < 4 or mx1 - mx0 < 8:
+        return None
+    sub = arr[my0:my1, mx0:mx1]
+    lum = sub.mean(axis=2)
+    sk_in = skin[my0:my1, mx0:mx1]
+    skin_l = float(np.median(lum[sk_in])) if sk_in.any() else float(np.percentile(lum, 80))
+    dark = (lum < skin_l * 0.82) & (lum < 195)
+    if int(dark.sum()) < 6:
+        return None
+    dys, dxs = np.where(dark)
+    dcx, dcy = float(np.median(dxs)), float(np.median(dys))
+    sel = (np.abs(dxs - dcx) < ish * 1.5) & (np.abs(dys - dcy) < ish * 0.55)
+    if int(sel.sum()) < 6:
+        return None
+    bx0, bx1 = int(dxs[sel].min()), int(dxs[sel].max())
+    by0, by1 = int(dys[sel].min()), int(dys[sel].max())
+    pad = max(4, int(ish * 0.30))
+    x0, x1 = max(mx0, mx0 + bx0 - pad), min(mx1, mx0 + bx1 + pad + 1)
+    y0, y1 = max(my0, my0 + by0 - pad), min(my1, my0 + by1 + pad + 1)
+    return x0, y0, x1, y1, mx0 + dcx, my0 + dcy, skin_l
+
+
+def _extract_mouth(
+    arr: np.ndarray, mouth_info: tuple[int, int, int, int, float, float, float],
+) -> Image.Image:
+    """按已定位的嘴线框裁嘴部，按暗度给 alpha（不带周围皮肤）。"""
+    x0, y0, x1, y1, dcx_g, dcy_g, skin_l = mouth_info
+    patch = arr[y0:y1, x0:x1]
+    pl = patch.mean(axis=2)
+    a = np.clip((skin_l - pl) / max(1.0, skin_l * 0.35), 0.0, 1.0)
+    hh = max(12.0, (y1 - y0) / 2.2)
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    near = ((yy - dcy_g) / max(3.0, hh * 0.5)) ** 2 + ((xx - dcx_g) / max(6.0, (x1 - x0) * 0.48)) ** 2 <= 1.0
+    a = np.where(near, a, 0.0).astype(np.float32)
+    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255.0
+    h, w = arr.shape[:2]
+    piece = Image.fromarray(np.dstack([np.clip(patch, 0, 255).astype(np.uint8), (a * 255).astype(np.uint8)]), "RGBA")
+    return _full_canvas(piece, (x0, y0), (w, h))
+
+
+def _fill_holes_from_row_skin(
+    sub: np.ndarray, hole: np.ndarray, valid_skin: np.ndarray, fallback_color: np.ndarray,
+) -> np.ndarray:
+    """在每一行用洞左/右最近的干净皮肤颜色做线性插值填充洞（分段处理，不跨鼻梁串色）。"""
+    cur = sub.copy()
+    sh_, sw_ = hole.shape
+
+    def nearby_skin(start: int, step: int) -> tuple[int, np.ndarray] | None:
+        x = start
+        while 0 <= x < sw_ and abs(x - start) < 60:
+            if valid_skin[y, x]:
+                xs = [xx for xx in range(x, x - 8 * step, -step) if 0 <= xx < sw_ and valid_skin[y, xx]][:5]
+                if len(xs) >= 2:
+                    return x, sub[y, xs].mean(axis=0)
+                return None
+            x += step
+        return None
+
+    for y in range(sh_):
+        row_h = np.where(hole[y])[0]
+        if row_h.size == 0:
+            continue
+        for seg in np.split(row_h, np.where(np.diff(row_h) > 1)[0] + 1):
+            s0, s1 = int(seg[0]), int(seg[-1])
+            fl, fr = nearby_skin(s0 - 1, -1), nearby_skin(s1 + 1, 1)
+            xs_dst = np.arange(s0, s1 + 1)
+            if fl is not None and fr is not None:
+                t = np.clip((xs_dst - fl[0]) / max(1, fr[0] - fl[0]), 0, 1)[:, None]
+                cur[y, s0:s1 + 1] = fl[1][None, :] * (1 - t) + fr[1][None, :] * t
+            elif fl is not None:
+                cur[y, s0:s1 + 1] = fl[1]
+            elif fr is not None:
+                cur[y, s0:s1 + 1] = fr[1]
+            else:
+                cur[y, s0:s1 + 1] = fallback_color
+    return cur
 
 
 def _extract_face_base(
     arr: np.ndarray, clean_skin: np.ndarray, lum: np.ndarray,
     eyes_cx: tuple[float, float], eye_y: float, ish: float,
+    eye_alphas: list[np.ndarray],
+    mouth_info: tuple[int, int, int, int, float, float, float] | None,
 ) -> tuple[Image.Image, dict[str, Any]] | None:
-    """沿真实下巴暗线收口的光滑实心脸底；非皮肤区由腐蚀后的纯肤色扩散填满。"""
+    """沿真实下巴暗线收口的光滑实心脸底。
+
+    只把「左右眼裂」「嘴线」两小块椭圆洞填成周围肤色；洞以外的原图像素（鼻梁高光、腮红阴影、
+    眉毛、额头明暗）原样保留 —— 省钱模式不单独发眉毛层时，脸底自带眉毛也不会缺席。
+    """
     h, w = arr.shape[:2]
     mid_x = int(round((eyes_cx[0] + eyes_cx[1]) / 2.0))
-    erode_px = max(5, int(round(ish * 0.26)) | 1)
-    clean_er = np.asarray(
-        Image.fromarray((clean_skin * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(erode_px))
-    ) > 0
 
-    fy_top = int(round(eye_y - ish * 1.6))
+    fy_top = max(2, int(round(eye_y - ish * 3.2)))
     fy_bot = min(h - 2, int(round(eye_y + ish * 4.4)))
     if fy_top < 2 or fy_bot <= fy_top + 20:
         return None
@@ -205,13 +294,11 @@ def _extract_face_base(
     sm_k = max(11, int(ish * 0.7) | 1)
     xl_s = _smooth1d(_roll_extreme(xl_arr, bridge_k, True), sm_k)
     xr_s = _smooth1d(_roll_extreme(xr_arr, bridge_k, False), sm_k)
-    # 下巴段（y 接近下巴尖时）收回干净皮肤边界，避免外扩轮廓把颊侧头发包进来
     jaw_start = eye_y + ish * 2.45
     w_jaw = np.clip((ys_f - jaw_start) / max(1.0, ish * 0.85), 0.0, 1.0)
     xl_s = xl_s * (1 - w_jaw) + _smooth1d(xl_arr, sm_k) * w_jaw
     xr_s = xr_s * (1 - w_jaw) + _smooth1d(xr_arr, sm_k) * w_jaw
 
-    # 下巴暗线位置：在眼下方 ish*3.3..ish*4.1 范围找第一条暗线，再用二次抛物线拟合
     y_scan0, y_scan1 = int(eye_y + ish * 3.3), min(h, int(eye_y + ish * 4.15))
     fallback_chin = int(eye_y + ish * 3.7)
     xs_c = np.arange(int(xl_s[ys_f >= jaw_start].min()), int(xr_s[ys_f >= jaw_start].max()) + 1)
@@ -226,77 +313,62 @@ def _extract_face_base(
     if not (eye_y + ish * 2.8 <= chin_vertex <= eye_y + ish * 4.4):
         return None
 
+    # 上沿收在眉毛弧顶上方（eye_y - ish*1.95 附近）的一条平缓弧线，把两条眉毛完整包进脸底；
+    # 上方窄条刘海由叠在上面的 front_hair 盖住。脸底保持实心（不镂空），避免刘海摆动时从洞里透出底色。
     hx0 = max(0, int(xl_s.min()) - 8)
     hx1 = min(w, int(xr_s.max()) + 8)
-    hy0 = max(0, fy_top - int(ish * 0.3))
+    hy0 = max(0, int(round(eye_y - ish * 1.95)))
     hy1 = min(h, int(np.ceil(max(chin_bot.max(), chin_vertex))) + 6)
     yy, xx = np.mgrid[hy0:hy1, hx0:hx1]
     xl_map = np.interp(yy[:, 0], ys_f, xl_s)
     xr_map = np.interp(yy[:, 0], ys_f, xr_s)
-    top_y = hy0 + 10 * ((xx - mid_x) / max(30.0, (hx1 - hx0) * 0.48)) ** 2
+    top_y = hy0 + 4 * ((xx - mid_x) / max(30.0, (hx1 - hx0) * 0.48)) ** 2
     bot_y = np.polyval(coef, xx - mid_x)
     fmask = (xx >= xl_map[:, None]) & (xx <= xr_map[:, None]) & (yy >= top_y) & (yy <= bot_y)
     if int(fmask.sum()) < 200:
         return None
 
     sub = arr[hy0:hy1, hx0:hx1].copy()
-    sk_sub = clean_er[hy0:hy1, hx0:hx1] & fmask
-    if int(sk_sub.sum()) < 100:
+    sh_, sw_ = sub.shape[:2]
+    ly, lx = np.mgrid[0:sh_, 0:sw_]
+
+    # 只在眼裂轮廓（按真实眼层 alpha 外扩 ~8px，保证睫毛外角也挖进洞）和嘴线处挖洞；
+    # 其余像素全部保留原图（鼻梁高光/眉毛/腮红不动）
+    hole = np.zeros((sh_, sw_), dtype=bool)
+    pad_px = max(4, int(round(ish * 0.24)))
+    for ea in eye_alphas:
+        ea_sub = (np.clip(ea[hy0:hy1, hx0:hx1], 0, 1) * 255).astype(np.uint8)
+        if ea_sub.shape == (sh_, sw_):
+            dil = Image.fromarray(ea_sub).filter(ImageFilter.MaxFilter(pad_px * 2 + 1))
+            hole |= np.asarray(dil) > 40
+    if mouth_info is not None:
+        mcx, mcy = mouth_info[4] - hx0, mouth_info[5] - hy0
+        mrx = max(6.0, (mouth_info[2] - mouth_info[0]) * 0.55)
+        mry = max(5.0, (mouth_info[3] - mouth_info[1]) * 0.62)
+        hole |= (((lx - mcx) / mrx) ** 2 + ((ly - mcy) / mry) ** 2) <= 1.0
+    hole &= fmask
+    if int(hole.sum()) > int(fmask.sum()) * 0.55:
         return None
-    skin_color = np.median(sub[sk_sub], axis=0)
-    cur = np.empty_like(sub)
-    cur[:] = skin_color
-    unknown = fmask & ~sk_sub
-    cur[sk_sub] = sub[sk_sub]
-    for _ in range(800):
-        avg = (np.roll(cur, 1, 0) + np.roll(cur, -1, 0) + np.roll(cur, 1, 1) + np.roll(cur, -1, 1)) / 4.0
-        cur[unknown] = avg[unknown]
-        cur[sk_sub] = sub[sk_sub]
-    cur = np.asarray(Image.fromarray(np.clip(cur, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(4))).astype(np.float32)
-    blur_r = max(1.0, ish * 0.042)
+
+    # 洞填色只用「同一行左右两侧的干净皮肤」线性插值：绝不把洞外黑眼线/发色平均进来。
+    # 左右眼分段处理，两段之间不会跨过鼻梁互相串色。
+    valid_skin = clean_skin[hy0:hy1, hx0:hx1] & fmask & ~hole
+    sk_near = valid_skin
+    skin_color = np.median(sub[sk_near], axis=0) if sk_near.any() else np.median(sub[fmask], axis=0)
+    fill_zone = hole
+    cur = _fill_holes_from_row_skin(sub, fill_zone, valid_skin, skin_color)
+
+    # 只在洞边缘做 ~3px 过渡柔化；洞外的原图像素 blend_w=0 → 100% 保留原像素
+    blend_w = np.asarray(
+        Image.fromarray((fill_zone * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(max(1.2, ish * 0.07)))
+    ).astype(np.float32) / 255.0
+    blend_w = np.clip(np.clip(blend_w * 1.5, 0.0, 1.0) * fmask, 0.0, 1.0)
+    out_rgb = sub * (1.0 - blend_w[..., None]) + cur * blend_w[..., None]
+
+    blur_r = max(1.0, ish * 0.04)
     fa = np.asarray(Image.fromarray((fmask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(blur_r))).astype(np.float32) / 255.0
-    rgba = Image.fromarray(np.dstack([np.clip(cur, 0, 255).astype(np.uint8), (fa * 255).astype(np.uint8)]), "RGBA")
+    rgba = Image.fromarray(np.dstack([np.clip(out_rgb, 0, 255).astype(np.uint8), (fa * 255).astype(np.uint8)]), "RGBA")
     return _full_canvas(rgba, (hx0, hy0), (w, h)), {"chin_vertex_y": round(chin_vertex, 1), "mid_x": mid_x}
-
-
-def _extract_mouth(
-    arr: np.ndarray, skin: np.ndarray, mid_x: int, eye_y: float, chin_vertex: float, ish: float,
-) -> Image.Image | None:
-    """在眼睛下方到下巴上方的窗口里找嘴部暗线，按暗度给 alpha（不带周围皮肤）。"""
-    h, w = arr.shape[:2]
-    mx0, mx1 = max(0, int(mid_x - ish * 1.7)), min(w, int(mid_x + ish * 1.7))
-    my0, my1 = max(0, int(eye_y + ish * 1.45)), min(h, int(chin_vertex - ish * 0.45))
-    if my1 - my0 < 4 or mx1 - mx0 < 8:
-        return None
-    sub = arr[my0:my1, mx0:mx1]
-    lum = sub.mean(axis=2)
-    sk_in = skin[my0:my1, mx0:mx1]
-    skin_l = float(np.median(lum[sk_in])) if sk_in.any() else float(np.percentile(lum, 80))
-    dark = (lum < skin_l * 0.82) & (lum < 195)
-    if int(dark.sum()) < 6:
-        return None
-    dys, dxs = np.where(dark)
-    dcx, dcy = float(np.median(dxs)), float(np.median(dys))
-    sel = (np.abs(dxs - dcx) < ish * 1.5) & (np.abs(dys - dcy) < ish * 0.55)
-    if int(sel.sum()) < 6:
-        return None
-    bx0, bx1 = int(dxs[sel].min()), int(dxs[sel].max())
-    by0, by1 = int(dys[sel].min()), int(dys[sel].max())
-    pad = max(4, int(ish * 0.30))
-    x0, x1 = max(mx0, mx0 + bx0 - pad), min(mx1, mx0 + bx1 + pad + 1)
-    y0, y1 = max(my0, my0 + by0 - pad), min(my1, my0 + by1 + pad + 1)
-    patch = arr[y0:y1, x0:x1]
-    pl = patch.mean(axis=2)
-    a = np.clip((skin_l - pl) / max(1.0, skin_l * 0.35), 0.0, 1.0)
-    # 只保留嘴线附近区域，防止窗口边缘别处暗斑混入
-    yy, xx = np.mgrid[y0:y1, x0:x1]
-    near = ((yy - (my0 + dcy)) / max(3.0, ish * 0.5)) ** 2 + ((xx - (mx0 + dcx)) / max(6.0, ish * 1.4)) ** 2 <= 1.0
-    a = np.where(near, a, 0.0).astype(np.float32)
-    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255.0
-    if int((a > 0.25).sum()) < 5:
-        return None
-    piece = Image.fromarray(np.dstack([np.clip(patch, 0, 255).astype(np.uint8), (a * 255).astype(np.uint8)]), "RGBA")
-    return _full_canvas(piece, (x0, y0), (w, h))
 
 
 def extract_local_face_parts(source: Image.Image) -> dict[str, dict[str, Any]]:
@@ -339,17 +411,20 @@ def extract_local_face_parts(source: Image.Image) -> dict[str, dict[str, Any]]:
 
     ish = max(pair[0][5] - pair[0][4], pair[1][5] - pair[1][4], 12.0)
     eye_y = (lcy + rcy) / 2.0
-    face_res = _extract_face_base(rgb, clean_skin, lum, (lcx, rcx), eye_y, ish)
+    mid_x = int(round((lcx + rcx) / 2.0))
+    mouth_info = _locate_mouth(rgb, skin, mid_x, eye_y, ish, eye_y + ish * 3.7)
+    eye_alphas = [np.asarray(left[0])[..., 3].astype(np.float32) / 255.0,
+                  np.asarray(right[0])[..., 3].astype(np.float32) / 255.0]
+    face_res = _extract_face_base(rgb, clean_skin, lum, (lcx, rcx), eye_y, ish, eye_alphas, mouth_info)
     if face_res is not None:
-        face_im, info = face_res
+        face_im, _info = face_res
         out["face_base"] = {
             "image": face_im, "source_method": "local",
-            "message": "本地实心脸底·沿真实下巴线收口（0 次 AI，垫底不露旧眼）",
+            "message": "本地脸底·保留鼻梁高光与眉毛，只填眼口小洞（0 次 AI，垫底不露旧眼）",
         }
-        mouth_im = _extract_mouth(rgb, skin, int(info["mid_x"]), eye_y, float(info["chin_vertex_y"]), ish)
-        if mouth_im is not None:
+        if mouth_info is not None:
             out["mouth"] = {
-                "image": mouth_im, "source_method": "local",
+                "image": _extract_mouth(rgb, mouth_info), "source_method": "local",
                 "message": "本地精剪·唇线（0 次 AI，不含周围皮肤）",
             }
     return out

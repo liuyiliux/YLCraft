@@ -166,6 +166,46 @@ def test_local_eye_compatible_with_jelly_sublayers() -> None:
         assert {"white", "iris"} <= set(derived["layers"].keys())
 
 
+def test_face_base_keeps_brows_nose_and_fills_clean_sockets() -> None:
+    """省钱脸底必须：眉毛/鼻梁高光逐像素保留，眼窝洞填成干净亮肤色（不残留黑睫毛/蓝虹膜）。"""
+    src = _draw_synthetic_face()
+    d = ImageDraw.Draw(src)
+    # 画鼻梁高光（R-B 小、不满足皮肤阈值，回归验证不能被当成非皮肤填掉）
+    nose_box = (297, 300, 304, 313)
+    d.rectangle(nose_box, fill=(255, 250, 245))
+
+    parts = extract_local_face_parts(src)
+    fb = np.asarray(parts["face_base"]["image"]).astype(np.float32)
+    orig = np.asarray(src).astype(np.float32)
+
+    # 鼻梁高光区域：alpha 全实心，RGB 与原图完全一致
+    nx0, ny0, nx1, ny1 = nose_box
+    nh_a = fb[ny0:ny1 + 1, nx0:nx1 + 1, 3] > 250
+    assert nh_a.all(), "鼻梁高光处脸底不透明 alpha 有缺口"
+    nh_diff = np.abs(fb[ny0:ny1 + 1, nx0:nx1 + 1, :3] - orig[ny0:ny1 + 1, nx0:nx1 + 1, :3]).max()
+    assert nh_diff == 0.0, f"鼻梁高光像素被改动: max diff {nh_diff}"
+
+    # 眉毛像素：原图上的深色眉毛线像素（y 215~248 之间的深色像素），落在脸底实心区里的必须 100% 保留
+    lum = orig[..., :3].mean(axis=2)
+    brow_dark = lum[215:248, 218:383] < 80
+    brow_a = fb[215:248, 218:383, 3] > 250
+    kept = brow_dark & brow_a
+    assert int(kept.sum()) >= int(brow_dark.sum()) * 0.8, (
+        f"眉毛被脸底上沿裁掉过多: 保留 {kept.sum()}/{brow_dark.sum()}"
+    )
+    brow_diff = np.abs(
+        fb[215:248, 218:383, :3] - orig[215:248, 218:383, :3]
+    ).max(axis=2)[kept]
+    assert float(brow_diff.max()) == 0.0, "眉毛像素被填色覆盖"
+
+    # 眼窝中心区域：不透明且为亮肤色（填色没有把黑睫毛/深色虹膜扩散进来）
+    for cx, cy in (EYE_L, EYE_R):
+        patch = fb[cy - 10:cy + 11, cx - 16:cx + 17]
+        assert (patch[..., 3] > 250).all(), "眼窝填色区 alpha 非实心"
+        p_lum = patch[..., :3].mean(axis=2)
+        assert float(p_lum.min()) > 180.0, f"眼窝残留暗色眼线/眼珠: min lum {p_lum.min():.1f}"
+
+
 # ---------------------------------------------------------------------------
 # 省钱模式（budget）
 # ---------------------------------------------------------------------------

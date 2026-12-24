@@ -611,10 +611,13 @@ async def split_live2d_parts(
             if fid in layers_by_id and layers_by_id[fid]["status"] == "ok":
                 continue
             layer = _blank_layer(PART_BY_ID[fid])
-            layer["message"] = (
-                "省钱模式：本地未认出（常见原因：非蓝瞳、刘海遮一只眼、侧脸），未额外花 AI 补抠；"
-                "可关掉省钱模式用标准拆层"
-            )
+            if fid == "eyebrows" and layers_by_id.get("face_base", {}).get("source_method") == "local":
+                layer["message"] = "眉毛已保留在本地脸底上随脸一起动（不单独出眉层，避免刘海串色）"
+            else:
+                layer["message"] = (
+                    "省钱模式：本地未认出（常见原因：非蓝瞳、刘海遮一只眼、侧脸），未额外花 AI 补抠；"
+                    "可关掉省钱模式用标准拆层"
+                )
             layers_by_id[fid] = layer
 
         for part in LIVE2D_PARTS:
